@@ -1,16 +1,21 @@
-import { formatCount } from '@/features/history/hike-summary';
-import { medals, type MedalMaterial } from '@/theme/tokens';
+import { formatCount } from "@/features/history/hike-summary";
+import { medals, type MedalMaterial } from "@/theme/tokens";
 
-export type Metric = 'distance' | 'climb' | 'hikes' | 'active_weeks' | 'cells';
+export type Metric =
+  "distance" | "climb" | "hikes" | "active_weeks" | "cells" | "summits";
 
 /**
  * The number alone, in the unit the track is read in: km, m, or a count.
  * Rounded down for what you've done, up for what's left, so neither claims
  * more than is true ("86.99 km to go" reads 87 km).
  */
-function amount(metric: Metric, value: number, round: 'down' | 'up' = 'down'): string {
-  const whole = round === 'up' ? Math.ceil : Math.floor;
-  if (metric === 'distance') {
+function amount(
+  metric: Metric,
+  value: number,
+  round: "down" | "up" = "down",
+): string {
+  const whole = round === "up" ? Math.ceil : Math.floor;
+  if (metric === "distance") {
     const km = value / 1000;
     // Short distances keep a decimal, so a first walk doesn't read "0 km".
     if (km < 10) return String(whole(Math.round(km * 1e6) / 1e5) / 10);
@@ -21,26 +26,35 @@ function amount(metric: Metric, value: number, round: 'down' | 'up' = 'down'): s
 
 function unit(metric: Metric, value: number): string {
   switch (metric) {
-    case 'distance':
-      return 'km';
-    case 'climb':
-      return 'm';
-    case 'hikes':
-      return value === 1 ? 'hike' : 'hikes';
-    case 'active_weeks':
-      return value === 1 ? 'week' : 'weeks';
-    case 'cells':
-      return value === 1 ? 'new square' : 'new squares';
+    case "distance":
+      return "km";
+    case "climb":
+      return "m";
+    case "hikes":
+      return value === 1 ? "hike" : "hikes";
+    case "active_weeks":
+      return value === 1 ? "week" : "weeks";
+    case "cells":
+      return value === 1 ? "new square" : "new squares";
+    case "summits":
+      return value === 1 ? "peak" : "peaks";
   }
 }
 
-/** A track's value in words: "63 km", "5,361 m", "1 hike", "12 weeks", "40 new squares". */
-export function formatMetric(metric: Metric, value: number, round: 'down' | 'up' = 'down'): string {
+/** A track's value in words: "63 km", "5,361 m", "1 hike", "12 weeks", "40 new squares", "3 peaks". */
+export function formatMetric(
+  metric: Metric,
+  value: number,
+  round: "down" | "up" = "down",
+): string {
   return `${amount(metric, value, round)} ${unit(metric, value)}`;
 }
 
 /** A step's name with its extra title, if any: "Gold · Everest". */
-export function stepTitle(step: { name: string; title: string | null }): string {
+export function stepTitle(step: {
+  name: string;
+  title: string | null;
+}): string {
   return step.title ? `${step.name} · ${step.title}` : step.name;
 }
 
@@ -72,13 +86,14 @@ export function trackProgress(track: {
   const { metric, value, current, next } = track;
   const from = current?.threshold ?? 0;
   const span = next.threshold - from;
-  const fraction = span > 0 ? Math.min(1, Math.max(0, (value - from) / span)) : 1;
+  const fraction =
+    span > 0 ? Math.min(1, Math.max(0, (value - from) / span)) : 1;
   return {
-    rank: current ? stepTitle(current) : 'No rank yet',
+    rank: current ? stepTitle(current) : "No rank yet",
     fraction,
     amount: `${amount(metric, value)} / ${formatMetric(metric, next.threshold)}`,
-    toGo: `${formatMetric(metric, Math.max(0, next.threshold - value), 'up')} to ${next.name}`,
-    reward: next.xp > 0 ? `+${formatCount(next.xp)} XP` : '',
+    toGo: `${formatMetric(metric, Math.max(0, next.threshold - value), "up")} to ${next.name}`,
+    reward: next.xp > 0 ? `+${formatCount(next.xp)} XP` : "",
   };
 }
 
@@ -86,21 +101,21 @@ export function trackProgress(track: {
 export function romanNumeral(n: number): string {
   if (!Number.isInteger(n) || n < 1 || n >= 4000) return String(n);
   const table: [number, string][] = [
-    [1000, 'M'],
-    [900, 'CM'],
-    [500, 'D'],
-    [400, 'CD'],
-    [100, 'C'],
-    [90, 'XC'],
-    [50, 'L'],
-    [40, 'XL'],
-    [10, 'X'],
-    [9, 'IX'],
-    [5, 'V'],
-    [4, 'IV'],
-    [1, 'I'],
+    [1000, "M"],
+    [900, "CM"],
+    [500, "D"],
+    [400, "CD"],
+    [100, "C"],
+    [90, "XC"],
+    [50, "L"],
+    [40, "XL"],
+    [10, "X"],
+    [9, "IX"],
+    [5, "V"],
+    [4, "IV"],
+    [1, "I"],
   ];
-  let out = '';
+  let out = "";
   for (const [value, letters] of table) {
     while (n >= value) {
       out += letters;
@@ -115,7 +130,9 @@ export function romanNumeral(n: number): string {
  * emblem) or a rank the app doesn't know yet, which then shows in the
  * app's accent colours.
  */
-export function medalMaterial(rankCode: string | null | undefined): MedalMaterial | null {
+export function medalMaterial(
+  rankCode: string | null | undefined,
+): MedalMaterial | null {
   if (!rankCode) return null;
   return (medals as Record<string, MedalMaterial>)[rankCode] ?? null;
 }
@@ -123,8 +140,8 @@ export function medalMaterial(rankCode: string | null | undefined): MedalMateria
 /** "2 Nov 2026", for when a step was reached. */
 export function formatUnlockDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
+    day: "numeric",
+    month: "short",
+    year: "numeric",
   });
 }

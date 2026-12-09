@@ -31,6 +31,8 @@ describe('formatMetric', () => {
     expect(formatMetric('active_weeks', 250)).toBe('250 weeks');
     expect(formatMetric('cells', 1)).toBe('1 new square');
     expect(formatMetric('cells', 1200)).toBe('1,200 new squares');
+    expect(formatMetric('summits', 1)).toBe('1 peak');
+    expect(formatMetric('summits', 35)).toBe('35 peaks');
   });
 });
 
