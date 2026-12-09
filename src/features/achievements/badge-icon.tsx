@@ -9,9 +9,11 @@ import {
   Footprints,
   type IconProps,
   Medal,
+  MoonStars,
   Mountains,
   Path,
   Sneaker,
+  SunHorizon,
   Trophy,
   TrendUp,
 } from '@/components/ui/icons';
@@ -29,9 +31,11 @@ const ICONS: Record<string, ComponentType<IconProps>> = {
   'flag-banner': FlagBanner,
   footprints: Footprints,
   medal: Medal,
+  'moon-stars': MoonStars,
   mountains: Mountains,
   path: Path,
   sneaker: Sneaker,
+  'sun-horizon': SunHorizon,
   trophy: Trophy,
   'trend-up': TrendUp,
 };

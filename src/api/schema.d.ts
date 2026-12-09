@@ -1059,6 +1059,12 @@ export interface components {
             bestHikeElevationGainM: number;
             /** @description Most weeks in a row with a hike (weeks start Monday, UTC) */
             bestStreakWeeks: number;
+            /** @description The most meters walked in a single hike */
+            longestHikeM: number;
+            /** @description Hikes underway when the sun rose */
+            sunriseHikes: number;
+            /** @description Hikes with at least 30 minutes in full dark (after twilight) */
+            nightHikes: number;
             /** @description The highest point reached on any hike, in meters above sea level */
             highestAltitudeM: number;
             xp: number;
@@ -1077,7 +1083,7 @@ export interface components {
                 name: string;
                 description: string;
                 /** @enum {string} */
-                type: "total_distance" | "total_elevation" | "hike_count" | "single_hike_elevation" | "peak" | "streak" | "max_altitude";
+                type: "total_distance" | "total_elevation" | "hike_count" | "single_hike_elevation" | "peak" | "streak" | "max_altitude" | "single_hike_distance" | "sunrise" | "night_hike";
                 icon: string;
                 /** @description Bonus xp for unlocking it */
                 xp: number;
@@ -1307,7 +1313,7 @@ export interface components {
                 name: string;
                 description: string;
                 /** @enum {string} */
-                type: "total_distance" | "total_elevation" | "hike_count" | "single_hike_elevation" | "peak" | "streak" | "max_altitude";
+                type: "total_distance" | "total_elevation" | "hike_count" | "single_hike_elevation" | "peak" | "streak" | "max_altitude" | "single_hike_distance" | "sunrise" | "night_hike";
                 icon: string;
                 /** @description Bonus xp for unlocking it */
                 xp: number;
