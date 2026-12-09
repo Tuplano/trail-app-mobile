@@ -1269,7 +1269,7 @@ export interface components {
                     xp: number;
                 };
             };
-            /** @description Every named step, and every step reached, plus the next one: the ladder has no top, so it stops one past where you are */
+            /** @description Every named step and Prestige I, or up to one past the step reached if that is further: the ladder has no top */
             steps: {
                 /** @description 1 is Bronze; steps go on for ever */
                 step: number;
