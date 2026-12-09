@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
 import { fonts } from '@/theme/tokens';
@@ -29,7 +29,12 @@ export function TrackMedalRow({ tracks }: { tracks: readonly Track[] }) {
           </Text>
         </Pressable>
       </View>
-      <View style={styles.row}>
+      {/* Scrolls sideways: each track adds a medal, and they stop fitting
+          one screen width at about six. */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.row}>
         {tracks.map((track) => {
           const progress = trackProgress(track);
           return (
@@ -60,7 +65,7 @@ export function TrackMedalRow({ tracks }: { tracks: readonly Track[] }) {
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -76,10 +81,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   row: {
-    flexDirection: 'row',
+    gap: 8,
   },
   cell: {
-    flex: 1,
+    // Wide enough for "Consistency" and "Platinum" in full.
+    width: 76,
     alignItems: 'center',
     gap: 4,
   },
