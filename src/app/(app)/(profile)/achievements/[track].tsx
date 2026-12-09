@@ -7,6 +7,7 @@ import { Medal } from '@/features/achievements/medal';
 import { type LadderStep, useTrackLadder } from '@/features/achievements/progress-api';
 import {
   formatMetric,
+  type Metric,
   formatUnlockDate,
   stepTitle,
   trackProgress,
@@ -102,7 +103,7 @@ function StepRow({
 }: {
   step: LadderStep;
   icon: string;
-  metric: 'distance' | 'climb' | 'hikes' | 'active_weeks';
+  metric: Metric;
   state: 'reached' | 'next' | 'later';
   fraction: number;
 }) {

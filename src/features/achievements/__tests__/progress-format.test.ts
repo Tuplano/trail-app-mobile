@@ -29,6 +29,8 @@ describe('formatMetric', () => {
     expect(formatMetric('hikes', 15)).toBe('15 hikes');
     expect(formatMetric('active_weeks', 1)).toBe('1 week');
     expect(formatMetric('active_weeks', 250)).toBe('250 weeks');
+    expect(formatMetric('cells', 1)).toBe('1 new square');
+    expect(formatMetric('cells', 1200)).toBe('1,200 new squares');
   });
 });
 

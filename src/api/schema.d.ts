@@ -1115,10 +1115,10 @@ export interface components {
                 /** @description A Phosphor icon name */
                 icon: string;
                 /**
-                 * @description What it counts: meters walked ('distance'), meters climbed ('climb'), hikes of 1 km and 20 min moving or more ('hikes'), weeks with such a hike ('active_weeks')
+                 * @description What it counts: meters walked ('distance'), meters climbed ('climb'), hikes of 1 km and 20 min moving or more ('hikes'), weeks with such a hike ('active_weeks'), map squares of about 1 km walked for the first time ('cells')
                  * @enum {string}
                  */
-                metric: "distance" | "climb" | "hikes" | "active_weeks";
+                metric: "distance" | "climb" | "hikes" | "active_weeks" | "cells";
                 /** @description How far along, in the metric's unit */
                 value: number;
                 /** @description How many steps have a rank of their own */
@@ -1216,10 +1216,10 @@ export interface components {
                 /** @description A Phosphor icon name */
                 icon: string;
                 /**
-                 * @description What it counts: meters walked ('distance'), meters climbed ('climb'), hikes of 1 km and 20 min moving or more ('hikes'), weeks with such a hike ('active_weeks')
+                 * @description What it counts: meters walked ('distance'), meters climbed ('climb'), hikes of 1 km and 20 min moving or more ('hikes'), weeks with such a hike ('active_weeks'), map squares of about 1 km walked for the first time ('cells')
                  * @enum {string}
                  */
-                metric: "distance" | "climb" | "hikes" | "active_weeks";
+                metric: "distance" | "climb" | "hikes" | "active_weeks" | "cells";
                 /** @description How far along, in the metric's unit */
                 value: number;
                 /** @description How many steps have a rank of their own */
@@ -1340,10 +1340,10 @@ export interface components {
                 /** @description A Phosphor icon name */
                 icon: string;
                 /**
-                 * @description What it counts: meters walked ('distance'), meters climbed ('climb'), hikes of 1 km and 20 min moving or more ('hikes'), weeks with such a hike ('active_weeks')
+                 * @description What it counts: meters walked ('distance'), meters climbed ('climb'), hikes of 1 km and 20 min moving or more ('hikes'), weeks with such a hike ('active_weeks'), map squares of about 1 km walked for the first time ('cells')
                  * @enum {string}
                  */
-                metric: "distance" | "climb" | "hikes" | "active_weeks";
+                metric: "distance" | "climb" | "hikes" | "active_weeks" | "cells";
                 /** @description How far along, in the metric's unit */
                 value: number;
                 /** @description How many steps have a rank of their own */
@@ -1399,8 +1399,8 @@ export interface components {
             xp: number;
             events: {
                 /** @enum {string} */
-                kind: "effort" | "active_week" | "rank_up" | "feat";
-                /** @description e.g. 'Walking and climbing', 'Distance: Gold' */
+                kind: "effort" | "active_week" | "rank_up" | "feat" | "explore";
+                /** @description e.g. 'Walking and climbing', 'Exploring new areas', 'Distance: Gold' */
                 label: string;
                 xp: number;
             }[];

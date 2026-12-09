@@ -1,7 +1,7 @@
 import { formatCount } from '@/features/history/hike-summary';
 import { medals, type MedalMaterial } from '@/theme/tokens';
 
-type Metric = 'distance' | 'climb' | 'hikes' | 'active_weeks';
+export type Metric = 'distance' | 'climb' | 'hikes' | 'active_weeks' | 'cells';
 
 /**
  * The number alone, in the unit the track is read in: km, m, or a count.
@@ -29,10 +29,12 @@ function unit(metric: Metric, value: number): string {
       return value === 1 ? 'hike' : 'hikes';
     case 'active_weeks':
       return value === 1 ? 'week' : 'weeks';
+    case 'cells':
+      return value === 1 ? 'new square' : 'new squares';
   }
 }
 
-/** A track's value in words: "63 km", "5,361 m", "1 hike", "12 weeks". */
+/** A track's value in words: "63 km", "5,361 m", "1 hike", "12 weeks", "40 new squares". */
 export function formatMetric(metric: Metric, value: number, round: 'down' | 'up' = 'down'): string {
   return `${amount(metric, value, round)} ${unit(metric, value)}`;
 }
