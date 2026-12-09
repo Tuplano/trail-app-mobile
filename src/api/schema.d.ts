@@ -1059,6 +1059,8 @@ export interface components {
             bestHikeElevationGainM: number;
             /** @description Most weeks in a row with a hike (weeks start Monday, UTC) */
             bestStreakWeeks: number;
+            /** @description The highest point reached on any hike, in meters above sea level */
+            highestAltitudeM: number;
             xp: number;
             level: number;
             /** @description The level's title, e.g. 'Trailblazer' for levels 5 to 9 */
@@ -1075,7 +1077,7 @@ export interface components {
                 name: string;
                 description: string;
                 /** @enum {string} */
-                type: "total_distance" | "total_elevation" | "hike_count" | "single_hike_elevation" | "peak" | "streak";
+                type: "total_distance" | "total_elevation" | "hike_count" | "single_hike_elevation" | "peak" | "streak" | "max_altitude";
                 icon: string;
                 /** @description Bonus xp for unlocking it */
                 xp: number;
@@ -1305,7 +1307,7 @@ export interface components {
                 name: string;
                 description: string;
                 /** @enum {string} */
-                type: "total_distance" | "total_elevation" | "hike_count" | "single_hike_elevation" | "peak" | "streak";
+                type: "total_distance" | "total_elevation" | "hike_count" | "single_hike_elevation" | "peak" | "streak" | "max_altitude";
                 icon: string;
                 /** @description Bonus xp for unlocking it */
                 xp: number;
