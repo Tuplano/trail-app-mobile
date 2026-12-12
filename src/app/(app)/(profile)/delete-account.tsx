@@ -89,7 +89,7 @@ export default function DeleteAccountScreen() {
         <Text variant="title">Delete account</Text>
         <Text color="muted">
           This can&apos;t be undone. Your hikes and routes, posts, photos, comments, likes,
-          follows, badges and stats are deleted from Trailing, and you&apos;re signed out
+          follows, badges and stats are deleted from Bakas, and you&apos;re signed out
           everywhere.
         </Text>
       </View>

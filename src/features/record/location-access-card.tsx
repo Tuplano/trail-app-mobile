@@ -15,7 +15,7 @@ type Copy = { title: string; body: string; action: string };
  * so keep these words if the card changes. See Notion task 51.
  */
 export const BACKGROUND_LOCATION_DISCLOSURE =
-  "Trailing collects location data to record your hike's route even when the app is closed or not in use.";
+  "Bakas collects location data to record your hike's route even when the app is closed or not in use.";
 
 /**
  * What to tell the user for each missing step, in the words their phone uses.
@@ -32,7 +32,7 @@ export function locationAccessCopy(
         title: 'Turn on location',
         body: ios
           ? "Your phone's Location Services are off. Turn them on in Settings → Privacy & Security → Location Services."
-          : "Your phone's location is off. Trailing needs it to record your route.",
+          : "Your phone's location is off. Bakas needs it to record your route.",
         action: ios ? 'Open Settings' : 'Turn on location',
       };
     case 'ask-foreground':
@@ -44,7 +44,7 @@ export function locationAccessCopy(
       };
     case 'foreground-blocked':
       return {
-        title: 'Location is off for Trailing',
+        title: 'Location is off for Bakas',
         body: ios
           ? 'In Settings, tap Location and choose "Always".'
           : 'In Settings, open Permissions → Location and choose "Allow all the time".',
@@ -54,8 +54,8 @@ export function locationAccessCopy(
       return {
         title: 'Turn on precise location',
         body: ios
-          ? 'Trailing needs your exact position to draw your route. In Settings, tap Location and turn on Precise Location.'
-          : 'Trailing needs your exact position to draw your route. In Settings, open Permissions → Location and turn on "Use precise location".',
+          ? 'Bakas needs your exact position to draw your route. In Settings, tap Location and turn on Precise Location.'
+          : 'Bakas needs your exact position to draw your route. In Settings, open Permissions → Location and turn on "Use precise location".',
         action: 'Open Settings',
       };
     case 'ask-background':

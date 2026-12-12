@@ -9,7 +9,7 @@ import { Text } from './text';
 type ButtonProps = Omit<PressableProps, 'children'> & {
   label: string;
   /**
-   * primary: accent outline with a glow. secondary: plain outline.
+   * primary: solid coral with plum text and a glow. secondary: plain outline.
    * danger: red outline and text, for what can't be undone (the design's
    * red "Delete account").
    */
@@ -40,10 +40,8 @@ export function Button({
         styles.base,
         primary
           ? {
-              borderWidth: 1.5,
-              borderColor: colors.accent,
               boxShadow: `0 0 22px ${colors.glow}`,
-              backgroundColor: state.pressed ? colors.tint2 : 'transparent',
+              backgroundColor: state.pressed ? colors.accentPressed : colors.accent,
             }
           : variant === 'danger'
             ? {
@@ -61,13 +59,15 @@ export function Button({
       ]}
       {...rest}>
       {loading ? (
-        <ActivityIndicator color={variant === 'danger' ? colors.err : colors.accentText} />
+        <ActivityIndicator
+          color={primary ? colors.onAccent : variant === 'danger' ? colors.err : colors.text}
+        />
       ) : (
         <View style={styles.content}>
           {icon}
           <Text
             style={[styles.label, variant !== 'secondary' ? styles.primaryLabel : null]}
-            color={primary ? 'accentText' : variant === 'danger' ? 'err' : 'text'}>
+            color={primary ? 'onAccent' : variant === 'danger' ? 'err' : 'text'}>
             {label}
           </Text>
         </View>

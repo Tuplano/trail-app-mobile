@@ -16,7 +16,7 @@ export function googleSignInMessage(error: unknown): string | null {
   if (error instanceof ApiError) {
     switch (error.code) {
       case 'EMAIL_TAKEN':
-        return 'This email already has a Trailing password. Sign in with your email and password, then connect Google in Settings.';
+        return 'This email already has a Bakas password. Sign in with your email and password, then connect Google in Settings.';
       case 'GOOGLE_EMAIL_NOT_VERIFIED':
         return "Your Google account's email isn't verified yet. Verify it with Google, then try again.";
       case 'INVALID_GOOGLE_TOKEN':

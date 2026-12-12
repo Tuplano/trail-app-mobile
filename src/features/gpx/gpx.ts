@@ -223,7 +223,7 @@ export function toGpx({
   });
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<gpx version="1.1" creator="Trailing" xmlns="http://www.topografix.com/GPX/1/1">',
+    '<gpx version="1.1" creator="Bakas" xmlns="http://www.topografix.com/GPX/1/1">',
     `  <metadata>${nameTag}${firstTime === undefined ? '' : `<time>${new Date(firstTime).toISOString()}</time>`}</metadata>`,
     `  <trk>${nameTag}`,
     '    <trkseg>',

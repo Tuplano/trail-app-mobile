@@ -9,29 +9,29 @@ const TIPS: Record<PhoneBrand, string[]> = {
   xiaomi: [
     'Turn on Autostart.',
     'Tap Battery saver (or Battery) and choose No restrictions.',
-    'Optional: in recent apps, long-press Trailing and tap the lock icon.',
+    'Optional: in recent apps, long-press Bakas and tap the lock icon.',
   ],
   samsung: [
-    'Choose Trailing and set it to Unrestricted (or Don\'t optimize).',
-    'Also check Settings → Battery → Background usage limits: Trailing should not be in Sleeping apps.',
+    'Choose Bakas and set it to Unrestricted (or Don\'t optimize).',
+    'Also check Settings → Battery → Background usage limits: Bakas should not be in Sleeping apps.',
   ],
   huawei: [
-    'Choose Trailing and set it to Don\'t allow optimization.',
-    'Also go to Settings → Battery → App launch → Trailing, choose Manage manually and turn everything on.',
+    'Choose Bakas and set it to Don\'t allow optimization.',
+    'Also go to Settings → Battery → App launch → Bakas, choose Manage manually and turn everything on.',
   ],
   oneplus: [
-    'Choose Trailing and set it to Don\'t optimize.',
-    'Also open Trailing\'s app info → Battery and allow background activity.',
+    'Choose Bakas and set it to Don\'t optimize.',
+    'Also open Bakas\'s app info → Battery and allow background activity.',
   ],
   oppo: [
-    'Choose Trailing and set it to Don\'t optimize.',
-    'Also open Trailing\'s app info → Battery and allow background activity.',
+    'Choose Bakas and set it to Don\'t optimize.',
+    'Also open Bakas\'s app info → Battery and allow background activity.',
   ],
   vivo: [
-    'Choose Trailing and set it to Don\'t optimize.',
-    'Also go to Settings → Battery → Background power consumption and allow Trailing.',
+    'Choose Bakas and set it to Don\'t optimize.',
+    'Also go to Settings → Battery → Background power consumption and allow Bakas.',
   ],
-  other: ['Choose All apps, find Trailing and set it to Don\'t optimize.'],
+  other: ['Choose All apps, find Bakas and set it to Don\'t optimize.'],
 };
 
 const MORE_HELP: Record<PhoneBrand, string> = {

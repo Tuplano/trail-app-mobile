@@ -41,7 +41,7 @@ export function UpdateRequired() {
           <ArrowClockwise size={30} color={colors.accentHi} />
         </View>
         <Text variant="title" style={styles.center}>
-          Update Trailing
+          Update Bakas
         </Text>
         <Text color="muted" style={styles.center}>
           This version is too old to sync. Update to keep uploading hikes and using the feed. Your
@@ -54,7 +54,7 @@ export function UpdateRequired() {
           <Button label="Update in the store" onPress={open} />
         ) : (
           <Text variant="small" color="muted2" style={styles.center}>
-            Get the new version from the store you installed Trailing from.
+            Get the new version from the store you installed Bakas from.
           </Text>
         )}
         {hikeInProgress ? (

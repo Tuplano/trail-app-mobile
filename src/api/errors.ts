@@ -37,7 +37,7 @@ export function toApiError(error: unknown, response: Response): ApiError {
 }
 
 /** fetch rejects (instead of returning a response) when there is no connection. */
-export const NETWORK_ERROR_MESSAGE = "Can't reach Trailing right now. Check your connection.";
+export const NETWORK_ERROR_MESSAGE = "Can't reach Bakas right now. Check your connection.";
 
 /**
  * Whether a request failed because the server couldn't be reached (no

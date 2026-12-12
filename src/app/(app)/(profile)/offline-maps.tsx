@@ -109,7 +109,7 @@ export default function OfflineMapsScreen() {
 
       <Button
         label={online ? 'Download a new region' : 'Needs signal'}
-        icon={<DownloadSimple size={18} color={colors.accentText} />}
+        icon={<DownloadSimple size={18} color={colors.onAccent} />}
         disabled={!online}
         onPress={() => router.push('/offline-map-new')}
       />

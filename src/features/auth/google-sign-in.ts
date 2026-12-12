@@ -41,7 +41,7 @@ export async function getGoogleIdToken(): Promise<string | null> {
 
 /**
  * Signs in (or, the first time, signs up) with Google: the phone gets an ID
- * token from Google, the API checks it and returns a Trailing session.
+ * token from Google, the API checks it and returns a Bakas session.
  * Resolves false when the hiker cancelled, true once signed in.
  *
  * The API refuses an email that already has a password account (EMAIL_TAKEN),

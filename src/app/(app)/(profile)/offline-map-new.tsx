@@ -157,7 +157,7 @@ export default function NewOfflineMapScreen() {
         ) : null}
         <Button
           label="Download"
-          icon={<DownloadSimple size={18} color={colors.accentText} />}
+          icon={<DownloadSimple size={18} color={colors.onAccent} />}
           onPress={download}
           loading={starting}
           disabled={!check || blocker !== null}

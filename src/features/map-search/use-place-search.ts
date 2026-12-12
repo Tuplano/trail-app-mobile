@@ -36,7 +36,7 @@ export function usePlaceSearch(query: string, getNear: () => [number, number] | 
       const response = await fetch(photonUrl(q, getNear()), {
         signal,
         // A plain app name, as the service asks; nothing about the person.
-        headers: { 'User-Agent': 'Trailing-mobile' },
+        headers: { 'User-Agent': 'Bakas-mobile' },
       });
       if (!response.ok) throw new Error(`Place search failed (${response.status})`);
       return toPlaces(await response.json());

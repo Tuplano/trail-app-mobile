@@ -20,7 +20,7 @@ describe('background location disclosure', () => {
     },
   );
 
-  it('names the app as the phone does: Trailing', () => {
+  it('names the app as the phone does: Bakas', () => {
     for (const os of ['android', 'ios'] as const) {
       for (const access of [
         'services-off',
@@ -31,7 +31,7 @@ describe('background location disclosure', () => {
         'background-blocked',
       ] as const) {
         const { title, body } = locationAccessCopy(access, os);
-        expect(`${title} ${body}`).not.toMatch(/\bTrail\b/);
+        expect(`${title} ${body}`).not.toMatch(/\b(Trail|Trailing)\b/);
       }
     }
   });

@@ -3,10 +3,12 @@ import { StyleSheet, Text as RNText, type TextProps as RNTextProps } from 'react
 import { type ColorName, fonts } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
+// Headings use Baloo 2, the brand font; its tall letters need a looser line
+// height than Inter and none of Inter's tight letter spacing.
 const variants = StyleSheet.create({
-  display: { fontFamily: fonts.sans[500], fontSize: 32, lineHeight: 35, letterSpacing: -0.8 },
-  title: { fontFamily: fonts.sans[500], fontSize: 28, lineHeight: 32, letterSpacing: -0.56 },
-  heading: { fontFamily: fonts.sans[500], fontSize: 21, lineHeight: 26, letterSpacing: -0.2 },
+  display: { fontFamily: fonts.display[700], fontSize: 32, lineHeight: 40, letterSpacing: -0.2 },
+  title: { fontFamily: fonts.display[700], fontSize: 28, lineHeight: 36, letterSpacing: -0.1 },
+  heading: { fontFamily: fonts.display[600], fontSize: 21, lineHeight: 28 },
   subheading: { fontFamily: fonts.sans[500], fontSize: 16, lineHeight: 22 },
   body: { fontFamily: fonts.sans[400], fontSize: 15, lineHeight: 22 },
   bodyStrong: { fontFamily: fonts.sans[600], fontSize: 15, lineHeight: 22 },

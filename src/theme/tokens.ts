@@ -1,76 +1,101 @@
 /**
- * Design tokens from the "Trail Mobile" Claude Design file. Names match the
- * design's CSS variables (--accent-hi → accentHi) so the two are easy to compare.
+ * Design tokens. The names come from the "Trail Mobile" Claude Design file
+ * (--accent-hi → accentHi); the values are the Bakas brand palette: plum
+ * backgrounds, peach text and a coral accent. Shades the brand sheet doesn't
+ * list (a second text tone, hover and tint fills) are mixed from its colors.
  */
 
 const dark = {
-  bg: '#050206',
-  sheet: '#100d11',
-  surface: '#18151a',
-  raised: '#211d22',
-  text: '#ffffff',
-  text2: '#e4dfdd',
-  muted: '#b9b1ad',
-  muted2: '#a29894',
-  muted3: '#958b87',
-  faint: '#6f6764',
-  line: '#3b3b3b',
-  line2: '#242124',
-  line3: '#545050',
-  accent: '#9A8174',
-  accentHi: '#b59c8f',
-  accentText: '#d9c6bc',
-  tint: '#2a211e',
-  tint2: '#3d302a',
-  accentDim: '#6b574d',
-  hover: '#221e22',
-  hover2: '#141114',
-  stripe1: '#121013',
-  stripe2: '#0c0a0d',
-  err: '#e8a597',
-  errBg: '#2f1d1a',
-  glass: 'rgba(5,2,6,0.82)',
-  glow: 'rgba(154,129,116,0.28)',
-  // The switch knob: white in both themes, as in the design.
-  knob: '#ffffff',
-  // Dims the screen behind a sheet (comments), as in the design.
-  scrim: 'rgba(5,2,6,0.6)',
+  // Plum: the main background.
+  bg: '#2B1B3D',
+  // Deep plum: status bar, and the floor under map overlays.
+  bgDeep: '#1E1229',
+  // Plum card: cards and bottom sheets.
+  sheet: '#3A2852',
+  surface: '#3A2852',
+  // Plum border: raised panels.
+  raised: '#4B3768',
+  // Peach: main text on dark.
+  text: '#FFE8D6',
+  text2: '#F0DDD4',
+  // Mist: secondary text, stepping down to dim mist for placeholders and timestamps.
+  muted: '#CDBFC9',
+  muted2: '#BCADC0',
+  muted3: '#AC9CB7',
+  faint: '#9C8BAE',
+  // Plum border, with a quieter line for card edges and a stronger one.
+  line: '#4B3768',
+  line2: '#45325F',
+  line3: '#614B82',
+  // Coral: logo sun, buttons, route line.
+  accent: '#FF6B4A',
+  accentHi: '#FF8566',
+  accentText: '#FF9F87',
+  accentPressed: '#F25A39',
+  // Text and icons on a coral fill: plum, never white.
+  onAccent: '#2B1B3D',
+  // Coral mixed into plum, for selected and highlighted fills.
+  tint: '#44253F',
+  tint2: '#552B40',
+  accentDim: '#8A3F43',
+  hover: '#352346',
+  hover2: '#241733',
+  stripe1: '#35244B',
+  stripe2: '#2E1E42',
+  success: '#4CC38A',
+  warning: '#FFC24B',
+  err: '#FF5C7A',
+  errBg: '#4B2546',
+  info: '#7CB7FF',
+  glass: 'rgba(30,18,41,0.85)',
+  glow: 'rgba(255,107,74,0.28)',
+  // The switch knob: peach on the dark theme so it reads as part of the brand.
+  knob: '#FFE8D6',
+  // Dims the screen behind a sheet (comments).
+  scrim: 'rgba(30,18,41,0.6)',
 };
 
 export type Palette = typeof dark;
 
 const light: Palette = {
-  bg: '#f6f4f3',
+  // Light peach: the light-mode background.
+  bg: '#FFF6EF',
+  bgDeep: '#FFE8D6',
   sheet: '#ffffff',
   surface: '#ffffff',
   raised: '#ffffff',
-  text: '#050206',
-  text2: '#3b3b3b',
-  muted: '#56504e',
-  muted2: '#655e5b',
-  muted3: '#716a67',
-  faint: '#9a918d',
-  line: '#e2ddda',
-  line2: '#ece8e6',
-  line3: '#c4bcb8',
-  accent: '#9A8174',
-  accentHi: '#86695b',
-  accentText: '#6a5145',
-  tint: '#f1eae6',
-  tint2: '#e5d9d2',
-  accentDim: '#c9b5aa',
-  hover: '#f3efed',
-  hover2: '#efebe9',
-  stripe1: '#ebe7e5',
-  stripe2: '#f2efed',
-  err: '#a8473a',
-  errBg: '#f8e9e6',
-  glass: 'rgba(255,255,255,0.88)',
-  glow: 'rgba(154,129,116,0.22)',
-  // The switch knob: white in both themes, as in the design.
+  // Plum text on light backgrounds.
+  text: '#2B1B3D',
+  text2: '#3A2852',
+  muted: '#574469',
+  muted2: '#635177',
+  muted3: '#6E5C83',
+  faint: '#9C8BAE',
+  line: '#EBDCD3',
+  line2: '#F3E7DF',
+  line3: '#D5C3CA',
+  accent: '#FF6B4A',
+  // Deep coral: coral text and links on light backgrounds, where plain coral is too faint.
+  accentHi: '#B83A1B',
+  accentText: '#B83A1B',
+  accentPressed: '#F25A39',
+  onAccent: '#2B1B3D',
+  tint: '#FFE8D6',
+  tint2: '#FFD7C4',
+  accentDim: '#FFB8A6',
+  hover: '#FCEEE5',
+  hover2: '#F9E8DD',
+  stripe1: '#F5E6DC',
+  stripe2: '#FBF0E8',
+  success: '#17744A',
+  warning: '#875400',
+  err: '#D12E4E',
+  errBg: '#FBE4E8',
+  info: '#2F6FD1',
+  glass: 'rgba(255,246,239,0.9)',
+  glow: 'rgba(255,107,74,0.22)',
   knob: '#ffffff',
-  // Dims the screen behind a sheet (comments), as in the design.
-  scrim: 'rgba(5,2,6,0.6)',
+  scrim: 'rgba(30,18,41,0.5)',
 };
 
 export const palettes = { dark, light } as const;
@@ -82,6 +107,12 @@ export const fonts = {
     400: 'Inter_400Regular',
     500: 'Inter_500Medium',
     600: 'Inter_600SemiBold',
+  },
+  // Baloo 2: the Bakas wordmark and headings.
+  display: {
+    600: 'Baloo2_600SemiBold',
+    700: 'Baloo2_700Bold',
+    800: 'Baloo2_800ExtraBold',
   },
   mono: {
     400: 'JetBrainsMono_400Regular',

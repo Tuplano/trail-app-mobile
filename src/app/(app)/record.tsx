@@ -218,7 +218,7 @@ export default function RecordScreen() {
               {status === 'idle' && !missingAccess && (
                 <Button
                   label="Start hike"
-                  icon={<Play size={18} weight="fill" color={colors.accentText} />}
+                  icon={<Play size={18} weight="fill" color={colors.onAccent} />}
                   onPress={run(start)}
                   loading={saving}
                   disabled={!canGo}
@@ -228,7 +228,7 @@ export default function RecordScreen() {
               {status === 'recording' && (
                 <Button
                   label="Pause"
-                  icon={<Pause size={18} weight="fill" color={colors.accentText} />}
+                  icon={<Pause size={18} weight="fill" color={colors.onAccent} />}
                   onPress={run(pause)}
                   disabled={saving}
                   style={styles.bigButton}
@@ -239,7 +239,7 @@ export default function RecordScreen() {
                   {!missingAccess && (
                     <Button
                       label="Resume"
-                      icon={<Play size={16} weight="fill" color={colors.accentText} />}
+                      icon={<Play size={16} weight="fill" color={colors.onAccent} />}
                       onPress={run(resume)}
                       disabled={saving || !canGo}
                       style={[styles.bigButton, styles.half]}

@@ -1,3 +1,4 @@
+import { Baloo2_600SemiBold, Baloo2_700Bold, Baloo2_800ExtraBold } from '@expo-google-fonts/baloo-2';
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -46,6 +47,9 @@ function RootLayout() {
     Inter_600SemiBold,
     JetBrainsMono_400Regular,
     JetBrainsMono_500Medium,
+    Baloo2_600SemiBold,
+    Baloo2_700Bold,
+    Baloo2_800ExtraBold,
   });
 
   useEffect(() => {
