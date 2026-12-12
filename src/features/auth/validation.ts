@@ -3,7 +3,12 @@ import { ApiError, errorMessage } from '@/api/errors';
 export type FieldErrors = Record<string, string>;
 
 export type SignInForm = { email: string; password: string };
-export type SignUpForm = SignInForm & { username: string; displayName: string };
+export type SignUpForm = SignInForm & {
+  username: string;
+  displayName: string;
+  /** Typed a second time to catch a typo, since the password is hidden. Not sent to the API. */
+  confirmPassword: string;
+};
 
 // Same rules as the API's RegisterDto, checked here so mistakes show instantly.
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,6 +47,9 @@ export function validateSignUp(form: SignUpForm): FieldErrors {
 
   if (form.password.length < 8) errors.password = 'Use at least 8 characters.';
   else if (form.password.length > 128) errors.password = 'Use 128 characters or fewer.';
+
+  if (!form.confirmPassword) errors.confirmPassword = 'Type your password again.';
+  else if (form.confirmPassword !== form.password) errors.confirmPassword = "Passwords don't match.";
   return errors;
 }
 

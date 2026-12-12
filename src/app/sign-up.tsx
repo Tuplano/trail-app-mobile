@@ -14,11 +14,18 @@ import { describeAuthError, type FieldErrors, validateSignUp } from '@/features/
 
 export default function SignUpScreen() {
   const signUp = useSignUp();
-  const [form, setForm] = useState({ displayName: '', username: '', email: '', password: '' });
+  const [form, setForm] = useState({
+    displayName: '',
+    username: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+  });
   const [errors, setErrors] = useState<FieldErrors>({});
   const usernameRef = useRef<TextInputInstance>(null);
   const emailRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
 
   const server = describeAuthError(signUp.error);
   const fieldError = (name: string) => errors[name] ?? server.fields[name];
@@ -93,6 +100,19 @@ export default function SignUpScreen() {
           onChangeText={update('password')}
           error={fieldError('password')}
           placeholder="At least 8 characters"
+          secureTextEntry
+          autoComplete="new-password"
+          textContentType="newPassword"
+          returnKeyType="next"
+          onSubmitEditing={() => confirmRef.current?.focus()}
+        />
+        <TextField
+          ref={confirmRef}
+          label="Confirm password"
+          value={form.confirmPassword}
+          onChangeText={update('confirmPassword')}
+          error={fieldError('confirmPassword')}
+          placeholder="Type it again"
           secureTextEntry
           autoComplete="new-password"
           textContentType="newPassword"

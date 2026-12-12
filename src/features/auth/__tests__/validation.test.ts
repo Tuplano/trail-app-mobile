@@ -7,6 +7,7 @@ const validSignUp = {
   username: 'maya_o',
   email: 'maya@example.com',
   password: 'trail-mix-42',
+  confirmPassword: 'trail-mix-42',
 };
 
 describe('validateSignIn', () => {
@@ -36,10 +37,31 @@ describe('validateSignUp', () => {
   });
 
   it('needs a name and an 8+ character password', () => {
-    expect(validateSignUp({ ...validSignUp, displayName: '  ', password: 'short' })).toEqual({
+    expect(
+      validateSignUp({
+        ...validSignUp,
+        displayName: '  ',
+        password: 'short',
+        confirmPassword: 'short',
+      }),
+    ).toEqual({
       displayName: 'Enter your name.',
       password: 'Use at least 8 characters.',
     });
+  });
+
+  it('needs the password typed a second time', () => {
+    expect(validateSignUp({ ...validSignUp, confirmPassword: '' }).confirmPassword).toBe(
+      'Type your password again.',
+    );
+  });
+
+  it('flags a confirmation that differs, even by case or a space', () => {
+    for (const confirmPassword of ['trail-mix-43', 'Trail-mix-42', 'trail-mix-42 ']) {
+      expect(validateSignUp({ ...validSignUp, confirmPassword }).confirmPassword).toBe(
+        "Passwords don't match.",
+      );
+    }
   });
 });
 

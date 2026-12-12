@@ -59,3 +59,5 @@ export { CalendarStarIcon as CalendarStar } from 'phosphor-react-native/src/icon
 export { SunHorizonIcon as SunHorizon } from 'phosphor-react-native/src/icons/SunHorizon';
 export { MoonStarsIcon as MoonStars } from 'phosphor-react-native/src/icons/MoonStars';
 export { GoogleLogoIcon as GoogleLogo } from 'phosphor-react-native/src/icons/GoogleLogo';
+export { EyeIcon as Eye } from 'phosphor-react-native/src/icons/Eye';
+export { EyeSlashIcon as EyeSlash } from 'phosphor-react-native/src/icons/EyeSlash';
