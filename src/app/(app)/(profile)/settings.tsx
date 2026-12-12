@@ -15,7 +15,7 @@ import {
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
-import type { Settings } from '@/db/settings';
+import type { Appearance, Settings } from '@/db/settings';
 import { signOut } from '@/features/auth/auth-api';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { googleSignInMessage } from '@/features/auth/google-messages';
@@ -27,21 +27,24 @@ import { useBatteryOptimization } from '@/features/record/use-battery-optimizati
 import { SegmentRow } from '@/features/settings/segment-row';
 import { SettingsRow } from '@/features/settings/settings-row';
 import { useSettingsStore } from '@/features/settings/settings-store';
+import { useThemeTransition } from '@/features/settings/theme-transition';
 import { openBatterySettings } from '@/tracking/battery-optimization';
 import { useRecorderStore } from '@/tracking/recorder-store';
-import { fonts, radius } from '@/theme/tokens';
+import { fonts, palettes, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
 /**
- * Settings, laid out as in the design. Working now: appearance, photos on Wi-Fi only,
- * privacy zones, battery optimization (Android) and sign out. The rest show their current
- * value until their tasks are built.
+ * Settings, laid out as in the design: units, appearance, photos on Wi-Fi
+ * only, privacy zones, battery optimization (Android), Google sign-in, sign
+ * out and account deletion. The design's Recorder choice was left out.
  */
 export default function SettingsScreen() {
   const colors = useColors();
   const photosOnWifiOnly = useSettingsStore((s) => s.settings.photosOnWifiOnly);
   const appearance = useSettingsStore((s) => s.settings.appearance);
+  const units = useSettingsStore((s) => s.settings.units);
   const change = useSettingsStore((s) => s.change);
+  const startThemeTransition = useThemeTransition((s) => s.start);
   const batteryOptimized = useBatteryOptimization();
   const { data: zones } = usePrivacyZones();
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +64,19 @@ export default function SettingsScreen() {
   };
   const toggleWifiOnly = () => save('photosOnWifiOnly', !photosOnWifiOnly);
 
+  // The circle fades through the new theme's background. "System" can't know
+  // the phone's theme while the app overrides it, so it fades through the
+  // current one instead.
+  const changeAppearance = (value: Appearance, point: { x: number; y: number }) => {
+    if (value === appearance) return;
+    startThemeTransition({
+      // A screen reader's activation reports no touch point: grow from the middle.
+      point: point.x || point.y ? point : null,
+      color: value === 'system' ? colors.bg : palettes[value].bg,
+      apply: () => save('appearance', value),
+    });
+  };
+
   const openBattery = () => {
     openBatterySettings().catch((e: unknown) => console.warn('Could not open battery settings', e));
   };
@@ -73,40 +89,26 @@ export default function SettingsScreen() {
     <Screen edges={[]} contentStyle={styles.page}>
       <Text variant="title">Settings</Text>
 
-      <View style={styles.choicesBlock}>
-        <View style={[styles.card, styles.choices, card]}>
-          <SegmentRow
-            label="Units"
-            value="km"
-            options={[
-              { value: 'km', label: 'km' },
-              { value: 'mi', label: 'mi' },
-            ]}
-            disabled
-          />
-          <SegmentRow
-            label="Appearance"
-            value={appearance}
-            options={[
-              { value: 'system', label: 'System' },
-              { value: 'dark', label: 'Dark' },
-              { value: 'light', label: 'Light' },
-            ]}
-            onChange={(value) => save('appearance', value)}
-          />
-          <SegmentRow
-            label="Recorder"
-            value="map"
-            options={[
-              { value: 'map', label: 'Map' },
-              { value: 'stats', label: 'Stats' },
-            ]}
-            disabled
-          />
-        </View>
-        <Text variant="label" color="muted2" style={styles.aside}>
-          Coming soon: miles, and opening Record on the stats view.
-        </Text>
+      <View style={[styles.card, styles.choices, card]}>
+        <SegmentRow
+          label="Units"
+          value={units}
+          options={[
+            { value: 'metric', label: 'km' },
+            { value: 'imperial', label: 'mi' },
+          ]}
+          onChange={(value) => save('units', value)}
+        />
+        <SegmentRow
+          label="Appearance"
+          value={appearance}
+          options={[
+            { value: 'system', label: 'System' },
+            { value: 'dark', label: 'Dark' },
+            { value: 'light', label: 'Light' },
+          ]}
+          onChange={changeAppearance}
+        />
       </View>
 
       <View style={[styles.card, styles.list, card]}>
@@ -181,15 +183,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.card,
     borderWidth: 1,
   },
-  choicesBlock: {
-    gap: 8,
-  },
   choices: {
     gap: 14,
     padding: 16,
-  },
-  aside: {
-    paddingHorizontal: 4,
   },
   list: {
     overflow: 'hidden',

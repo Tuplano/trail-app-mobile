@@ -88,8 +88,13 @@ describe('formatCount', () => {
 
 describe('summarizeHistory', () => {
   it('counts hikes and adds up their distance', () => {
-    expect(summarizeHistory([{ distanceM: 12400 }, { distanceM: 5100 }])).toBe('2 hikes · 17.50 km');
-    expect(summarizeHistory([{ distanceM: 60 }])).toBe('1 hike · 0.06 km');
+    expect(summarizeHistory([{ distanceM: 12400 }, { distanceM: 5100 }], 'metric')).toBe(
+      '2 hikes · 17.50 km',
+    );
+    expect(summarizeHistory([{ distanceM: 12400 }, { distanceM: 5100 }], 'imperial')).toBe(
+      '2 hikes · 10.87 mi',
+    );
+    expect(summarizeHistory([{ distanceM: 60 }], 'metric')).toBe('1 hike · 0.06 km');
   });
 });
 

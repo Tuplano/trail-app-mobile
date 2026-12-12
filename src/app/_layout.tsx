@@ -23,6 +23,7 @@ import { UpdateRequired } from '@/features/app-update/update-required';
 import { BadgeUnlocks } from '@/features/achievements/badge-unlocks';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { useSettingsStore } from '@/features/settings/settings-store';
+import { ThemeTransition } from '@/features/settings/theme-transition';
 import { colorSchemeFor } from '@/theme/appearance';
 import { useColors } from '@/theme/use-colors';
 // Defines the background location task. It must load at startup, because the
@@ -131,6 +132,8 @@ function RootLayout() {
         {signedIn && <BadgeUnlocks />}
         {/* Over everything, signed in or not, once the API says this version is too old. */}
         <UpdateRequired />
+        {/* Last, so the theme change animation covers every screen. */}
+        <ThemeTransition />
       </ThemeProvider>
     </QueryClientProvider>
   );

@@ -1,26 +1,40 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
+import type { Units } from '@/db/settings';
+import { useUnits } from '@/features/settings/settings-store';
 import type { HikeStats } from '@/tracking/hike-stats';
 import { fonts } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
-import { formatKm, formatMeters, formatPace } from './format';
+import {
+  climbUnit,
+  distanceUnit,
+  formatClimb,
+  formatDistance,
+  formatPace,
+  paceUnit,
+} from './format';
 
 /** Distance, climb and pace, as the design lists them while recording. */
-function recordStats(stats: HikeStats) {
+function recordStats(stats: HikeStats, units: Units) {
   return [
-    { key: 'DISTANCE', value: formatKm(stats.distanceM), unit: 'km' },
-    { key: 'CLIMB', value: formatMeters(stats.elevationGainM), unit: 'm' },
-    { key: 'PACE', value: formatPace(stats.movingTimeS, stats.distanceM), unit: '/km' },
+    { key: 'DISTANCE', value: formatDistance(stats.distanceM, units), unit: distanceUnit(units) },
+    { key: 'CLIMB', value: formatClimb(stats.elevationGainM, units), unit: climbUnit(units) },
+    {
+      key: 'PACE',
+      value: formatPace(stats.movingTimeS, stats.distanceM, units),
+      unit: paceUnit(units),
+    },
   ];
 }
 
 /** Map view: the three numbers side by side under the clock. */
 export function RecordStatsRow({ stats }: { stats: HikeStats }) {
+  const units = useUnits();
   return (
     <View style={styles.row}>
-      {recordStats(stats).map((s) => (
+      {recordStats(stats, units).map((s) => (
         <View
           key={s.key}
           style={styles.cell}
@@ -38,10 +52,11 @@ export function RecordStatsRow({ stats }: { stats: HikeStats }) {
 
 /** Stats view: one big number per line, with a rule between them. */
 export function RecordStatsList({ stats }: { stats: HikeStats }) {
+  const units = useUnits();
   const colors = useColors();
   return (
     <View>
-      {recordStats(stats).map((s) => (
+      {recordStats(stats, units).map((s) => (
         <View
           key={s.key}
           style={[styles.line, { borderTopColor: colors.line2 }]}

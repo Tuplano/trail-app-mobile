@@ -2,24 +2,42 @@ import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
 import type { Hike } from '@/db/hikes';
-import { formatKm, formatPace } from '@/features/record/format';
+import {
+  climbUnit,
+  distanceUnit,
+  formatClimb,
+  formatDistance,
+  formatPace,
+  paceUnit,
+} from '@/features/record/format';
+import { useUnits } from '@/features/settings/settings-store';
 import { useColors } from '@/theme/use-colors';
 
-import { formatCount, formatHikeDuration } from './hike-summary';
+import { formatHikeDuration } from './hike-summary';
 
 type Stats = Pick<Hike, 'distanceM' | 'movingTimeS' | 'elevationGainM'>;
 
 /** A finished hike's four numbers, two by two, as on the design's hike screen. */
 export function HikeStatsGrid({ hike }: { hike: Stats }) {
+  const units = useUnits();
   return (
     <View style={styles.grid}>
       <View style={styles.row}>
-        <Stat label="DISTANCE" value={`${formatKm(hike.distanceM)} km`} />
+        <Stat
+          label="DISTANCE"
+          value={`${formatDistance(hike.distanceM, units)} ${distanceUnit(units)}`}
+        />
         <Stat label="MOVING TIME" value={formatHikeDuration(hike.movingTimeS)} />
       </View>
       <View style={styles.row}>
-        <Stat label="ELEVATION GAIN" value={`${formatCount(hike.elevationGainM)} m`} />
-        <Stat label="AVG PACE" value={`${formatPace(hike.movingTimeS, hike.distanceM)} /km`} />
+        <Stat
+          label="ELEVATION GAIN"
+          value={`${formatClimb(hike.elevationGainM, units)} ${climbUnit(units)}`}
+        />
+        <Stat
+          label="AVG PACE"
+          value={`${formatPace(hike.movingTimeS, hike.distanceM, units)} ${paceUnit(units)}`}
+        />
       </View>
     </View>
   );

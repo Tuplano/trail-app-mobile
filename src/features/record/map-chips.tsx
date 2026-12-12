@@ -3,7 +3,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ChartBar, CloudSlash, Crosshair, type IconProps } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
+import { useUnits } from '@/features/settings/settings-store';
 import { useColors } from '@/theme/use-colors';
+
+import { formatLength } from './format';
 
 type Icon = React.ComponentType<IconProps>;
 
@@ -34,10 +37,11 @@ export function MapChips({
   onShowStats: () => void;
 }) {
   const colors = useColors();
+  const units = useUnits();
   return (
     <>
       <View style={styles.left} pointerEvents="none">
-        {accuracyM != null && <Chip icon={Crosshair}>GPS ±{Math.round(accuracyM)} m</Chip>}
+        {accuracyM != null && <Chip icon={Crosshair}>GPS ±{formatLength(accuracyM, units)}</Chip>}
         {offline && <Chip icon={CloudSlash}>No signal · saving to phone</Chip>}
       </View>
       <Pressable

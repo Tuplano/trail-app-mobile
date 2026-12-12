@@ -25,7 +25,7 @@ import { type FeedTab, FeedTabs } from '@/features/feed/feed-tabs';
 import { PostCard } from '@/features/feed/post-card';
 import { useUnsentPosts } from '@/features/feed/use-unsent-posts';
 import { hikeTitle } from '@/features/history/hike-summary';
-import { useSettingsStore } from '@/features/settings/settings-store';
+import { useSettingsStore, useUnits } from '@/features/settings/settings-store';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
 import { useColors } from '@/theme/use-colors';
 
@@ -48,6 +48,7 @@ export default function FeedScreen() {
   const online = useSyncStatusStore((s) => s.online) !== false;
   const unmetered = useSyncStatusStore((s) => s.unmetered);
   const photosOnWifiOnly = useSettingsStore((s) => s.settings.photosOnWifiOnly);
+  const units = useUnits();
 
   // When an upload run ends, a post may have just reached the server: show it.
   useEffect(
@@ -79,7 +80,7 @@ export default function FeedScreen() {
           subtitle={`${hikeTitle(post.hike)} · ${note}`}
           status={post.syncStatus === 'failed' ? 'failed' : 'queued'}
           photos={post.photoUris.map((uri) => ({ key: uri, uri }))}
-          stats={feedStats(post.hike)}
+          stats={feedStats(post.hike, units)}
           caption={post.caption}
         />
       );

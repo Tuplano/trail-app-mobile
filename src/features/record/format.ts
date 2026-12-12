@@ -1,7 +1,47 @@
+import type { Units } from '@/db/settings';
+
 /** Pace needs some distance to mean anything; below this it shows a dash. */
 export const MIN_PACE_DISTANCE_M = 100;
 
+const METERS_PER_MILE = 1609.344;
+const FEET_PER_METER = 3.28084;
+
 const pad = (n: number) => String(n).padStart(2, '0');
+
+/** 1234567 → "1,234,567", like formatCount (which can't be imported here: it imports this file). */
+const group = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/** The unit long distances are shown in. */
+export function distanceUnit(units: Units): 'km' | 'mi' {
+  return units === 'imperial' ? 'mi' : 'km';
+}
+
+/** The unit climbs and heights are shown in. */
+export function climbUnit(units: Units): 'm' | 'ft' {
+  return units === 'imperial' ? 'ft' : 'm';
+}
+
+/** The unit pace is shown in. */
+export function paceUnit(units: Units): '/km' | '/mi' {
+  return units === 'imperial' ? '/mi' : '/km';
+}
+
+/** The units' names in words, for screen readers: "kilometers" reads better than "km". */
+export function unitNames(units: Units): { distance: string; climb: string } {
+  return units === 'imperial'
+    ? { distance: 'miles', climb: 'feet' }
+    : { distance: 'kilometers', climb: 'meters' };
+}
+
+/** Meters as km or miles (not rounded). Everything is stored in meters; only the display changes. */
+export function toDistance(meters: number, units: Units): number {
+  return meters / (units === 'imperial' ? METERS_PER_MILE : 1000);
+}
+
+/** Meters as meters or feet (not rounded). */
+export function toClimb(meters: number, units: Units): number {
+  return units === 'imperial' ? meters * FEET_PER_METER : meters;
+}
 
 /** 59 s → "0:59", 754 s → "12:34", 4530 s → "1:15:30". */
 export function formatDuration(totalSeconds: number): string {
@@ -12,14 +52,19 @@ export function formatDuration(totalSeconds: number): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
 }
 
-/** Meters as kilometers with two decimals: 1234.5 → "1.23". */
-export function formatKm(meters: number): string {
-  return (Math.max(0, meters) / 1000).toFixed(2);
+/** A distance with two decimals, without its unit: 1234.5 m → "1.23" (km) or "0.77" (mi). */
+export function formatDistance(meters: number, units: Units): string {
+  return toDistance(Math.max(0, meters), units).toFixed(2);
 }
 
-/** Whole meters: 152.6 → "153". */
-export function formatMeters(meters: number): string {
-  return String(Math.round(Math.max(0, meters)));
+/** A climb or height, whole and grouped, without its unit: 1020 m → "1,020" (m) or "3,346" (ft). */
+export function formatClimb(meters: number, units: Units): string {
+  return group(Math.round(toClimb(Math.max(0, meters), units)));
+}
+
+/** A short length with its unit, e.g. GPS accuracy or a zone's radius: "200 m" or "656 ft". */
+export function formatLength(meters: number, units: Units): string {
+  return `${formatClimb(meters, units)} ${climbUnit(units)}`;
 }
 
 /**
@@ -35,10 +80,10 @@ export function formatClock(totalSeconds: number): string {
 export const NO_PACE = '–:––';
 
 /**
- * Average moving pace as minutes per km, e.g. "12:30". A dash until there's
- * enough distance and moving time for the number to be meaningful.
+ * Average moving pace as minutes per km (or per mile), e.g. "12:30". A dash
+ * until there's enough distance and moving time for the number to be meaningful.
  */
-export function formatPace(movingTimeS: number, distanceM: number): string {
+export function formatPace(movingTimeS: number, distanceM: number, units: Units): string {
   if (distanceM < MIN_PACE_DISTANCE_M || movingTimeS <= 0) return NO_PACE;
-  return formatDuration(movingTimeS / (distanceM / 1000));
+  return formatDuration(movingTimeS / toDistance(distanceM, units));
 }

@@ -5,12 +5,13 @@ import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
 import { Path, Timer, TrendUp } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
-import { formatCount, formatHikeDuration } from '@/features/history/hike-summary';
+import { formatHikeDuration } from '@/features/history/hike-summary';
+import { useUnits } from '@/features/settings/settings-store';
 import type { HikeStats } from '@/tracking/hike-stats';
 import { fonts, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
-import { formatKm } from './format';
+import { climbUnit, distanceUnit, formatClimb, formatDistance } from './format';
 
 type FinishPanelProps = {
   /** What the name field starts with, e.g. "Afternoon hike". */
@@ -39,6 +40,7 @@ export function FinishPanel({
 }: FinishPanelProps) {
   const colors = useColors();
   const [title, setTitle] = useState(defaultTitle);
+  const units = useUnits();
 
   return (
     <View style={styles.panel}>
@@ -58,9 +60,12 @@ export function FinishPanel({
         ]}
       />
       <View style={styles.stats}>
-        <Stat icon={Path} value={`${formatKm(stats.distanceM)} km`} />
+        <Stat icon={Path} value={`${formatDistance(stats.distanceM, units)} ${distanceUnit(units)}`} />
         <Stat icon={Timer} value={formatHikeDuration(stats.movingTimeS)} />
-        <Stat icon={TrendUp} value={`${formatCount(stats.elevationGainM)} m`} />
+        <Stat
+          icon={TrendUp}
+          value={`${formatClimb(stats.elevationGainM, units)} ${climbUnit(units)}`}
+        />
       </View>
       <Text variant="small" color="muted2">
         {online

@@ -2,6 +2,8 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Briefcase, Check, HouseLine, MapPin, PlusCircle } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
+import { formatClimb, formatLength, unitNames } from '@/features/record/format';
+import { useUnits } from '@/features/settings/settings-store';
 import { radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
@@ -93,6 +95,7 @@ function ZoneRow({
 }) {
   const colors = useColors();
   const Icon = ICONS[zoneKind(name)];
+  const units = useUnits();
 
   return (
     <Pressable
@@ -100,7 +103,7 @@ function ZoneRow({
       disabled={!onPress}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={`${name}, ${radiusM} meters${note ? `, ${note.toLowerCase()}` : ''}`}
+      accessibilityLabel={`${name}, ${formatClimb(radiusM, units)} ${unitNames(units).climb}${note ? `, ${note.toLowerCase()}` : ''}`}
       style={({ pressed }) => [
         styles.row,
         { borderBottomWidth: 1, borderBottomColor: colors.line2 },
@@ -117,7 +120,7 @@ function ZoneRow({
         </Text>
       ) : null}
       <Text variant="small" color="muted2">
-        {radiusM} m
+        {formatLength(radiusM, units)}
       </Text>
       <View style={styles.check}>
         {selected ? <Check size={16} color={colors.accentHi} /> : null}

@@ -1,30 +1,34 @@
+import type { Units } from '@/db/settings';
 import { formatCount } from '@/features/history/hike-summary';
+import { climbUnit, distanceUnit, toClimb, toDistance } from '@/features/record/format';
 import { medals, type MedalMaterial } from '@/theme/tokens';
 
 export type Metric = 'distance' | 'climb' | 'hikes' | 'active_weeks' | 'cells' | 'summits';
 
 /**
- * The number alone, in the unit the track is read in: km, m, or a count.
- * Rounded down for what you've done, up for what's left, so neither claims
- * more than is true ("86.99 km to go" reads 87 km).
+ * The number alone, in the unit the track is read in: km or mi, m or ft, or
+ * a count. The API's values are meters; only the display converts. Rounded
+ * down for what you've done, up for what's left, so neither claims more than
+ * is true ("86.99 km to go" reads 87 km).
  */
-function amount(metric: Metric, value: number, round: 'down' | 'up' = 'down'): string {
+function amount(metric: Metric, value: number, units: Units, round: 'down' | 'up'): string {
   const whole = round === 'up' ? Math.ceil : Math.floor;
   if (metric === 'distance') {
-    const km = value / 1000;
+    const distance = toDistance(value, units);
     // Short distances keep a decimal, so a first walk doesn't read "0 km".
-    if (km < 10) return String(whole(Math.round(km * 1e6) / 1e5) / 10);
-    return formatCount(whole(km));
+    if (distance < 10) return String(whole(Math.round(distance * 1e6) / 1e5) / 10);
+    return formatCount(whole(distance));
   }
+  if (metric === 'climb') return formatCount(whole(toClimb(value, units)));
   return formatCount(whole(value));
 }
 
-function unit(metric: Metric, value: number): string {
+function unit(metric: Metric, value: number, units: Units): string {
   switch (metric) {
     case 'distance':
-      return 'km';
+      return distanceUnit(units);
     case 'climb':
-      return 'm';
+      return climbUnit(units);
     case 'hikes':
       return value === 1 ? 'hike' : 'hikes';
     case 'active_weeks':
@@ -39,8 +43,13 @@ function unit(metric: Metric, value: number): string {
 }
 
 /** A track's value in words: "63 km", "5,361 m", "1 hike", "12 weeks", "40 squares", "3 peaks". */
-export function formatMetric(metric: Metric, value: number, round: 'down' | 'up' = 'down'): string {
-  return `${amount(metric, value, round)} ${unit(metric, value)}`;
+export function formatMetric(
+  metric: Metric,
+  value: number,
+  units: Units,
+  round: 'down' | 'up' = 'down',
+): string {
+  return `${amount(metric, value, units, round)} ${unit(metric, value, units)}`;
 }
 
 /** A step's name with its extra title, if any: "Gold · Everest". */
@@ -67,21 +76,25 @@ export type TrackProgress = {
  * fills from the step reached (0 before the first) to the next, so it
  * starts empty after every rank-up. There is always a next step.
  */
-export function trackProgress(track: {
-  metric: Metric;
-  value: number;
-  current: { name: string; title: string | null; threshold: number } | null;
-  next: { name: string; title: string | null; threshold: number; xp: number };
-}): TrackProgress {
+export function trackProgress(
+  track: {
+    metric: Metric;
+    value: number;
+    current: { name: string; title: string | null; threshold: number } | null;
+    next: { name: string; title: string | null; threshold: number; xp: number };
+  },
+  units: Units,
+): TrackProgress {
   const { metric, value, current, next } = track;
   const from = current?.threshold ?? 0;
   const span = next.threshold - from;
   const fraction = span > 0 ? Math.min(1, Math.max(0, (value - from) / span)) : 1;
+  const left = Math.max(0, next.threshold - value);
   return {
     rank: current ? stepTitle(current) : 'No rank yet',
     fraction,
-    amount: `${amount(metric, value)} / ${formatMetric(metric, next.threshold)}`,
-    toGo: `${formatMetric(metric, Math.max(0, next.threshold - value), 'up')} to ${next.name}`,
+    amount: `${amount(metric, value, units, 'down')} / ${formatMetric(metric, next.threshold, units)}`,
+    toGo: `${formatMetric(metric, left, units, 'up')} to ${next.name}`,
     reward: next.xp > 0 ? `+${formatCount(next.xp)} XP` : '',
   };
 }

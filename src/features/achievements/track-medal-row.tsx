@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
+import { useUnits } from '@/features/settings/settings-store';
 import { fonts } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
@@ -16,6 +17,7 @@ import { trackProgress } from './progress-format';
  */
 export function TrackMedalRow({ tracks }: { tracks: readonly Track[] }) {
   const colors = useColors();
+  const units = useUnits();
   return (
     <View style={styles.section}>
       <View style={styles.heading}>
@@ -36,7 +38,7 @@ export function TrackMedalRow({ tracks }: { tracks: readonly Track[] }) {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}>
         {tracks.map((track) => {
-          const progress = trackProgress(track);
+          const progress = trackProgress(track, units);
           return (
             <Pressable
               key={track.code}

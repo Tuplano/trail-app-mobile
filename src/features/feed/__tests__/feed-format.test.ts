@@ -27,15 +27,22 @@ describe('formatTimeAgo', () => {
 
 describe('feedStats', () => {
   it('formats distance, climb and moving time as in the design', () => {
-    expect(feedStats({ distanceM: 14200, elevationGainM: 1020, movingTimeS: 17280 })).toEqual({
+    const hike = { distanceM: 14200, elevationGainM: 1020, movingTimeS: 17280 };
+    expect(feedStats(hike, 'metric')).toEqual({
       distance: '14.20 km',
       climb: '1,020 m',
+      time: '4h 48m',
+    });
+    expect(feedStats(hike, 'imperial')).toEqual({
+      distance: '8.82 mi',
+      climb: '3,346 ft',
       time: '4h 48m',
     });
   });
 
   it("shows a dash for numbers the server hasn't worked out yet", () => {
-    expect(feedStats({ distanceM: null, elevationGainM: null, movingTimeS: null })).toEqual({
+    const hike = { distanceM: null, elevationGainM: null, movingTimeS: null };
+    expect(feedStats(hike, 'imperial')).toEqual({
       distance: '–',
       climb: '–',
       time: '–',

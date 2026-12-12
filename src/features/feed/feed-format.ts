@@ -1,5 +1,6 @@
-import { formatCount, formatHikeDuration } from '@/features/history/hike-summary';
-import { formatKm } from '@/features/record/format';
+import type { Units } from '@/db/settings';
+import { formatHikeDuration } from '@/features/history/hike-summary';
+import { climbUnit, distanceUnit, formatClimb, formatDistance } from '@/features/record/format';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -36,14 +37,23 @@ export function formatTimeAgo(at: number, now: number): string {
  * A post's three numbers, as in the design: "14.20 km", "1,020 m", "4h 48m".
  * The server fills them in once it has processed the hike; until then "–".
  */
-export function feedStats(hike: {
-  distanceM: number | null;
-  elevationGainM: number | null;
-  movingTimeS: number | null;
-}): { distance: string; climb: string; time: string } {
+export function feedStats(
+  hike: {
+    distanceM: number | null;
+    elevationGainM: number | null;
+    movingTimeS: number | null;
+  },
+  units: Units,
+): { distance: string; climb: string; time: string } {
   return {
-    distance: hike.distanceM == null ? NO_VALUE : `${formatKm(hike.distanceM)} km`,
-    climb: hike.elevationGainM == null ? NO_VALUE : `${formatCount(hike.elevationGainM)} m`,
+    distance:
+      hike.distanceM == null
+        ? NO_VALUE
+        : `${formatDistance(hike.distanceM, units)} ${distanceUnit(units)}`,
+    climb:
+      hike.elevationGainM == null
+        ? NO_VALUE
+        : `${formatClimb(hike.elevationGainM, units)} ${climbUnit(units)}`,
     time: hike.movingTimeS == null ? NO_VALUE : formatHikeDuration(hike.movingTimeS),
   };
 }

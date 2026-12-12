@@ -1,7 +1,13 @@
 import { create } from 'zustand';
 
 import { getDb } from '@/db/database';
-import { DEFAULT_SETTINGS, getSettings, setSetting, type Settings } from '@/db/settings';
+import {
+  DEFAULT_SETTINGS,
+  getSettings,
+  setSetting,
+  type Settings,
+  type Units,
+} from '@/db/settings';
 import { requestSync } from '@/sync/sync';
 
 type SettingsState = {
@@ -47,3 +53,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
     if (key === 'photosOnWifiOnly' && value === false) void requestSync();
   },
 }));
+
+/** The hiker's units (metric or imperial), for screens that show distances or heights. */
+export function useUnits(): Units {
+  return useSettingsStore((s) => s.settings.units);
+}

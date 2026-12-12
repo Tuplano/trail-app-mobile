@@ -3,11 +3,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
 import type { PathPoint } from '@/db/track-points';
+import { climbUnit, formatClimb } from '@/features/record/format';
+import { useUnits } from '@/features/settings/settings-store';
 import { fonts } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
 import { elevationProfile } from './elevation-profile';
-import { formatCount } from './hike-summary';
 
 /**
  * The hike's height along the way as bars, with its lowest and highest
@@ -15,10 +16,11 @@ import { formatCount } from './hike-summary';
  */
 export function ElevationChart({ path }: { path: readonly PathPoint[] }) {
   const colors = useColors();
+  const units = useUnits();
   const profile = useMemo(() => elevationProfile(path), [path]);
   if (!profile) return null;
 
-  const range = `${formatCount(profile.minM)}–${formatCount(profile.maxM)} m`;
+  const range = `${formatClimb(profile.minM, units)}–${formatClimb(profile.maxM, units)} ${climbUnit(units)}`;
 
   return (
     <View style={styles.section}>

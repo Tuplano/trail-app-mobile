@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CaretRight } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
+import { useUnits } from '@/features/settings/settings-store';
 import { fonts, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
@@ -16,7 +17,8 @@ import { trackProgress } from './progress-format';
  */
 export function TrackCard({ track, onPress }: { track: Track; onPress: () => void }) {
   const colors = useColors();
-  const progress = trackProgress(track);
+  const units = useUnits();
+  const progress = trackProgress(track, units);
   const percent = `${Math.round(progress.fraction * 1000) / 10}%` as const;
 
   return (

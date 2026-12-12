@@ -6,8 +6,9 @@ import { Stripes } from '@/components/ui/stripes';
 import { Text } from '@/components/ui/text';
 import type { Hike } from '@/db/hikes';
 import type { PathPoint } from '@/db/track-points';
-import { formatCount, formatHikeDuration, hikeTitle } from '@/features/history/hike-summary';
-import { formatKm } from '@/features/record/format';
+import { formatHikeDuration, hikeTitle } from '@/features/history/hike-summary';
+import { climbUnit, distanceUnit, formatClimb, formatDistance } from '@/features/record/format';
+import { useUnits } from '@/features/settings/settings-store';
 import { fonts, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
@@ -22,10 +23,11 @@ const THUMB = 76;
 export function HikePostCard({ hike, path }: { hike: Hike; path: readonly PathPoint[] }) {
   const colors = useColors();
   const outline = useMemo(() => routeOutline(path, THUMB, 12), [path]);
+  const units = useUnits();
   const summary = [
-    `${formatKm(hike.distanceM)} km`,
+    `${formatDistance(hike.distanceM, units)} ${distanceUnit(units)}`,
     formatHikeDuration(hike.movingTimeS),
-    `${formatCount(hike.elevationGainM)} m`,
+    `${formatClimb(hike.elevationGainM, units)} ${climbUnit(units)}`,
   ].join(' · ');
 
   return (

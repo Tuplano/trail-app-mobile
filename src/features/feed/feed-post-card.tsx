@@ -1,6 +1,7 @@
 import { useAuthStore } from '@/features/auth/auth-store';
 import { hikeTitle } from '@/features/history/hike-summary';
 import { openProfile } from '@/features/people/open-profile';
+import { useUnits } from '@/features/settings/settings-store';
 
 import type { CommentsFor } from './comments-sheet';
 import { useToggleLike } from './feed-api';
@@ -28,6 +29,7 @@ export function FeedPostCard({
 }) {
   const like = useToggleLike();
   const myId = useAuthStore((s) => s.user?.id);
+  const units = useUnits();
   const title = hikeTitle({
     title: post.hike.title,
     startedAt: Date.parse(post.hike.startedAt),
@@ -47,7 +49,7 @@ export function FeedPostCard({
           key: photo.id,
           uri: photo.status === 'ready' ? (photo.fullUrl ?? photo.thumbUrl) : null,
         }))}
-      stats={feedStats(post.hike)}
+      stats={feedStats(post.hike, units)}
       caption={post.caption}
       likes={{
         count: post.likeCount,

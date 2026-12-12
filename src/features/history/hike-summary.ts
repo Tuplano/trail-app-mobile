@@ -1,5 +1,6 @@
 import type { Hike, HistoryHike } from '@/db/hikes';
-import { formatKm } from '@/features/record/format';
+import type { Units } from '@/db/settings';
+import { distanceUnit, formatDistance } from '@/features/record/format';
 import type { SyncSnapshot, UploadProgress } from '@/sync/sync-status-store';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -100,9 +101,10 @@ const plural = (n: number, one: string, many: string) =>
   `${formatCount(n)} ${n === 1 ? one : many}`;
 
 /** The line under the History title: "3 hikes · 25.30 km". */
-export function summarizeHistory(hikes: readonly Pick<Hike, 'distanceM'>[]): string {
+export function summarizeHistory(hikes: readonly Pick<Hike, 'distanceM'>[], units: Units): string {
   const meters = hikes.reduce((sum, hike) => sum + hike.distanceM, 0);
-  return `${plural(hikes.length, 'hike', 'hikes')} · ${formatKm(meters)} km`;
+  const distance = `${formatDistance(meters, units)} ${distanceUnit(units)}`;
+  return `${plural(hikes.length, 'hike', 'hikes')} · ${distance}`;
 }
 
 export type SyncChip = 'pending' | 'uploading' | 'synced' | 'failed';

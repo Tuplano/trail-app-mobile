@@ -13,6 +13,7 @@ import {
   trackProgress,
 } from '@/features/achievements/progress-format';
 import { formatCount } from '@/features/history/hike-summary';
+import { useUnits } from '@/features/settings/settings-store';
 import { fonts, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
@@ -24,6 +25,7 @@ import { useColors } from '@/theme/use-colors';
  */
 export default function TrackLadderScreen() {
   const colors = useColors();
+  const units = useUnits();
   const { track: code } = useLocalSearchParams<{ track: string }>();
   const ladder = useTrackLadder(code);
 
@@ -42,7 +44,7 @@ export default function TrackLadderScreen() {
   }
 
   const { track, steps } = ladder.data;
-  const progress = trackProgress(track);
+  const progress = trackProgress(track, units);
   const reached = track.current?.step ?? 0;
 
   return (
@@ -63,7 +65,7 @@ export default function TrackLadderScreen() {
           {track.description}
         </Text>
         <Text style={[styles.amount, { color: colors.text2 }]}>
-          {formatMetric(track.metric, track.value)} · {progress.toGo}
+          {formatMetric(track.metric, track.value, units)} · {progress.toGo}
         </Text>
       </View>
 
@@ -80,7 +82,7 @@ export default function TrackLadderScreen() {
         ))}
       </View>
       <Text variant="label" color="muted3" style={styles.center}>
-        After Mythic, every {formatMetric(track.metric, prestigeGap(steps, track.namedSteps))} more
+        After Mythic, every {formatMetric(track.metric, prestigeGap(steps, track.namedSteps), units)} more
         is one more Prestige. There’s no top.
       </Text>
     </Screen>
@@ -108,6 +110,7 @@ function StepRow({
   fraction: number;
 }) {
   const colors = useColors();
+  const units = useUnits();
   const hikeId = step.hikeId;
   const open = hikeId
     ? () => router.push({ pathname: '/hikes/[id]', params: { id: hikeId } })
@@ -119,7 +122,7 @@ function StepRow({
       onPress={open}
       disabled={!open}
       accessibilityRole={open ? 'button' : undefined}
-      accessibilityLabel={`${stepTitle(step)}, ${formatMetric(metric, step.threshold)}, ${
+      accessibilityLabel={`${stepTitle(step)}, ${formatMetric(metric, step.threshold, units)}, ${
         state === 'reached' ? `reached ${formatUnlockDate(step.unlockedAt ?? '')}` : 'not reached'
       }`}
       style={({ pressed }) => [
@@ -146,7 +149,7 @@ function StepRow({
             {stepTitle(step)}
           </Text>
           <Text style={[styles.mono, { color: colors.muted2 }]}>
-            {formatMetric(metric, step.threshold)}
+            {formatMetric(metric, step.threshold, units)}
           </Text>
         </View>
         {state === 'next' ? (

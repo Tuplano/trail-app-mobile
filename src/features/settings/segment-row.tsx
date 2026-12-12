@@ -18,7 +18,8 @@ export function SegmentRow<T extends string>({
   label: string;
   options: readonly { value: T; label: string }[];
   value: T;
-  onChange?: (value: T) => void;
+  /** `point` is where the option was tapped (window coordinates), for animations. */
+  onChange?: (value: T, point: { x: number; y: number }) => void;
   disabled?: boolean;
 }) {
   const colors = useColors();
@@ -40,7 +41,9 @@ export function SegmentRow<T extends string>({
           return (
             <Pressable
               key={option.value}
-              onPress={() => onChange?.(option.value)}
+              onPress={(e) =>
+                onChange?.(option.value, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })
+              }
               disabled={disabled}
               accessibilityRole="radio"
               accessibilityState={{ selected, disabled }}

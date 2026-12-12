@@ -15,7 +15,14 @@ import {
 } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
 import type { HistoryHike } from '@/db/hikes';
-import { formatKm } from '@/features/record/format';
+import {
+  climbUnit,
+  distanceUnit,
+  formatClimb,
+  formatDistance,
+  unitNames,
+} from '@/features/record/format';
+import { useUnits } from '@/features/settings/settings-store';
 import { retryHikeUpload } from '@/sync/sync';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
 import { type ColorName, fonts, radius } from '@/theme/tokens';
@@ -23,7 +30,6 @@ import { useColors } from '@/theme/use-colors';
 
 import {
   describeHikeSync,
-  formatCount,
   formatHikeDate,
   formatHikeDuration,
   hikeTitle,
@@ -59,9 +65,11 @@ export function HikeListItem({ hike }: { hike: HistoryHike }) {
 
   const title = hikeTitle(hike);
   const date = formatHikeDate(hike.startedAt);
-  const km = formatKm(hike.distanceM);
+  const units = useUnits();
+  const names = unitNames(units);
+  const distance = formatDistance(hike.distanceM, units);
   const time = formatHikeDuration(hike.movingTimeS);
-  const gain = formatCount(hike.elevationGainM);
+  const gain = formatClimb(hike.elevationGainM, units);
 
   const retry = () => {
     setRetrying(true);
@@ -76,7 +84,7 @@ export function HikeListItem({ hike }: { hike: HistoryHike }) {
     <Pressable
       onPress={() => router.push({ pathname: '/hikes/[id]', params: { id: hike.id } })}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${date}. ${km} kilometers, ${time} moving, ${gain} meters up. ${chip.label}.`}
+      accessibilityLabel={`${title}, ${date}. ${distance} ${names.distance}, ${time} moving, ${gain} ${names.climb} up. ${chip.label}.`}
       style={({ pressed }) => [
         styles.card,
         { backgroundColor: pressed ? colors.hover : colors.surface, borderColor: colors.line2 },
@@ -99,9 +107,9 @@ export function HikeListItem({ hike }: { hike: HistoryHike }) {
       </View>
 
       <View style={styles.stats}>
-        <Stat Icon={Path} value={`${km} km`} />
+        <Stat Icon={Path} value={`${distance} ${distanceUnit(units)}`} />
         <Stat Icon={Timer} value={time} />
-        <Stat Icon={TrendUp} value={`${gain} m`} />
+        <Stat Icon={TrendUp} value={`${gain} ${climbUnit(units)}`} />
       </View>
 
       <View style={styles.bottom}>

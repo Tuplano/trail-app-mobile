@@ -35,6 +35,8 @@ import {
 } from '@/features/privacy-zones/privacy-zones-api';
 import { ZoneList } from '@/features/privacy-zones/zone-list';
 import { ZONE_MAP_HEIGHT, ZONE_ZOOM, ZoneMap } from '@/features/privacy-zones/zone-map';
+import { formatClimb, formatLength, unitNames } from '@/features/record/format';
+import { useUnits } from '@/features/settings/settings-store';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
 import { radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
@@ -52,6 +54,7 @@ import { useColors } from '@/theme/use-colors';
  */
 export default function PrivacyZonesScreen() {
   const colors = useColors();
+  const units = useUnits();
   const zonesQuery = usePrivacyZones();
   const zones = zonesQuery.data ?? [];
   const saveZone = useSaveZone();
@@ -219,7 +222,7 @@ export default function PrivacyZonesScreen() {
                   Radius · {zoneName(draft.label, draftIndex)}
                 </Text>
                 <Text variant="small" color="accentText" style={styles.tabular}>
-                  {draft.radiusM} m
+                  {formatLength(draft.radiusM, units)}
                 </Text>
               </View>
               <Slider
@@ -230,7 +233,7 @@ export default function PrivacyZonesScreen() {
                 onChange={(m) => edit({ radiusM: snapRadius(m) })}
                 disabled={busy}
                 accessibilityLabel="Zone radius"
-                valueText={`${draft.radiusM} meters`}
+                valueText={`${formatClimb(draft.radiusM, units)} ${unitNames(units).climb}`}
               />
             </View>
             <TextField

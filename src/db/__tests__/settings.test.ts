@@ -37,6 +37,17 @@ describe('settings', () => {
     expect((await getSettings(db)).appearance).toBe('system');
   });
 
+  it('starts in metric, keeps imperial once picked, and ignores unknown units', async () => {
+    const db = await freshDb();
+    expect((await getSettings(db)).units).toBe('metric');
+
+    await setSetting(db, 'units', 'imperial');
+    expect((await getSettings(db)).units).toBe('imperial');
+
+    await db.runAsync("UPDATE settings SET value = 'nautical' WHERE key = 'units'");
+    expect((await getSettings(db)).units).toBe('metric');
+  });
+
   it('falls back to dark for a theme it does not know', async () => {
     const db = await freshDb();
     await db.runAsync("INSERT INTO settings (key, value) VALUES ('appearance', 'sepia')");

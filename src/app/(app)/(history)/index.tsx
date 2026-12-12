@@ -9,6 +9,7 @@ import { HikeListItem } from '@/features/history/hike-list-item';
 import { summarizeHistory } from '@/features/history/hike-summary';
 import { OutboxStrip } from '@/features/history/outbox-strip';
 import { useHikeHistory } from '@/features/history/use-hikes';
+import { useUnits } from '@/features/settings/settings-store';
 import { useColors } from '@/theme/use-colors';
 
 /**
@@ -19,6 +20,7 @@ import { useColors } from '@/theme/use-colors';
 export default function HistoryScreen() {
   const colors = useColors();
   const { hikes, failed } = useHikeHistory();
+  const units = useUnits();
 
   const header = (
     <View style={styles.header}>
@@ -29,7 +31,7 @@ export default function HistoryScreen() {
           </Text>
           {hikes && hikes.length > 0 && (
             <Text variant="small" color="muted2">
-              {summarizeHistory(hikes)}
+              {summarizeHistory(hikes, units)}
             </Text>
           )}
         </View>
