@@ -3,15 +3,15 @@ import { useEffect } from 'react';
 
 import AppTabs from '@/components/app-tabs';
 import { usePushNotifications } from '@/features/notifications/use-push-notifications';
-import { useSettingsStore } from '@/features/settings/settings-store';
 import { queueFinishedHikes } from '@/sync/queue-hikes';
 import { startSync } from '@/sync/sync';
 import { useRecorderStore } from '@/tracking/recorder-store';
 
 /**
  * The signed-in part of the app: the bottom tabs (see AppTabs), plus jobs on
- * launch: reading the settings, picking an unfinished hike back up, starting
- * the upload sync, and push notifications (see usePushNotifications).
+ * launch: picking an unfinished hike back up, starting the upload sync, and
+ * push notifications (see usePushNotifications). Settings are read in the
+ * root layout, before any screen shows.
  */
 export default function AppLayout() {
   usePushNotifications();
@@ -19,12 +19,6 @@ export default function AppLayout() {
   useEffect(() => {
     let stopSync: (() => void) | undefined;
     let unmounted = false;
-
-    // The screens' copy of the settings (the defaults show until it's read).
-    useSettingsStore
-      .getState()
-      .load()
-      .catch((error: unknown) => console.warn('Could not read the settings', error));
 
     // If the app was closed or crashed mid-hike, pick that hike back up and
     // show it, so the hiker doesn't land on History unaware it's still running.

@@ -7,7 +7,7 @@ import {
   Map as MapView,
 } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, useColorScheme, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { FALLBACK_CENTER, FOLLOW_ZOOM, MAP_STYLE_URLS } from '@/config/map';
@@ -55,8 +55,10 @@ export function LiveTrackMap({
   bottomInset?: number;
 }) {
   const colors = useColors();
-  // Same rule as useColors(): dark unless the theme is light.
-  const mapStyle = MAP_STYLE_URLS[useColorScheme() === 'light' ? 'light' : 'dark'];
+  // Always the dark style, even in the light theme: offline regions are
+  // downloaded in that style (see offline-areas-store), so it's the one that
+  // still draws on a trail with no signal.
+  const mapStyle = MAP_STYLE_URLS.dark;
   const cameraRef = useRef<CameraRef>(null);
   const [following, setFollowing] = useState(true);
   // Camera moves made before the map has loaded are lost: it applies its

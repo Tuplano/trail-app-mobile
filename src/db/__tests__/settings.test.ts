@@ -25,4 +25,21 @@ describe('settings', () => {
     expect((await getSettings(db)).photosOnWifiOnly).toBe(true);
     expect(await db.getAllAsync('SELECT * FROM settings')).toHaveLength(1);
   });
+
+  it('starts dark, and keeps the theme the hiker picks', async () => {
+    const db = await freshDb();
+    expect((await getSettings(db)).appearance).toBe('dark');
+
+    await setSetting(db, 'appearance', 'light');
+    expect((await getSettings(db)).appearance).toBe('light');
+
+    await setSetting(db, 'appearance', 'system');
+    expect((await getSettings(db)).appearance).toBe('system');
+  });
+
+  it('falls back to dark for a theme it does not know', async () => {
+    const db = await freshDb();
+    await db.runAsync("INSERT INTO settings (key, value) VALUES ('appearance', 'sepia')");
+    expect((await getSettings(db)).appearance).toBe('dark');
+  });
 });

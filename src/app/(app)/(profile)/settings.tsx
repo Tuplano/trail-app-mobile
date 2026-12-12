@@ -15,6 +15,7 @@ import {
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
+import type { Settings } from '@/db/settings';
 import { signOut } from '@/features/auth/auth-api';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { googleSignInMessage } from '@/features/auth/google-messages';
@@ -32,13 +33,14 @@ import { fonts, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
 /**
- * Settings, laid out as in the design. Working now: photos on Wi-Fi only,
+ * Settings, laid out as in the design. Working now: appearance, photos on Wi-Fi only,
  * privacy zones, battery optimization (Android) and sign out. The rest show their current
  * value until their tasks are built.
  */
 export default function SettingsScreen() {
   const colors = useColors();
   const photosOnWifiOnly = useSettingsStore((s) => s.settings.photosOnWifiOnly);
+  const appearance = useSettingsStore((s) => s.settings.appearance);
   const change = useSettingsStore((s) => s.change);
   const batteryOptimized = useBatteryOptimization();
   const { data: zones } = usePrivacyZones();
@@ -50,13 +52,14 @@ export default function SettingsScreen() {
   const googleConnected = useAuthStore((s) => s.user?.googleConnected === true);
   const connectGoogle = useConnectGoogle();
 
-  const toggleWifiOnly = () => {
+  const save = <K extends keyof Settings>(key: K, value: Settings[K]) => {
     setError(null);
-    change('photosOnWifiOnly', !photosOnWifiOnly).catch((e: unknown) => {
+    change(key, value).catch((e: unknown) => {
       console.warn('Could not save the setting', e);
       setError("Couldn't save that setting. Please try again.");
     });
   };
+  const toggleWifiOnly = () => save('photosOnWifiOnly', !photosOnWifiOnly);
 
   const openBattery = () => {
     openBatterySettings().catch((e: unknown) => console.warn('Could not open battery settings', e));
@@ -83,12 +86,13 @@ export default function SettingsScreen() {
           />
           <SegmentRow
             label="Appearance"
-            value="dark"
+            value={appearance}
             options={[
+              { value: 'system', label: 'System' },
               { value: 'dark', label: 'Dark' },
               { value: 'light', label: 'Light' },
             ]}
-            disabled
+            onChange={(value) => save('appearance', value)}
           />
           <SegmentRow
             label="Recorder"
@@ -101,7 +105,7 @@ export default function SettingsScreen() {
           />
         </View>
         <Text variant="label" color="muted2" style={styles.aside}>
-          Coming soon: miles, the light theme, and opening Record on the stats view.
+          Coming soon: miles, and opening Record on the stats view.
         </Text>
       </View>
 

@@ -29,7 +29,12 @@ export function SegmentRow<T extends string>({
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={label}
-        style={[styles.track, { backgroundColor: colors.bg, opacity: disabled ? 0.6 : 1 }]}>
+        style={[
+          styles.track,
+          // Three choices need more room than two ("System" doesn't fit in 50pt).
+          options.length > 2 && styles.trackWide,
+          { backgroundColor: colors.bg, opacity: disabled ? 0.6 : 1 },
+        ]}>
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -63,6 +68,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     padding: 3,
     borderRadius: 9,
+  },
+  trackWide: {
+    width: 192,
   },
   option: {
     flex: 1,

@@ -7,6 +7,11 @@ import { requestSync } from '@/sync/sync';
 type SettingsState = {
   /** The saved settings; the defaults until load() has read them. */
   settings: Settings;
+  /**
+   * True once load() has finished, even if reading failed (the defaults stay).
+   * The splash screen waits for it so the app doesn't open in the wrong theme.
+   */
+  loaded: boolean;
   load: () => Promise<void>;
   /** Saves a change and shows it straight away. */
   change: <K extends keyof Settings>(key: K, value: Settings[K]) => Promise<void>;
@@ -19,9 +24,14 @@ type SettingsState = {
  */
 export const useSettingsStore = create<SettingsState>()((set, get) => ({
   settings: DEFAULT_SETTINGS,
+  loaded: false,
 
   load: async () => {
-    set({ settings: await getSettings(await getDb()) });
+    try {
+      set({ settings: await getSettings(await getDb()) });
+    } finally {
+      set({ loaded: true });
+    }
   },
 
   change: async (key, value) => {

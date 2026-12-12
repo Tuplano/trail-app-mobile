@@ -18,18 +18,20 @@ import { Appearance, useColorScheme } from 'react-native';
 
 import { queryClient } from '@/api/query-client';
 import { initSentry, withSentry } from '@/config/sentry';
+import { DEFAULT_SETTINGS } from '@/db/settings';
 import { UpdateRequired } from '@/features/app-update/update-required';
 import { BadgeUnlocks } from '@/features/achievements/badge-unlocks';
 import { useAuthStore } from '@/features/auth/auth-store';
+import { useSettingsStore } from '@/features/settings/settings-store';
+import { colorSchemeFor } from '@/theme/appearance';
 import { useColors } from '@/theme/use-colors';
 // Defines the background location task. It must load at startup, because the
 // OS can wake the app just to deliver GPS fixes, with no screen mounted.
 import '@/tracking/location-task';
 
-// The design is dark, so the app is too, whatever the phone's setting. Native
-// parts (tab bar, status bar, map controls) follow this as well as our colors.
-// The light palette stays in tokens.ts for a theme switch in Settings later.
-Appearance.setColorScheme('dark');
+// The theme from Settings (dark until it's read). Native parts (tab bar,
+// status bar, map controls) follow this as well as our colors.
+Appearance.setColorScheme(colorSchemeFor(DEFAULT_SETTINGS.appearance));
 
 // Crash reports, as early as possible (does nothing until a Sentry DSN is set).
 initSentry();
@@ -52,13 +54,28 @@ function RootLayout() {
     Baloo2_800ExtraBold,
   });
 
+  const appearance = useSettingsStore((s) => s.settings.appearance);
+  const settingsLoaded = useSettingsStore((s) => s.loaded);
+
   useEffect(() => {
     useAuthStore.getState().hydrate();
+    // Read here, not in the signed-in layout, so the sign-in screens get the
+    // hiker's theme too (settings belong to the phone, not the account).
+    useSettingsStore
+      .getState()
+      .load()
+      .catch((error: unknown) => console.warn('Could not read the settings', error));
   }, []);
 
-  // Keep the native splash screen up until we know who is signed in and the
-  // fonts are ready. If fonts fail, carry on with the system font.
-  const ready = authStatus !== 'loading' && (fontsLoaded || !!fontError);
+  useEffect(() => {
+    Appearance.setColorScheme(colorSchemeFor(appearance));
+  }, [appearance]);
+
+  // Keep the native splash screen up until we know who is signed in, the
+  // theme is read and the fonts are ready. If fonts fail, carry on with the
+  // system font.
+  const ready =
+    authStatus !== 'loading' && settingsLoaded && (fontsLoaded || !!fontError);
 
   useEffect(() => {
     if (ready) SplashScreen.hide();
