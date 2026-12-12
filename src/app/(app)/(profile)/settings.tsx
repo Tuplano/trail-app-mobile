@@ -30,7 +30,7 @@ import { useSettingsStore } from '@/features/settings/settings-store';
 import { useThemeTransition } from '@/features/settings/theme-transition';
 import { openBatterySettings } from '@/tracking/battery-optimization';
 import { useRecorderStore } from '@/tracking/recorder-store';
-import { fonts, palettes, radius } from '@/theme/tokens';
+import { fonts, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
 /**
@@ -64,15 +64,12 @@ export default function SettingsScreen() {
   };
   const toggleWifiOnly = () => save('photosOnWifiOnly', !photosOnWifiOnly);
 
-  // The circle fades through the new theme's background. "System" can't know
-  // the phone's theme while the app overrides it, so it fades through the
-  // current one instead.
+  // The new theme is revealed in a circle growing from the tapped option.
   const changeAppearance = (value: Appearance, point: { x: number; y: number }) => {
     if (value === appearance) return;
     startThemeTransition({
       // A screen reader's activation reports no touch point: grow from the middle.
       point: point.x || point.y ? point : null,
-      color: value === 'system' ? colors.bg : palettes[value].bg,
       apply: () => save('appearance', value),
     });
   };

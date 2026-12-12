@@ -14,7 +14,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Appearance, useColorScheme } from 'react-native';
+import { Appearance, StyleSheet, View } from 'react-native';
 
 import { queryClient } from '@/api/query-client';
 import { initSentry, withSentry } from '@/config/sentry';
@@ -23,9 +23,9 @@ import { UpdateRequired } from '@/features/app-update/update-required';
 import { BadgeUnlocks } from '@/features/achievements/badge-unlocks';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { useSettingsStore } from '@/features/settings/settings-store';
-import { ThemeTransition } from '@/features/settings/theme-transition';
+import { ThemeTransition, themeSnapshotTarget } from '@/features/settings/theme-transition';
 import { colorSchemeFor } from '@/theme/appearance';
-import { useColors } from '@/theme/use-colors';
+import { useColors, useScheme } from '@/theme/use-colors';
 // Defines the background location task. It must load at startup, because the
 // OS can wake the app just to deliver GPS fixes, with no screen mounted.
 import '@/tracking/location-task';
@@ -41,7 +41,7 @@ SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ fade: true, duration: 300 });
 
 function RootLayout() {
-  const colorScheme = useColorScheme();
+  const colorScheme = useScheme();
   const authStatus = useAuthStore((s) => s.status);
   const colors = useColors();
   const [fontsLoaded, fontError] = useFonts({
@@ -99,44 +99,57 @@ function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={colorScheme === 'light' ? DefaultTheme : DarkTheme}>
-        {/* Light clock and icons on the dark theme (dark ones if the theme is ever light). */}
-        <StatusBar style="auto" />
+        {/* Light clock and icons on the dark theme, dark ones on the light theme. */}
+        <StatusBar style={colorScheme === 'light' ? 'dark' : 'light'} />
         {/*
-          Protected screens only exist while their guard is true. Opening one
-          that doesn't exist (or signing in/out) redirects to the first screen
-          that does: the app when signed in, sign-in when signed out.
+          The whole app in one view, so the theme change animation can take a
+          picture of it (without the animation's own overlay, which is outside).
+          collapsable={false} keeps Android from flattening it away.
         */}
-        <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
-          <Stack.Protected guard={signedIn}>
-            <Stack.Screen name="(app)" />
-            {/* Over the tabs (the design hides them here), sliding up like a sheet. */}
-            <Stack.Screen name="new-post/[hikeId]" options={{ animation: 'slide_from_bottom' }} />
-            {/*
-              People: someone's profile, follow lists and search. Not in the
-              design; they sit over the tabs so any tab can open them, with
-              only a back button (each screen shows its own title).
-            */}
-            <Stack.Screen name="users/[id]/index" options={peopleScreen} />
-            <Stack.Screen name="users/[id]/followers" options={peopleScreen} />
-            <Stack.Screen name="users/[id]/following" options={peopleScreen} />
-            <Stack.Screen name="search" options={peopleScreen} />
-            {/* Also over the tabs, so the new-post screen can open it and keep the post. */}
-            <Stack.Screen name="privacy-zones" options={peopleScreen} />
-          </Stack.Protected>
-          <Stack.Protected guard={!signedIn}>
-            <Stack.Screen name="sign-in" />
-            <Stack.Screen name="sign-up" />
-          </Stack.Protected>
-        </Stack>
-        {/* Badge unlock banner and pop-up, over every signed-in screen. */}
-        {signedIn && <BadgeUnlocks />}
-        {/* Over everything, signed in or not, once the API says this version is too old. */}
-        <UpdateRequired />
+        <View ref={themeSnapshotTarget} collapsable={false} style={styles.app}>
+          {/*
+            Protected screens only exist while their guard is true. Opening one
+            that doesn't exist (or signing in/out) redirects to the first screen
+            that does: the app when signed in, sign-in when signed out.
+          */}
+          <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+            <Stack.Protected guard={signedIn}>
+              <Stack.Screen name="(app)" />
+              {/* Over the tabs (the design hides them here), sliding up like a sheet. */}
+              <Stack.Screen name="new-post/[hikeId]" options={{ animation: 'slide_from_bottom' }} />
+              {/*
+                People: someone's profile, follow lists and search. Not in the
+                design; they sit over the tabs so any tab can open them, with
+                only a back button (each screen shows its own title).
+              */}
+              <Stack.Screen name="users/[id]/index" options={peopleScreen} />
+              <Stack.Screen name="users/[id]/followers" options={peopleScreen} />
+              <Stack.Screen name="users/[id]/following" options={peopleScreen} />
+              <Stack.Screen name="search" options={peopleScreen} />
+              {/* Also over the tabs, so the new-post screen can open it and keep the post. */}
+              <Stack.Screen name="privacy-zones" options={peopleScreen} />
+            </Stack.Protected>
+            <Stack.Protected guard={!signedIn}>
+              <Stack.Screen name="sign-in" />
+              <Stack.Screen name="sign-up" />
+            </Stack.Protected>
+          </Stack>
+          {/* Badge unlock banner and pop-up, over every signed-in screen. */}
+          {signedIn && <BadgeUnlocks />}
+          {/* Over everything, signed in or not, once the API says this version is too old. */}
+          <UpdateRequired />
+        </View>
         {/* Last, so the theme change animation covers every screen. */}
         <ThemeTransition />
       </ThemeProvider>
     </QueryClientProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  app: {
+    flex: 1,
+  },
+});
 
 export default withSentry(RootLayout);

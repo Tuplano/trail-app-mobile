@@ -7,13 +7,13 @@ import {
   UserLocation,
 } from '@maplibre/maplibre-react-native';
 import { type ReactNode, type Ref, useMemo, useState } from 'react';
-import { StyleSheet, useColorScheme, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { MapPin } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
 import { MAP_STYLE_URLS } from '@/config/map';
 import { radius } from '@/theme/tokens';
-import { useColors } from '@/theme/use-colors';
+import { useColors, useScheme } from '@/theme/use-colors';
 
 import { circlePolygon, type Zone, type ZoneDraft } from './privacy-zones';
 
@@ -46,7 +46,7 @@ export function ZoneMap({
   overlay?: ReactNode;
 }) {
   const colors = useColors();
-  const mapStyle = MAP_STYLE_URLS[useColorScheme() === 'light' ? 'light' : 'dark'];
+  const mapStyle = MAP_STYLE_URLS[useScheme()];
   // Only the first value counts: later moves go through cameraRef.
   const [startCenter] = useState(initialCenter);
 
