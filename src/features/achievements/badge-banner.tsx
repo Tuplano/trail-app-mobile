@@ -10,7 +10,7 @@ import { BadgeEmblem, Medal } from './medal';
 
 /**
  * The design's unlock banner across the top, styled like a phone
- * notification: the badge's or new rank's emblem, "TRAILING · now",
+ * notification: the badge's or new rank's emblem, "BAKAS · now",
  * "Badge unlocked: Century" (or "Distance: Gold") and "Your hike synced.
  * Tap to see it."
  */
@@ -49,7 +49,7 @@ export function BadgeBanner({
       <View style={styles.text}>
         <View style={styles.meta}>
           <Text variant="label" color="muted2">
-            TRAILING
+            BAKAS
           </Text>
           <Text variant="label" color="muted2">
             now

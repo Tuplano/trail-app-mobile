@@ -164,7 +164,7 @@ export default function SettingsScreen() {
       <FormError message={error ?? googleSignInMessage(connectGoogle.error)} />
 
       <Text style={[styles.version, { color: colors.faint }]}>
-        TRAILING {version} · {Platform.OS.toUpperCase()}
+        BAKAS {version} · {Platform.OS.toUpperCase()}
       </Text>
     </Screen>
   );
