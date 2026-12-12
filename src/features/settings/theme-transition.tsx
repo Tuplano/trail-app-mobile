@@ -39,13 +39,15 @@ export const useThemeTransition = create<ThemeTransitionState>()((set, get) => (
 /** The view holding the whole app (not this overlay), which the pictures are taken of. */
 export const themeSnapshotTarget = createRef<ViewInstance>();
 
-const REVEAL_MS = 560;
-/** Two frames and a little more, so the screens and native bars redraw in the new colours. */
-const REDRAW_MS = 90;
+const REVEAL_MS = 450;
+/** A few frames, so the screens and native bars redraw in the new colours. */
+const REDRAW_MS = 60;
 /** Gives up waiting for a picture to show after this, rather than hanging. */
-const LOAD_TIMEOUT_MS = 600;
+const LOAD_TIMEOUT_MS = 400;
 
-const snapshot = () => captureRef(themeSnapshotTarget, { format: 'jpg', quality: 0.92, result: 'tmpfile' });
+// Slightly lower quality encodes faster; the pictures only show for half a second.
+const snapshot = () =>
+  captureRef(themeSnapshotTarget, { format: 'jpg', quality: 0.8, result: 'tmpfile' });
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**

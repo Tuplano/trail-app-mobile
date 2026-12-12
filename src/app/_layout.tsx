@@ -14,25 +14,24 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Appearance, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { queryClient } from '@/api/query-client';
 import { initSentry, withSentry } from '@/config/sentry';
-import { DEFAULT_SETTINGS } from '@/db/settings';
 import { UpdateRequired } from '@/features/app-update/update-required';
 import { BadgeUnlocks } from '@/features/achievements/badge-unlocks';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { useSettingsStore } from '@/features/settings/settings-store';
 import { ThemeTransition, themeSnapshotTarget } from '@/features/settings/theme-transition';
-import { colorSchemeFor } from '@/theme/appearance';
 import { useColors, useScheme } from '@/theme/use-colors';
 // Defines the background location task. It must load at startup, because the
 // OS can wake the app just to deliver GPS fixes, with no screen mounted.
 import '@/tracking/location-task';
 
-// The theme from Settings (dark until it's read). Native parts (tab bar,
-// status bar, map controls) follow this as well as our colors.
-Appearance.setColorScheme(colorSchemeFor(DEFAULT_SETTINGS.appearance));
+// The theme isn't pushed to Android (Appearance.setColorScheme): that makes
+// Android switch night mode and the whole app redraw a second time, which
+// made theme changes slow. Our colours, the status bar and the tab bar take
+// the theme from Settings directly instead (see useScheme).
 
 // Crash reports, as early as possible (does nothing until a Sentry DSN is set).
 initSentry();
@@ -55,7 +54,6 @@ function RootLayout() {
     Baloo2_800ExtraBold,
   });
 
-  const appearance = useSettingsStore((s) => s.settings.appearance);
   const settingsLoaded = useSettingsStore((s) => s.loaded);
 
   useEffect(() => {
@@ -67,10 +65,6 @@ function RootLayout() {
       .load()
       .catch((error: unknown) => console.warn('Could not read the settings', error));
   }, []);
-
-  useEffect(() => {
-    Appearance.setColorScheme(colorSchemeFor(appearance));
-  }, [appearance]);
 
   // Keep the native splash screen up until we know who is signed in, the
   // theme is read and the fonts are ready. If fonts fail, carry on with the

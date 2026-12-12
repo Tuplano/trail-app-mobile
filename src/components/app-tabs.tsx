@@ -14,7 +14,11 @@ export default function AppTabs() {
     <NativeTabs
       backgroundColor={colors.bg}
       indicatorColor={colors.tint}
-      labelStyle={{ selected: { color: colors.text } }}
+      // Every colour is set here, because the system's own tab colours follow
+      // the phone's theme, not the one picked in Settings.
+      labelStyle={{ default: { color: colors.muted }, selected: { color: colors.text } }}
+      iconColor={{ default: colors.muted, selected: colors.accentText }}
+      rippleColor={colors.hover}
       // Android hides unselected labels once there are 4+ tabs; the design labels every tab.
       labelVisibilityMode="labeled"
       // History is a FlatList, and native tabs can't always tell when a
