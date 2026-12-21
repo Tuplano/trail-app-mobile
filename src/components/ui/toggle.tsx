@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useColors } from '@/theme/use-colors';
 
 /**
- * The design's on/off switch (40×24, a white knob). Only the picture: the
+ * The design's on/off switch (40×24, a contrasting knob). Only the picture: the
  * row around it is what's pressed, so the whole row is the target.
  */
 export function Toggle({ on, disabled = false }: { on: boolean; disabled?: boolean }) {
@@ -14,7 +14,13 @@ export function Toggle({ on, disabled = false }: { on: boolean; disabled?: boole
         styles.track,
         { backgroundColor: on ? colors.accent : colors.line, opacity: disabled ? 0.5 : 1 },
       ]}>
-      <View style={[styles.knob, { backgroundColor: colors.knob }, on && styles.knobOn]} />
+      <View
+        style={[
+          styles.knob,
+          { backgroundColor: on ? colors.onAccent : colors.knob },
+          on && styles.knobOn,
+        ]}
+      />
     </View>
   );
 }

@@ -23,6 +23,7 @@ import { BadgeUnlocks } from '@/features/achievements/badge-unlocks';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { useSettingsStore } from '@/features/settings/settings-store';
 import { ThemeTransition, themeSnapshotTarget } from '@/features/settings/theme-transition';
+import { palettes } from '@/theme/tokens';
 import { useColors, useScheme } from '@/theme/use-colors';
 // Defines the background location task. It must load at startup, because the
 // OS can wake the app just to deliver GPS fixes, with no screen mounted.
@@ -38,6 +39,27 @@ initSentry();
 
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ fade: true, duration: 300 });
+
+// Keep native headers and screen transitions in sync with the selected palette.
+function navigationTheme(base: typeof DarkTheme, colors: typeof palettes.dark) {
+  return {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: colors.accentHi,
+      background: colors.bg,
+      card: colors.sheet,
+      text: colors.text,
+      border: colors.line,
+      notification: colors.err,
+    },
+  };
+}
+
+const navigationThemes = {
+  dark: navigationTheme(DarkTheme, palettes.dark),
+  light: navigationTheme(DefaultTheme, palettes.light),
+};
 
 function RootLayout() {
   const colorScheme = useScheme();
@@ -92,7 +114,7 @@ function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={colorScheme === 'light' ? DefaultTheme : DarkTheme}>
+      <ThemeProvider value={navigationThemes[colorScheme]}>
         {/* Light clock and icons on the dark theme, dark ones on the light theme. */}
         <StatusBar style={colorScheme === 'light' ? 'dark' : 'light'} />
         {/*

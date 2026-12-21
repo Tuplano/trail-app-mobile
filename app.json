@@ -7,9 +7,10 @@
     "icon": "./assets/images/icon.png",
     "scheme": "trailappmobile",
     "userInterfaceStyle": "dark",
+    "primaryColor": "#A0C374",
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#2B1B3D",
+        "backgroundColor": "#0D120D",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -28,7 +29,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#2B1B3D",
+          "backgroundColor": "#0D120D",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120
         }
@@ -49,7 +50,7 @@
       [
         "expo-notifications",
         {
-          "color": "#FF6B4A"
+          "color": "#A0C374"
         }
       ],
       [

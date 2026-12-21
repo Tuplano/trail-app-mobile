@@ -9,7 +9,7 @@ import { Text } from './text';
 type ButtonProps = Omit<PressableProps, 'children'> & {
   label: string;
   /**
-   * primary: solid coral with plum text and a glow. secondary: plain outline.
+   * primary: solid moss with contrasting text and a glow. secondary: plain outline.
    * danger: red outline and text, for what can't be undone (the design's
    * red "Delete account").
    */

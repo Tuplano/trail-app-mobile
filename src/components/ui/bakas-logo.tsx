@@ -13,11 +13,7 @@ const MOUNTAINS =
 const VIEW_W = 83;
 const VIEW_H = 56.2;
 
-/**
- * The Bakas logo: mountains with a coral sun and a trail cut through them.
- * The mountains are peach on the dark theme and plum on the light one, as
- * the brand sheet pairs them.
- */
+/** The trail cuts through the mountains so the background shows through. */
 export function BakasLogo({ width = 48 }: { width?: number }) {
   const colors = useColors();
   return (
@@ -26,8 +22,8 @@ export function BakasLogo({ width = 48 }: { width?: number }) {
       height={(width * VIEW_H) / VIEW_W}
       viewBox={`8.5 22.9 ${VIEW_W} ${VIEW_H}`}
       accessibilityLabel="Bakas logo">
-      <Path d={SUN} fill={colors.accent} />
-      <Path d={MOUNTAINS} fill={colors.text} fillRule="evenodd" />
+      <Path d={SUN} fill={colors.sun} />
+      <Path d={MOUNTAINS} fill={colors.accentHi} fillRule="evenodd" />
     </Svg>
   );
 }
