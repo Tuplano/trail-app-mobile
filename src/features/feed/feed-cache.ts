@@ -40,6 +40,18 @@ export function withOneMoreComment(feed: Feed, postId: string): Feed {
   return updatePost(feed, postId, (post) => ({ ...post, commentCount: post.commentCount + 1 }));
 }
 
+/** The feed without the post of a hike that was deleted. */
+export function withoutHike(feed: Feed, hikeId: string): Feed {
+  return {
+    ...feed,
+    pages: feed.pages.map((page) =>
+      page.items.some((post) => post.hike.id === hikeId)
+        ? { ...page, items: page.items.filter((post) => post.hike.id !== hikeId) }
+        : page,
+    ),
+  };
+}
+
 /** Whether any photo in the feed is still being resized on the server. */
 export function hasProcessingPhotos(feed: { pages: FeedPage[] } | undefined): boolean {
   return feedPosts(feed).some((post) => post.photos.some((photo) => photo.status === 'pending'));

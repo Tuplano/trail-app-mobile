@@ -181,11 +181,16 @@ export async function createImportedHike(db: Db, input: ImportedHikeInput): Prom
 }
 
 /**
- * Every hike id on this phone, whoever it belongs to. Downloading past hikes
- * skips these: the phone's own copy is never replaced by the server's.
+ * Every hike id this phone knows, whoever it belongs to: the hikes on it, and
+ * the ones deleted here that the server may still have. Downloading past
+ * hikes skips these: the phone's own copy is never replaced by the server's,
+ * and a deleted hike never comes back.
  */
 export async function listHikeIds(db: Db): Promise<Set<string>> {
-  const rows = await db.getAllAsync<{ id: string }>('SELECT id FROM hikes');
+  // One query, so a hike being deleted right now is always in one or the other.
+  const rows = await db.getAllAsync<{ id: string }>(
+    'SELECT id FROM hikes UNION SELECT hike_id FROM hike_deletions',
+  );
   return new Set(rows.map((row) => row.id));
 }
 
@@ -442,7 +447,10 @@ export async function resetFailedHikes(db: Db, userId: string): Promise<number> 
   return result.changes;
 }
 
-/** Removes a hike and its points, e.g. one that never got GPS started. */
+/**
+ * Removes a hike and its points from the phone only, for one that never got
+ * GPS started. A hike the person deletes goes through deleteHikeEverywhere().
+ */
 export async function deleteHike(db: Db, id: string): Promise<void> {
   await db.runAsync('DELETE FROM hikes WHERE id = ?', [id]);
 }

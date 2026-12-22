@@ -4,8 +4,10 @@ import type { Db, Tx } from './types';
  * What an outbox item uploads. 'hike' = the hike, its points in chunks, then
  * finish (see the API's /hikes endpoints). 'post' = a shared hike: its
  * visibility, its photos, then the post (see sync/upload-post.ts).
+ * 'hike_delete' = a hike deleted on the phone, to delete on the server too
+ * (see sync/upload-hike-delete.ts).
  */
-export type OutboxKind = 'hike' | 'post';
+export type OutboxKind = 'hike' | 'post' | 'hike_delete';
 
 /** One thing waiting to be uploaded. Times are epoch milliseconds. */
 export type OutboxItem = {
@@ -46,17 +48,17 @@ function toItem(row: OutboxRow): OutboxItem {
 /**
  * "This outbox row belongs to the account given as the next `?` parameter":
  * a 'hike' item's hike, or a 'post' item's post's hike, has that owner. The
- * owner lives on the hike only, so it can't disagree between tables. Other
- * accounts' items stay queued, untouched, until their owner signs in again.
+ * owner lives on the hike only, so it can't disagree between tables; once the
+ * hike is deleted, on its hike_deletions row. Other accounts' items stay
+ * queued, untouched, until their owner signs in again.
  */
-export const OWNED_BY = `EXISTS (
-  SELECT 1 FROM hikes h
-  WHERE h.user_id = ?
-    AND h.id = CASE outbox.kind
-      WHEN 'hike' THEN outbox.entity_id
-      ELSE (SELECT p.hike_id FROM posts p WHERE p.id = outbox.entity_id)
-    END
-)`;
+export const OWNED_BY = `? = CASE outbox.kind
+  WHEN 'hike' THEN (SELECT h.user_id FROM hikes h WHERE h.id = outbox.entity_id)
+  WHEN 'post' THEN (SELECT h.user_id FROM posts p JOIN hikes h ON h.id = p.hike_id
+                    WHERE p.id = outbox.entity_id)
+  WHEN 'hike_delete' THEN (SELECT d.user_id FROM hike_deletions d
+                           WHERE d.hike_id = outbox.entity_id)
+END`;
 
 /**
  * Queues something for upload, due at once. Queuing the same thing twice does

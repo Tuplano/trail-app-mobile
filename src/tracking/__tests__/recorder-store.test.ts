@@ -277,12 +277,12 @@ describe('finishing: save or discard', () => {
     expect((await getHike(db, hikeId))?.title).toBeNull();
   });
 
-  it('deletes the hike on Discard and queues nothing', async () => {
+  it('deletes the hike on Discard, and queues only its deletion', async () => {
     const { db, hikeId } = await finishedHike();
     await recorder().discard();
     expect(recorder()).toMatchObject({ status: 'idle', hikeId: null });
     expect(await getHike(db, hikeId)).toBeNull();
-    expect(await getDueItems(db, USER)).toEqual([]);
+    expect(await getDueItems(db, USER)).toMatchObject([{ kind: 'hike_delete', entityId: hikeId }]);
     expect(useLiveTrackStore.getState()).toMatchObject({ stats: EMPTY_STATS, path: [] });
   });
 });

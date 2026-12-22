@@ -95,7 +95,7 @@ export type HikeDetail =
   | { state: 'loading' }
   | { state: 'missing' }
   | { state: 'failed' }
-  | { state: 'ready'; hike: Hike; path: PathPoint[]; shared: boolean };
+  | { state: 'ready'; hike: Hike; path: PathPoint[]; shared: boolean; postOnServer: boolean };
 
 /**
  * One hike, its route, and whether it was shared as a post, from the phone.
@@ -130,7 +130,13 @@ export function useHikeDetail(id: string | undefined): HikeDetail {
           const post = await getPostForHike(db, id);
           if (!isLatest()) return;
           loadedPath.current = { id, path };
-          setDetail({ state: 'ready', hike, path, shared: isHikeShared(hike, post !== null) });
+          setDetail({
+            state: 'ready',
+            hike,
+            path,
+            shared: isHikeShared(hike, post !== null),
+            postOnServer: isHikeShared(hike, post?.syncStatus === 'synced'),
+          });
         } catch (error) {
           // Keep showing the hike if only a refresh failed.
           if (isLatest()) setDetail((d) => (d.state === 'ready' ? d : { state: 'failed' }));

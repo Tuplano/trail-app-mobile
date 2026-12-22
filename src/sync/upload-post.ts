@@ -33,6 +33,8 @@ export class HikeNotUploadedError extends Error {
  * sending it twice returns the same post. Throws on failure: GiveUpError when
  * retrying can't help (the post is marked 'failed'), anything else to retry.
  * Every request goes only while the hike's owner is signed in (see onlyAs).
+ * If the hike is deleted on the phone meanwhile, it stops without an error:
+ * the deletion on the server is queued and follows.
  */
 export async function uploadPost(
   db: Db,
@@ -70,6 +72,7 @@ export async function uploadPost(
 
     const photos: { id: string; key: string }[] = [];
     for (const photo of post.photos) {
+      if (!(await getPost(db, post.id))) return;
       let key = photo.uploadKey;
       if (!key) {
         const link = await api.POST('/api/v1/uploads/presign', {
@@ -86,6 +89,8 @@ export async function uploadPost(
       photos.push({ id: photo.id, key });
     }
 
+    // Deleted meanwhile: don't show others a post that is about to go.
+    if (!(await getPost(db, post.id))) return;
     const created = await api.POST('/api/v1/posts', {
       body: { id: post.id, hikeId: hike.id, caption: post.caption, photos },
       middleware,
@@ -96,6 +101,7 @@ export async function uploadPost(
     // The server keeps the photos now; free the phone's copies.
     for (const photo of post.photos) deletePhotoFile(photo.fileUri);
   } catch (error) {
+    if (!(await getPost(db, post.id))) return; // deleted meanwhile, with its photos
     if (error instanceof ApiError && error.code === 'PHOTO_NOT_UPLOADED') {
       // Storage no longer has an upload (unused ones are removed after a
       // week): forget the keys so the next try uploads the photos again.

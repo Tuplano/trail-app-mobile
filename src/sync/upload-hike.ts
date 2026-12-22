@@ -73,7 +73,8 @@ async function sendPoints(
  * Every step is safe to repeat. Throws on failure: GiveUpError when retrying
  * can never work (the hike is marked 'failed'), anything else to retry later.
  * Every request goes only while the hike's owner is signed in (see onlyAs).
- * `report` hears how many points the server has so far ("600 / 1,488").
+ * If the hike is deleted on the phone meanwhile, it stops without an error:
+ * its deletion is queued and follows. `report` hears how many points the server has so far ("600 / 1,488").
  */
 export async function uploadHike(
   db: Db,
@@ -108,6 +109,9 @@ export async function uploadHike(
       report({ hikeId: hike.id, sent, total: totalPoints });
     });
 
+    // Deleted meanwhile: its points are gone, so don't finish it with too few.
+    if (!(await getHike(db, hike.id))) return;
+
     const finish = () =>
       api.POST('/api/v1/hikes/{id}/finish', { params, body: { totalPoints }, middleware });
     let finished = await finish();
@@ -120,6 +124,7 @@ export async function uploadHike(
 
     await setSyncStatus(db, hike.id, 'synced');
   } catch (error) {
+    if (!(await getHike(db, hike.id))) return; // deleted meanwhile: no failure
     if (isPermanent(error)) {
       await setSyncStatus(db, hike.id, 'failed'); // won't be queued again
       throw new GiveUpError(error);

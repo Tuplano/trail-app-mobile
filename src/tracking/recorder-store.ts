@@ -11,6 +11,7 @@ import {
 } from '@/db/hikes';
 import { requireSignedInUserId, signedInUserId } from '@/features/auth/auth-store';
 import { queueFinishedHikes } from '@/sync/queue-hikes';
+import { removeHike } from '@/sync/remove-hike';
 import { requestSync } from '@/sync/sync';
 
 import { useLiveTrackStore } from './live-track-store';
@@ -62,7 +63,7 @@ type RecorderState = {
   finish: () => Promise<void>;
   /** Keeps the finished hike under this name (blank: no name) and queues its upload. */
   save: (title: string) => Promise<void>;
-  /** Deletes the finished hike and its points. */
+  /** Deletes the finished hike, here and (it may have uploaded already) on the server. */
   discard: () => Promise<void>;
   /**
    * The session ended: forgets the hike on screen, so the next account can't
@@ -274,14 +275,18 @@ export const useRecorderStore = create<RecorderState>()((set, get) => {
         return { hikeId: null, startedAt: null, endedAt: null };
       }),
 
-    discard: () =>
-      moveHikeTo('idle', async (hikeId, isCurrent) => {
-        // If the outbox already holds it (the app restarted, or Retry queued
-        // everything), the upload finds no hike and drops it from the queue.
-        await deleteHike(await getDb(), hikeId);
+    discard: async () => {
+      const userId = requireSignedInUserId(); // whoever tapped Discard, even if they're gone later
+      await moveHikeTo('idle', async (hikeId, isCurrent) => {
+        // The outbox may have uploaded it before it was saved (Retry queues
+        // every finished hike), so it goes the same way as any deleted hike.
+        // Already gone is fine: then Record only has to let go of it.
+        await removeHike(await getDb(), userId, hikeId);
+        void requestSync();
         if (isCurrent()) useLiveTrackStore.getState().reset();
         return { hikeId: null, startedAt: null, endedAt: null };
-      }),
+      });
+    },
 
     reset: () => {
       session++;

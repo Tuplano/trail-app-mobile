@@ -1,4 +1,5 @@
 import { MIGRATIONS, migrate, prepareDatabase, SCHEMA_VERSION } from '../migrations';
+import { getDueItems } from '../outbox';
 import { createTestDb } from './test-db';
 import type { Db } from '../types';
 
@@ -33,6 +34,7 @@ describe('migrate', () => {
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
     );
     expect(tables.map((t) => t.name)).toEqual([
+      'hike_deletions',
       'hikes',
       'outbox',
       'post_photos',
@@ -57,6 +59,34 @@ describe('migrate', () => {
     expect(await db.getFirstAsync('SELECT visibility FROM hikes WHERE id = ?', ['old'])).toEqual({
       visibility: 'private',
     });
+  });
+
+  it('upgrades a version 8 database, keeping its hikes, posts and queue', async () => {
+    const db = createTestDb();
+    await db.execAsync('PRAGMA foreign_keys = ON;');
+    await db.withTransactionAsync(async (tx) => {
+      for (const migration of MIGRATIONS.slice(0, 8)) await tx.execAsync(migration);
+      await tx.execAsync('PRAGMA user_version = 8');
+      await tx.execAsync(`
+        INSERT INTO hikes (id, user_id, status, started_at, client_updated_at)
+          VALUES ('h1', 'user-1', 'finished', 1, 1);
+        INSERT INTO track_points (hike_id, seq, recorded_at, lat, lng) VALUES ('h1', 0, 1, 14, 121);
+        INSERT INTO posts (id, hike_id, created_at) VALUES ('p1', 'h1', 1);
+        INSERT INTO outbox (kind, entity_id, next_attempt_at, created_at)
+          VALUES ('hike', 'h1', 0, 0), ('post', 'p1', 0, 0);
+      `);
+    });
+    const tables = ['hikes', 'track_points', 'posts', 'outbox'];
+    const read = () => Promise.all(tables.map((t) => db.getAllAsync(`SELECT * FROM ${t}`)));
+    const before = await read();
+
+    await migrate(db);
+
+    expect(await version(db)).toBe(SCHEMA_VERSION);
+    expect(await read()).toEqual(before);
+    expect(await db.getAllAsync('SELECT * FROM hike_deletions')).toEqual([]);
+    // The queue still knows whose items these are.
+    expect((await getDueItems(db, 'user-1')).map((i) => i.kind)).toEqual(['hike', 'post']);
   });
 
   it('does nothing when already up to date', async () => {

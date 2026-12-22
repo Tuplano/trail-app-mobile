@@ -12,6 +12,7 @@ import {
   hasProcessingPhotos,
   withLike,
   withOneMoreComment,
+  withoutHike,
 } from './feed-cache';
 
 export const FEED_QUERY_KEY = ['feed'] as const;
@@ -25,6 +26,16 @@ const POST_LISTS: QueryFilters = {
 const commentsKey = (postId: string) => ['comments', postId] as const;
 
 type Feed = Parameters<typeof withLike>[0];
+
+/**
+ * Takes a deleted hike's post out of every list in memory, so it doesn't
+ * linger offline. The lists reload once the server has deleted it.
+ */
+export function dropHikeFromPostLists(hikeId: string): void {
+  queryClient.setQueriesData<Feed>(POST_LISTS, (feed) =>
+    feed ? withoutHike(feed, hikeId) : feed,
+  );
+}
 
 /**
  * The feed (your posts and those of people you follow, newest first), a

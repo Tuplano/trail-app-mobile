@@ -17,8 +17,17 @@ export type UploadHandlers = Partial<Record<OutboxKind, UploadHandler>>;
 
 const BATCH = 20;
 
-/** What a run did. `skipped`: left in the queue as it was (no handler yet, or not yet). */
-export type OutboxRun = { uploaded: number; failed: number; gaveUp: number; skipped: number };
+/**
+ * What a run did. `deleted`: hikes deleted on the server. `skipped`: left in
+ * the queue as it was (no handler yet, or not yet).
+ */
+export type OutboxRun = {
+  uploaded: number;
+  deleted: number;
+  failed: number;
+  gaveUp: number;
+  skipped: number;
+};
 
 /**
  * Works once through the account's outbox items that are due: each one goes to the
@@ -35,7 +44,7 @@ export async function processOutbox(
   handlers: UploadHandlers,
   now: () => number = Date.now,
 ): Promise<OutboxRun> {
-  const run: OutboxRun = { uploaded: 0, failed: 0, gaveUp: 0, skipped: 0 };
+  const run: OutboxRun = { uploaded: 0, deleted: 0, failed: 0, gaveUp: 0, skipped: 0 };
   const seen = new Set<number>();
 
   // Items without a handler stay due, so page past them instead of re-reading them.
@@ -54,7 +63,8 @@ export async function processOutbox(
       try {
         await upload(db, item);
         await markDone(db, item.id);
-        run.uploaded++;
+        if (item.kind === 'hike_delete') run.deleted++;
+        else run.uploaded++;
       } catch (error) {
         if (error instanceof NotYetError) {
           run.skipped++;

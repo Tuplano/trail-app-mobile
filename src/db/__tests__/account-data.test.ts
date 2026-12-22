@@ -1,4 +1,5 @@
 import { countNotUploaded, wipeAccountData } from '../account-data';
+import { deleteHikeEverywhere } from '../hike-deletions';
 import { createHike, setHikeStatus, setSyncStatus } from '../hikes';
 import { prepareDatabase } from '../migrations';
 import { countPending } from '../outbox';
@@ -72,6 +73,23 @@ describe('wipeAccountData', () => {
     // Its files are handed back to delete; the phone's settings stay.
     expect(files).toEqual(['file:///p.jpg']);
     expect((await getSettings(db)).photosOnWifiOnly).toBe(false);
+  });
+
+  it("removes the account's waiting deletions, not another account's", async () => {
+    const db = await usedPhone();
+    for (const user of [USER, 'user-2']) {
+      const hike = await createHike(db, user, 40_000);
+      await setHikeStatus(db, hike.id, 'finished', 41_000);
+      await deleteHikeEverywhere(db, user, hike.id);
+    }
+
+    await wipeAccountData(db, USER);
+
+    expect(await db.getAllAsync('SELECT user_id FROM hike_deletions')).toEqual([
+      { user_id: 'user-2' },
+    ]);
+    expect(await db.getAllAsync('SELECT kind FROM outbox')).toEqual([{ kind: 'hike_delete' }]);
+    expect(await countPending(db, 'user-2')).toBe(1);
   });
 
   it("keeps another account's hikes, posts and queue", async () => {

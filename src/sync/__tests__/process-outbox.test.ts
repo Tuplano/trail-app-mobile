@@ -29,7 +29,7 @@ async function enqueueHike(db: Db, id: string, at: number) {
 }
 
 const clock = (t: number) => () => t;
-const nothing = { uploaded: 0, failed: 0, gaveUp: 0, skipped: 0 };
+const nothing = { uploaded: 0, deleted: 0, failed: 0, gaveUp: 0, skipped: 0 };
 
 beforeEach(() => {
   // Sync only works for the account that is signed in.
@@ -60,7 +60,7 @@ describe('processOutbox', () => {
 
     const run = await processOutbox(db, USER, { hike: upload }, clock(2000));
 
-    expect(run).toEqual({ ...nothing, uploaded: 1, failed: 1 });
+    expect(run).toEqual({ ...nothing, uploaded: 1, deleted: 0, failed: 1 });
     expect(await getDueItems(db, USER, 2000)).toEqual([]); // waiting to retry
     expect(await getDueItems(db, USER, 2000 + retryDelayMs(0))).toEqual([
       expect.objectContaining({ entityId: 'bad', attempts: 1, lastError: 'Server error 500' }),

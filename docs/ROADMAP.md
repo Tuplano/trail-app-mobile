@@ -16,7 +16,7 @@ The feature work of the first plan is built: recording, sync, social, achievemen
 
 ## 2. Let people undo things
 
-- [ ] Delete a saved hike, also offline. See [F05](FIXES.md#f05-deleting-a-hike).
+- [x] Delete a saved hike, also offline. See [F05](FIXES.md#f05-deleting-a-hike). Evidence: [delete-hike.test.ts](../src/sync/__tests__/delete-hike.test.ts) and [hike-deletions.test.ts](../src/db/__tests__/hike-deletions.test.ts). Not checked on a phone yet.
 - [ ] Delete posts and comments, change a hike's title and visibility, and reconsider the Public default. See [F06](FIXES.md#f06-undoing-a-share).
 
 **Exit condition.** A hike shared by accident can be fully removed from what others see, including when done offline.

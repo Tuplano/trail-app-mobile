@@ -71,13 +71,17 @@ A second transaction started while one was open failed to begin, and its rollbac
 
 ## F05 Deleting a hike
 
-**P1 · Open.** A saved hike cannot be deleted. The [hike screen](../src/app/%28app%29/%28history%29/hikes/%5Bid%5D.tsx) offers Share and GPX export only, and `deleteHike` in [hikes.ts](../src/db/hikes.ts) is used only by [the recorder](../src/tracking/recorder-store.ts). The API has `DELETE /hikes/{id}`, a soft delete: the hike leaves the API's answers but the rows stay.
+**P1 · Fixed in code, 22 Dec 2026. Not checked on a phone.** A saved hike could not be deleted. The [hike screen](../src/app/%28app%29/%28history%29/hikes/%5Bid%5D.tsx) offered Share and GPX export only. The API already had `DELETE /hikes/{id}`.
 
-**Risk.** A wrong or too revealing hike stays for as long as the account does.
+Working on it turned up a related problem, reproduced in a test: Discard on the [Record screen](../src/tracking/recorder-store.ts) deleted the hike from the phone only. If Retry had uploaded the finished hike before it was saved, it stayed on the server and could be downloaded again later.
 
-**Suggested change.** Add delete with a warning that XP and badges are worked out again. Queue it in the outbox so it works offline, and remove the local post.
+**Risk.** A wrong or too revealing hike stayed for as long as the account did.
 
-**Check.** Delete an uploaded hike in airplane mode, reconnect and restart. It fails if the server still returns the hike or it comes back in History.
+**Change.** The hike screen has a "Delete hike" button. It first says what goes: the hike and route, its post, and the XP and badges you may lose, because the server works those out again. The hike, its post and their files leave the phone at once, also offline. In the same [transaction](../src/db/hike-deletions.ts) the phone notes the deletion and queues it, so [downloading past hikes](../src/sync/download-hikes.ts) can't bring the hike back. The [server is told](../src/sync/upload-hike-delete.ts) in the next sync run, only while the hike's owner is signed in. This is retried until it works and never given up on. An upload of the same hike or post that is under way stops, and the deletion follows it. Discard now works the same way. A finished hike that Record still shows is cleared there too when it is deleted from History. A hike being recorded or paused can't be deleted.
+
+**Check.** Done: [delete-hike.test.ts](../src/sync/__tests__/delete-hike.test.ts) deletes offline, restarts and reconnects, answers with errors, deletes during each request of a hike, post and GPX upload, and switches accounts. Its test for Discard fails on the old code. [hike-deletions.test.ts](../src/db/__tests__/hike-deletions.test.ts) covers the transaction and [delete-hike-message.test.ts](../src/features/history/__tests__/delete-hike-message.test.ts) the wording. The server in these tests is a stand-in. Still to do: on a phone, delete a shared hike in airplane mode, restart, reconnect, and confirm that a second account no longer sees it and that it does not come back in History.
+
+**Known limits.** The API's delete is a soft delete: the hike leaves its answers, but the rows stay in the database. Other phones that already have the hike keep their copy, see [F19](#f19-server-changes-after-sync).
 
 [Roadmap milestone 2](ROADMAP.md#2-let-people-undo-things). On the task board as an unnumbered suggestion, "Delete a saved hike".
 

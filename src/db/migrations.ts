@@ -129,6 +129,17 @@ export const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE hikes ADD COLUMN server_post_id TEXT;
   `,
+
+  // 9: hikes deleted on this phone that the server hasn't deleted yet (F05).
+  // The hike's own row is gone by then, so this keeps whose it was (for the
+  // outbox), and stops the download of past hikes from bringing it back.
+  `
+  CREATE TABLE hike_deletions (
+    hike_id    TEXT PRIMARY KEY NOT NULL,
+    user_id    TEXT NOT NULL,
+    deleted_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 /** The schema version this build of the app expects. */

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 
 import AppTabs from '@/components/app-tabs';
+import { watchForDeletedHikes } from '@/features/history/deleted-hike-watch';
 import { usePushNotifications } from '@/features/notifications/use-push-notifications';
 import { queueFinishedHikes } from '@/sync/queue-hikes';
 import { startSync } from '@/sync/sync';
@@ -9,12 +10,16 @@ import { useRecorderStore } from '@/tracking/recorder-store';
 
 /**
  * The signed-in part of the app: the bottom tabs (see AppTabs), plus jobs on
- * launch: picking an unfinished hike back up, starting the upload sync, and
- * push notifications (see usePushNotifications). Settings are read in the
- * root layout, before any screen shows.
+ * launch: picking an unfinished hike back up, starting the upload sync,
+ * watching for deleted hikes, and push notifications (see
+ * usePushNotifications). Settings are read in the root layout, before any
+ * screen shows.
  */
 export default function AppLayout() {
   usePushNotifications();
+
+  // Reload what showed a hike once the server has deleted it.
+  useEffect(() => watchForDeletedHikes(), []);
 
   useEffect(() => {
     let stopSync: (() => void) | undefined;

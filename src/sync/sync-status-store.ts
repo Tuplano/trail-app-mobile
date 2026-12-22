@@ -30,6 +30,11 @@ export type SyncSnapshot = {
    */
   lastUploadAt: number | null;
   /**
+   * When a sync run last deleted a hike on the server (epoch ms); null until
+   * one does. What was loaded from the server is out of date then.
+   */
+  lastDeleteAt: number | null;
+  /**
    * When the app last saved something from the server: a hike's final
    * numbers, or past hikes downloaded into History (epoch ms); null until it
    * does. The history and hike screens re-read then.
@@ -50,6 +55,7 @@ export const INITIAL_SYNC_SNAPSHOT: SyncSnapshot = {
   unmetered: null,
   uploadProgress: null,
   lastUploadAt: null,
+  lastDeleteAt: null,
   serverStatsAt: null,
 };
 

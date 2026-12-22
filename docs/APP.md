@@ -57,7 +57,7 @@ The four tabs are Record, History, Feed and Profile.
 | [Sign in](../src/app/sign-in.tsx) and [sign up](../src/app/sign-up.tsx) | Email and password, or Google. |
 | [Record](../src/app/%28app%29/record.tsx) | Start, pause, finish and save a hike, with a live map and numbers. |
 | [History](../src/app/%28app%29/%28history%29/index.tsx) | Finished hikes on this phone with their upload state. Import a GPX file. |
-| [Hike](../src/app/%28app%29/%28history%29/hikes/%5Bid%5D.tsx) | Route, numbers, elevation chart, XP earned, share and GPX export. |
+| [Hike](../src/app/%28app%29/%28history%29/hikes/%5Bid%5D.tsx) | Route, numbers, elevation chart, XP earned, share, GPX export and delete. |
 | [New post](../src/app/new-post/%5BhikeId%5D.tsx) | Photos, caption and who can see it. |
 | [Feed](../src/app/%28app%29/feed.tsx) | Posts from you and people you follow, likes and comments. The Nearby tab says coming soon. |
 | [Find people](../src/app/search.tsx), [their profile](../src/app/users/%5Bid%5D/index.tsx), [followers](../src/app/users/%5Bid%5D/followers.tsx), [following](../src/app/users/%5Bid%5D/following.tsx) | Search, follow and browse. |
@@ -76,7 +76,7 @@ Take a made-up hike called "Sunrise ridge walk".
 3. **Save first.** [saveLocations](../src/tracking/save-locations.ts) drops fixes from before the start and ones no newer than the last, and appends the rest to `track_points`.
 4. **Live numbers.** The same batch [recomputes the numbers](../src/tracking/hike-stats.ts) from all saved points, stores them on the hike and only then updates the screen.
 5. **Pause and resume.** Pause stops GPS. The elapsed clock keeps counting pauses. Distance and moving time come from the points.
-6. **Finish.** GPS stops and the panel asks for a name. "Save hike" queues it in the outbox. "Discard" deletes the hike and its points at once, with no second question. If the app closes before either, the hike is queued without a name when the app opens again.
+6. **Finish.** GPS stops and the panel asks for a name. "Save hike" queues it in the outbox. "Discard" deletes the hike at once, with no second question, in the same way as [deleting a saved hike](#delete-a-hike). If the app closes before either, the hike is queued without a name when the app opens again.
 7. **Upload.** [uploadHike](../src/sync/upload-hike.ts) creates the hike on the server under the same ID, asks how far the server already got, sends the rest 500 points at a time and then tells it to finish. If the server lists missing ranges, those are sent and finish is repeated. Every step is safe to repeat.
 8. **Processing.** The API runs the same rules on the points, using a height map where it covers the hike, and works out XP and badges.
 9. **Final numbers.** The app [asks for them](../src/sync/server-stats.ts), saves distance, moving time and climb over its own estimate, and the hike screen says "Final stats from the server". The elevation chart still comes from the phone's points, see [F18](FIXES.md#f18-elevation-chart-and-stats).
@@ -86,13 +86,17 @@ If the app is closed or crashes while recording, [restore](../src/tracking/resto
 
 A hike can also come from a [GPX file](../src/features/gpx/import-gpx.ts): up to 10 MB, with times on its points, and not overlapping a hike you already have. A hike can be [exported as GPX](../src/features/gpx/export-gpx.ts) before it uploads. The export holds the whole route, including parts inside privacy zones.
 
+### Delete a hike
+
+"Delete hike" on the hike screen asks once, then removes the hike, its points, its post and their files from the phone, also without signal. What waited to upload for it leaves the outbox. The deletion is [saved and queued](../src/db/hike-deletions.ts) in the same step, and the server hears of it in the next sync run. Until then others may still see a shared hike. XP and badges are worked out again by the server a little later. This is covered by tests but not checked on a phone, see [F05](FIXES.md#f05-deleting-a-hike) for that and for two known limits.
+
 ## Where data lives
 
 | Place | What is there |
 | --- | --- |
-| SQLite `trail.db` | Tables `hikes`, `track_points`, `outbox`, `posts`, `post_photos` and `settings`. Eight [migrations](../src/db/migrations.ts), tracked by `user_version`. Foreign keys and WAL are on. Times are epoch milliseconds. Everything shares one connection and [takes turns](../src/db/take-turns.ts), a whole transaction at a time. This is covered by tests but not checked on a phone, see [F04](FIXES.md#f04-points-rolled-back). |
+| SQLite `trail.db` | Tables `hikes`, `track_points`, `outbox`, `posts`, `post_photos`, `settings` and `hike_deletions` (deleted here, not yet on the server). Nine [migrations](../src/db/migrations.ts), tracked by `user_version`. Foreign keys and WAL are on. Times are epoch milliseconds. Everything shares one connection and [takes turns](../src/db/take-turns.ts), a whole transaction at a time. This is covered by tests but not checked on a phone, see [F04](FIXES.md#f04-points-rolled-back). |
 | SecureStore | The [session and a copy of your user](../src/features/auth/session-storage.ts), and the ID of the push token. |
-| App files | Photos waiting to upload (`post-photos`) and imported GPX files waiting to upload (`gpx-imports`). Both are deleted once the server has them. GPX exports go to the cache. |
+| App files | Photos waiting to upload (`post-photos`) and imported GPX files waiting to upload (`gpx-imports`). Both are deleted once the server has them, or with their hike. GPX exports go to the cache. |
 | MapLibre storage | Downloaded regions and the cache of map tiles you have viewed. |
 | Server | Accounts, hikes and their points, posts, photos, comments, likes, follows, privacy zones and achievements. |
 
@@ -105,6 +109,7 @@ Feed, profile numbers, badges and privacy zones are held in memory only. They ar
 | Opening the app once signed in | Signing in and signing up |
 | Recording, pausing, finishing and saving | The first upload and final numbers |
 | History and hike screens, for hikes on this phone | Loading the feed, comments, likes, follows and search |
+| Deleting a hike (the server is told later) | Taking a deleted hike away from others |
 | Writing a post (it is queued) | Achievements and privacy zones after a restart |
 | GPX import and export | Downloading a map region, place search |
 | Settings | Deleting the account |
@@ -113,11 +118,13 @@ The map draws without signal only where you downloaded a region or recently view
 
 ## Sync and retry
 
-[sync.ts](../src/sync/sync.ts) runs when the signed-in app opens, when the internet comes back, when the app returns to the front, when the phone moves onto Wi-Fi, when a retry is due and after a save, post or import. Only one run is active at a time. There is no separate background upload task, so a hike saved offline may wait until you open the app.
+[sync.ts](../src/sync/sync.ts) runs when the signed-in app opens, when the internet comes back, when the app returns to the front, when the phone moves onto Wi-Fi, when a retry is due and after a save, post, import or deletion. Only one run is active at a time. There is no separate background upload task, so a hike saved offline may wait until you open the app.
 
+- The outbox holds three kinds of items: `hike`, `post` and `hike_delete`. A waiting deletion is not counted as a hike waiting to upload.
 - Each run downloads past hikes missing from the phone (10 at a time), [works through the outbox](../src/sync/process-outbox.ts) and then asks for final numbers.
 - A failed upload waits 1, 2, 4, 8, 16 and 32 minutes, then an hour between tries. A returning connection or Retry cuts the wait short. See [retry.ts](../src/sync/retry.ts).
 - A 400, 403, 404 or a 409 other than missing points will not be retried. The hike is marked Failed, stays on the phone and offers Retry. An import that is too large (413) does the same.
+- A deletion is never given up on. Any error except "no such hike" is tried again, with the same waits.
 - Photos waiting for Wi-Fi do not count as a failed try.
 - A 401 refreshes the session once. If the server rejects the refresh token, you are signed out, even during a hike (see [accounts on one phone](#accounts-on-one-phone)). If it cannot be reached, you stay signed in.
 - If the API answers that the app is too old (426), an update page covers the app. A hike in progress can still be finished.
@@ -126,7 +133,7 @@ The map draws without signal only where you downloaded a region or recently view
 
 Each hike carries its owner's ID. History, counts and the outbox show and upload only the signed-in account's rows, and posts follow their hike. Hikes saved before owners were recorded are [claimed](../src/sync/claim-hikes.ts) only when the server confirms they are yours.
 
-- A sync run stops when its account signs out. What is left stays queued and uploads when that account signs in again. This is covered by tests but not checked on a phone, see [F02](FIXES.md#f02-uploads-after-an-account-switch).
+- A sync run stops when its account signs out. What is left, deletions too, stays queued and goes when that account signs in again. This is covered by tests but not checked on a phone, see [F02](FIXES.md#f02-uploads-after-an-account-switch).
 - A reply that arrives after its account signed out, such as refreshed tokens or profile details, changes nothing for whoever is signed in by then. This is covered by tests but not checked on a phone, see [F03](FIXES.md#f03-late-token-refresh).
 - Sign out keeps the data on the phone. It is blocked while a hike is recording or paused, or finished but not saved or discarded yet. So is deleting the account.
 - When a session ends, for any reason, everything of that account [in memory is cleared](../src/features/auth/session-end.ts): the hike on Record, loaded data, upload counts and badge news. This and the next point are covered by tests but not checked on a phone, see [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
@@ -172,6 +179,7 @@ The intent is that each layer uses only the layers below it, so recording and up
 | Colors, fonts, radii | [tokens.ts](../src/theme/tokens.ts) |
 | How a hike is recorded | [recorder-store.ts](../src/tracking/recorder-store.ts) and [location-task.ts](../src/tracking/location-task.ts) |
 | How a hike is uploaded | [upload-hike.ts](../src/sync/upload-hike.ts) and [sync.ts](../src/sync/sync.ts) |
+| How a hike is deleted | [hike-deletions.ts](../src/db/hike-deletions.ts) and [upload-hike-delete.ts](../src/sync/upload-hike-delete.ts) |
 | A table or query | [src/db](../src/db/). Schema changes are new entries in `MIGRATIONS`. |
 | Number and date formats | [format.ts](../src/features/record/format.ts) and [hike-summary.ts](../src/features/history/hike-summary.ts) |
 

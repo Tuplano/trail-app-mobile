@@ -27,7 +27,8 @@ export async function countNotUploaded(
 
 /**
  * Removes everything of one account from the phone's database: its hikes and
- * their points, posts and their photos' rows, and its upload queue items.
+ * their points, posts and their photos' rows, its upload queue items, and its
+ * deletions the server hasn't heard of (those hikes go with the account).
  * Other accounts' data on the phone, and the phone's settings, stay. One
  * transaction: all or nothing.
  *
@@ -48,10 +49,12 @@ export async function wipeAccountData(db: Db, userId: string): Promise<string[]>
       [userId, userId],
     );
     files = rows.map((row) => row.uri);
-    // The queue first: finding a post item's owner needs the post row.
+    // The queue first: finding a post item's owner needs the post row,
+    // and a deletion's owner needs its hike_deletions row.
     await tx.runAsync(`DELETE FROM outbox WHERE ${OWNED_BY}`, [userId]);
     // Points, posts and photo rows go with their hike (ON DELETE CASCADE).
     await tx.runAsync('DELETE FROM hikes WHERE user_id = ?', [userId]);
+    await tx.runAsync('DELETE FROM hike_deletions WHERE user_id = ?', [userId]);
   });
   return files;
 }

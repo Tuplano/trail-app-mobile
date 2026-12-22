@@ -15,6 +15,7 @@ import { processOutbox, type UploadHandlers } from './process-outbox';
 import { loadSyncCounts, useSyncStatusStore } from './sync-status-store';
 import { fetchServerStats } from './server-stats';
 import { uploadHike } from './upload-hike';
+import { uploadHikeDelete } from './upload-hike-delete';
 import { uploadPost } from './upload-post';
 
 /** What uploads each kind of outbox item. */
@@ -25,6 +26,7 @@ const HANDLERS: UploadHandlers = {
       useSyncStatusStore.getState().update({ uploadProgress }),
     ),
   post: (db, item) => uploadPost(db, item, () => photosAllowedNow(db)),
+  hike_delete: uploadHikeDelete,
 };
 
 /**
@@ -193,6 +195,7 @@ async function syncAccount(userId: string): Promise<void> {
     showStatus({ lastUploadAt: Date.now() });
     serverStatsChecksLeft = SERVER_STATS_RECHECKS;
   }
+  if (run.deleted > 0) showStatus({ lastDeleteAt: Date.now() });
   const stillProcessing = await refreshServerStats(userId);
   assertSignedInAs(userId);
   if (stillProcessing) scheduleServerStatsCheck();

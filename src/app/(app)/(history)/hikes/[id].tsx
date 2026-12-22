@@ -1,9 +1,11 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { HikeRewards } from '@/features/achievements/hike-rewards';
+import { DeleteHikeButton } from '@/features/history/delete-hike-button';
 import { ElevationChart } from '@/features/history/elevation-chart';
 import { HikeStatsGrid } from '@/features/history/hike-stats-grid';
 import { ExportGpxButton } from '@/features/gpx/export-button';
@@ -15,13 +17,23 @@ import { useColors } from '@/theme/use-colors';
 
 /**
  * One finished hike: its route, stats and elevation, read from the phone,
- * and buttons to share it to the feed or export it as a GPX file. Its numbers
+ * and buttons to share it to the feed, export it as a GPX file or delete it. Its numbers
  * are the server's final ones once sync has saved them (see sync/server-stats).
  */
 export default function HikeDetailScreen() {
   const colors = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const detail = useHikeDetail(id);
+  const [deleted, setDeleted] = useState(false);
+
+  // Back to History, which this screen may have been opened without (from
+  // Achievements). Only while in view: if the hiker went to another tab
+  // meanwhile, it happens when they come back.
+  useFocusEffect(
+    useCallback(() => {
+      if (deleted) router.dismissTo('/');
+    }, [deleted]),
+  );
 
   if (detail.state !== 'ready') {
     return (
@@ -44,7 +56,7 @@ export default function HikeDetailScreen() {
     );
   }
 
-  const { hike, path, shared } = detail;
+  const { hike, path, shared, postOnServer } = detail;
 
   return (
     // The header (with the back button) already sits under the status bar,
@@ -87,6 +99,16 @@ export default function HikeDetailScreen() {
         />
         <ExportGpxButton hike={hike} style={styles.gpx} />
       </View>
+      {/* Not in the design, which has no way to delete a hike: like Delete account's button. */}
+      {hike.status === 'finished' && (
+        <DeleteHikeButton
+          key={hike.id}
+          hike={hike}
+          shared={shared}
+          postOnServer={postOnServer}
+          onDeleted={() => setDeleted(true)}
+        />
+      )}
     </Screen>
   );
 }

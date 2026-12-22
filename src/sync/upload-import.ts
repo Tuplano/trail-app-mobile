@@ -2,7 +2,7 @@ import { File } from 'expo-file-system';
 
 import { ApiError, toApiError } from '@/api/errors';
 import { env } from '@/config/env';
-import { clearImportFile, type Hike, setSyncStatus } from '@/db/hikes';
+import { clearImportFile, getHike, type Hike, setSyncStatus } from '@/db/hikes';
 import type { Db } from '@/db/types';
 import { APP_VERSION, APP_VERSION_HEADER, noteUpdateRequired } from '@/features/app-update/app-update';
 import { useAuthStore } from '@/features/auth/auth-store';
@@ -22,7 +22,8 @@ export type SendImport = (hike: Hike & { importFileUri: string }) => Promise<voi
  *
  * Throws like uploadHike: GiveUpError when retrying can never help (the hike
  * is marked 'failed'), anything else to retry later. Once the server has it,
- * the app's copy of the file is deleted.
+ * the app's copy of the file is deleted. If the hike is deleted on the phone
+ * meanwhile, how the upload went no longer matters: its deletion follows.
  */
 export async function uploadImportedHike(
   db: Db,
@@ -41,6 +42,7 @@ export async function uploadImportedHike(
   try {
     await send({ ...hike, importFileUri: fileUri });
   } catch (error) {
+    if (!(await getHike(db, hike.id))) return; // deleted meanwhile, with its file
     // 413: the file is over the server's limit, which no retry changes.
     if (isPermanent(error) || (error instanceof ApiError && error.status === 413)) {
       await setSyncStatus(db, hike.id, 'failed'); // won't be queued again

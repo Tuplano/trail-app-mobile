@@ -55,7 +55,7 @@ beforeEach(() => {
   // Sync uploads the signed-in account's hikes and posts, as that account.
   useAuthStore.setState({ status: 'signedIn', user: { id: 'user-1' } as never, session: null });
   netState.mockResolvedValue(online);
-  process.mockResolvedValue({ uploaded: 0, failed: 0, gaveUp: 0, skipped: 0 });
+  process.mockResolvedValue({ uploaded: 0, deleted: 0, failed: 0, gaveUp: 0, skipped: 0 });
   nextAttempt.mockResolvedValue(null);
   waiting.mockResolvedValue({ waiting: 0, backingOff: 0 });
   failedHikes.mockResolvedValue(0);
@@ -101,7 +101,7 @@ describe('requestSync', () => {
     process.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
-          finishFirst = () => resolve({ uploaded: 0, failed: 0, gaveUp: 0, skipped: 0 });
+          finishFirst = () => resolve({ uploaded: 0, deleted: 0, failed: 0, gaveUp: 0, skipped: 0 });
         }),
     );
 
@@ -171,7 +171,7 @@ describe('sync status', () => {
     process.mockImplementationOnce(async () => {
       seenDuringRun = { syncing: status().syncing, waiting: status().waiting };
       waiting.mockResolvedValue({ waiting: 0, backingOff: 0 }); // the run uploaded it
-      return { uploaded: 1, failed: 0, gaveUp: 0, skipped: 0 };
+      return { uploaded: 1, deleted: 0, failed: 0, gaveUp: 0, skipped: 0 };
     });
     waiting.mockResolvedValue({ waiting: 1, backingOff: 0 });
 

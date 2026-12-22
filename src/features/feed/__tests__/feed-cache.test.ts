@@ -5,6 +5,7 @@ import {
   unsentNotInFeed,
   withLike,
   withOneMoreComment,
+  withoutHike,
 } from '../feed-cache';
 
 const post = (id: string, likeCount = 3, likedByMe = false): FeedPost =>
@@ -47,6 +48,16 @@ describe('withLike', () => {
 describe('withOneMoreComment', () => {
   it('adds one to the post’s comment count', () => {
     expect(feedPosts(withOneMoreComment(feed([post('a')]), 'a'))[0].commentCount).toBe(2);
+  });
+});
+
+describe('withoutHike', () => {
+  it("drops the deleted hike's post and leaves other pages as they were", () => {
+    const of = (id: string, hikeId: string) => ({ ...post(id), hike: { id: hikeId } }) as FeedPost;
+    const before = feed([of('a', 'h1')], [of('b', 'h2'), of('c', 'h3')]);
+    const after = withoutHike(before, 'h2');
+    expect(feedPosts(after).map((p) => p.id)).toEqual(['a', 'c']);
+    expect(after.pages[0]).toBe(before.pages[0]);
   });
 });
 
