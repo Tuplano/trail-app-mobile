@@ -94,10 +94,13 @@ describe('notUploadedWarning', () => {
 });
 
 describe('deleteBlocker', () => {
-  it('waits for a hike in progress to be finished, and for signal', () => {
+  it('waits for a hike to be finished and saved or discarded, and for signal', () => {
     expect(deleteBlocker({ recorder: 'recording', online: true })).toMatch(/hike in progress/);
     expect(deleteBlocker({ recorder: 'paused', online: true })).toMatch(/hike in progress/);
     expect(deleteBlocker({ recorder: 'idle', online: false })).toMatch(/needs signal/);
-    expect(deleteBlocker({ recorder: 'finished', online: true })).toBeNull();
+    expect(deleteBlocker({ recorder: 'finished', online: true })).toMatch(/Save or discard it/);
+    // The hike first: that can be sorted out without signal.
+    expect(deleteBlocker({ recorder: 'finished', online: false })).toMatch(/Save or discard it/);
+    expect(deleteBlocker({ recorder: 'idle', online: true })).toBeNull();
   });
 });

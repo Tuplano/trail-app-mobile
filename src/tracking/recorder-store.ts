@@ -1,7 +1,14 @@
 import { create } from 'zustand';
 
 import { getDb } from '@/db/database';
-import { createHike, deleteHike, type HikeStatus, setHikeStatus, setHikeTitle } from '@/db/hikes';
+import {
+  createHike,
+  deleteHike,
+  type HikeStatus,
+  pauseHikesOfOthers,
+  setHikeStatus,
+  setHikeTitle,
+} from '@/db/hikes';
 import { requireSignedInUserId, signedInUserId } from '@/features/auth/auth-store';
 import { queueFinishedHikes } from '@/sync/queue-hikes';
 import { requestSync } from '@/sync/sync';
@@ -42,6 +49,7 @@ type RecorderState = {
   /**
    * Picks up a hike the app was recording when it was closed or crashed.
    * Called when the signed-in app opens; does nothing if a hike is already shown.
+   * Pauses a hike someone else was still recording on this phone first.
    */
   restore: () => Promise<void>;
   start: () => Promise<void>;
@@ -56,7 +64,22 @@ type RecorderState = {
   save: (title: string) => Promise<void>;
   /** Deletes the finished hike and its points. */
   discard: () => Promise<void>;
+  /**
+   * The session ended: forgets the hike on screen, so the next account can't
+   * see or change it. The hike itself, and GPS if it's recording, carry on
+   * untouched: the login can end by itself while the phone is in a pocket.
+   */
+  reset: () => void;
 };
+
+const NO_HIKE = {
+  status: 'idle',
+  hikeId: null,
+  startedAt: null,
+  endedAt: null,
+  saving: false,
+  restored: false,
+} as const satisfies Partial<RecorderState>;
 
 /**
  * Stopping GPS after the hike is already saved as paused/finished. If it fails,
@@ -77,11 +100,44 @@ async function stopGpsQuietly(): Promise<void> {
  *
  * GPS runs only while recording. The location task saves fixes to whichever
  * hike the database says is recording, so the database decides, not this store.
+ *
+ * An action can outlast the session it was started in. It then still finishes
+ * its work on that person's hike, so the database and GPS agree, but no longer
+ * touches this store or the live track: those are the next account's.
  */
 export const useRecorderStore = create<RecorderState>()((set, get) => {
+  /** Goes up with every reset(), so an action can tell its session has ended. */
+  let session = 0;
+  let lastTurn: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Runs `work` on the database and GPS, then shows what it returns, unless
+   * the session ended meanwhile (`isCurrent()` is false from then on). `saving`
+   * allows one change at a time, but reset() lifts it, so work also waits for
+   * what an earlier session left running. Otherwise a slow Start by A could
+   * turn GPS on after restore() turned it off for B.
+   */
+  async function change(
+    work: (isCurrent: () => boolean) => Promise<Partial<RecorderState>>,
+  ): Promise<void> {
+    const mine = session;
+    const isCurrent = () => mine === session;
+    set({ saving: true });
+    const turn = lastTurn.then(() => work(isCurrent));
+    // A failure is for whoever asked; the next change still gets its turn.
+    lastTurn = turn.catch(() => {});
+    try {
+      const patch = await turn;
+      if (isCurrent()) set({ ...patch, saving: false });
+    } catch (error) {
+      if (isCurrent()) set({ saving: false });
+      throw error;
+    }
+  }
+
   async function moveTo(
     to: RecorderStatus,
-    save: () => Promise<Partial<RecorderState>>,
+    work: (isCurrent: () => boolean) => Promise<Partial<RecorderState>>,
   ): Promise<void> {
     const { status, saving } = get();
     // A second tap while the first is still saving (e.g. Start twice) would
@@ -89,42 +145,42 @@ export const useRecorderStore = create<RecorderState>()((set, get) => {
     if (saving) throw new Error('The recorder is still saving the last change');
     if (!canTransition(status, to)) throw new Error(`Recorder cannot go from ${status} to ${to}`);
 
-    set({ saving: true });
-    try {
-      const patch = await save();
-      set({ ...patch, status: to, saving: false, restored: false });
-    } catch (error) {
-      set({ saving: false });
-      throw error;
-    }
+    await change(async (isCurrent) => ({
+      ...(await work(isCurrent)),
+      status: to,
+      restored: false,
+    }));
   }
 
-  const currentHikeId = () => {
+  /** moveTo for the hike on screen, noted now: a reset() may clear it before `work` runs. */
+  function moveHikeTo(
+    to: RecorderStatus,
+    work: (hikeId: string, isCurrent: () => boolean) => Promise<Partial<RecorderState>>,
+  ): Promise<void> {
     const { hikeId } = get();
-    if (!hikeId) throw new Error('No hike is being recorded');
-    return hikeId;
-  };
+    return moveTo(to, async (isCurrent) => {
+      if (!hikeId) throw new Error('No hike is being recorded');
+      return work(hikeId, isCurrent);
+    });
+  }
 
   return {
-    status: 'idle',
-    hikeId: null,
-    startedAt: null,
-    endedAt: null,
-    saving: false,
-    restored: false,
+    ...NO_HIKE,
 
     restore: async () => {
       const { status, saving } = get();
       if (status !== 'idle' || saving) return; // a hike is already on screen
-      set({ saving: true });
-      try {
-        const userId = signedInUserId();
-        if (!userId) return;
+      const userId = signedInUserId();
+      if (!userId) return;
+      await change(async (isCurrent) => {
         const db = await getDb();
+        // First of all, so nothing of this account's can end up in it.
+        await pauseHikesOfOthers(db, userId);
         const hike = await findHikeToRestore(db, userId);
         if (!hike) {
           await stopGpsQuietly(); // GPS left running with no hike to save to
-          return;
+          if (isCurrent()) useLiveTrackStore.getState().reset();
+          return {};
         }
 
         let resumed: HikeStatus = hike.status;
@@ -144,46 +200,48 @@ export const useRecorderStore = create<RecorderState>()((set, get) => {
           await stopGpsQuietly();
         }
 
-        useLiveTrackStore.getState().update(hike.stats, hike.path);
-        set({
+        if (isCurrent()) useLiveTrackStore.getState().update(hike.stats, hike.path);
+        return {
           status: resumed,
           hikeId: hike.id,
           startedAt: hike.startedAt,
           endedAt: null,
           restored: true,
-        });
-      } finally {
-        set({ saving: false });
-      }
+        };
+      });
     },
 
-    start: () =>
-      moveTo('recording', async () => {
+    start: async () => {
+      const userId = requireSignedInUserId(); // whoever tapped Start, even if they're gone later
+      await moveTo('recording', async (isCurrent) => {
         // Check first, so missing access leaves nothing behind. The Record
         // screen walks the user through granting it before Start is shown.
         await requireLocationAccess();
         const db = await getDb();
-        const hike = await createHike(db, requireSignedInUserId());
+        // restore() did this already, unless it failed. Two hikes recording
+        // at once would mix two people's points, so don't start without it.
+        await pauseHikesOfOthers(db, userId);
+        const hike = await createHike(db, userId);
         try {
           await startLocationUpdates();
         } catch (error) {
           await deleteHike(db, hike.id); // a hike with no GPS is no use
           throw error;
         }
-        useLiveTrackStore.getState().reset();
+        if (isCurrent()) useLiveTrackStore.getState().reset();
         return { hikeId: hike.id, startedAt: hike.startedAt, endedAt: null };
-      }),
+      });
+    },
 
     pause: () =>
-      moveTo('paused', async () => {
-        await setHikeStatus(await getDb(), currentHikeId(), 'paused');
+      moveHikeTo('paused', async (hikeId) => {
+        await setHikeStatus(await getDb(), hikeId, 'paused');
         await stopGpsQuietly();
         return {};
       }),
 
     resume: () =>
-      moveTo('recording', async () => {
-        const hikeId = currentHikeId();
+      moveHikeTo('recording', async (hikeId) => {
         await requireLocationAccess(); // it may have been turned off while paused
         await startLocationUpdates();
         try {
@@ -196,9 +254,9 @@ export const useRecorderStore = create<RecorderState>()((set, get) => {
       }),
 
     finish: () =>
-      moveTo('finished', async () => {
+      moveHikeTo('finished', async (hikeId) => {
         const endedAt = Date.now();
-        await setHikeStatus(await getDb(), currentHikeId(), 'finished', endedAt);
+        await setHikeStatus(await getDb(), hikeId, 'finished', endedAt);
         await stopGpsQuietly();
         // Not queued here: the hike uploads once the hiker taps Save. If the
         // app closes before that, the hike is still saved as finished, and
@@ -207,22 +265,27 @@ export const useRecorderStore = create<RecorderState>()((set, get) => {
       }),
 
     save: (title) =>
-      moveTo('idle', async () => {
+      moveHikeTo('idle', async (hikeId, isCurrent) => {
         const name = title.trim();
-        await setHikeTitle(await getDb(), currentHikeId(), name === '' ? null : name);
+        await setHikeTitle(await getDb(), hikeId, name === '' ? null : name);
         await queueFinishedHikes(); // waits in the outbox until sync uploads it
         void requestSync(); // upload now if online; don't make Save wait for it
-        useLiveTrackStore.getState().reset();
+        if (isCurrent()) useLiveTrackStore.getState().reset();
         return { hikeId: null, startedAt: null, endedAt: null };
       }),
 
     discard: () =>
-      moveTo('idle', async () => {
+      moveHikeTo('idle', async (hikeId, isCurrent) => {
         // If the outbox already holds it (the app restarted, or Retry queued
         // everything), the upload finds no hike and drops it from the queue.
-        await deleteHike(await getDb(), currentHikeId());
-        useLiveTrackStore.getState().reset();
+        await deleteHike(await getDb(), hikeId);
+        if (isCurrent()) useLiveTrackStore.getState().reset();
         return { hikeId: null, startedAt: null, endedAt: null };
       }),
+
+    reset: () => {
+      session++;
+      set(NO_HIKE);
+    },
   };
 });

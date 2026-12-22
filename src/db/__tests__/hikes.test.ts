@@ -9,6 +9,7 @@ import {
   getRecordingHike,
   listFinishedHikes,
   listHikesAwaitingServerStats,
+  pauseHikesOfOthers,
   resetFailedHikes,
   saveServerStats,
   setHikeStatus,
@@ -72,13 +73,32 @@ describe('getRecordingHike', () => {
 
     const older = await createHike(db, USER, 1000);
     const newer = await createHike(db, USER, 2000);
-    expect(await getRecordingHike(db)).toEqual({ id: newer.id, startedAt: 2000 });
+    expect(await getRecordingHike(db)).toEqual({ id: newer.id, userId: USER, startedAt: 2000 });
 
     await setHikeStatus(db, newer.id, 'paused');
-    expect(await getRecordingHike(db)).toEqual({ id: older.id, startedAt: 1000 });
+    expect(await getRecordingHike(db)).toEqual({ id: older.id, userId: USER, startedAt: 1000 });
 
     await setHikeStatus(db, older.id, 'finished');
     expect(await getRecordingHike(db)).toBeNull();
+  });
+});
+
+describe('pauseHikesOfOthers', () => {
+  it("pauses recording hikes that aren't the account's, also ones without an owner", async () => {
+    const db = await freshDb();
+    const mine = await createHike(db, USER, 1000);
+    const theirs = await createHike(db, 'user-2', 2000);
+    const ownerless = await createHike(db, USER, 3000);
+    await db.runAsync('UPDATE hikes SET user_id = NULL WHERE id = ?', [ownerless.id]);
+    const done = await createHike(db, 'user-2', 4000);
+    await setHikeStatus(db, done.id, 'finished', 5000);
+
+    await pauseHikesOfOthers(db, USER, 6000);
+
+    expect(await getHike(db, theirs.id)).toMatchObject({ status: 'paused', clientUpdatedAt: 6000 });
+    expect((await getHike(db, ownerless.id))?.status).toBe('paused');
+    expect(await getHike(db, done.id)).toMatchObject({ status: 'finished', clientUpdatedAt: 5000 });
+    expect(await getRecordingHike(db)).toMatchObject({ id: mine.id });
   });
 });
 

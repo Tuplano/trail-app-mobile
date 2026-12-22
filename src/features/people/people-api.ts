@@ -11,6 +11,7 @@ import { api } from '@/api/client';
 import { toApiError } from '@/api/errors';
 import { queryClient } from '@/api/query-client';
 import type { components } from '@/api/schema';
+import { signedInUserId } from '@/features/auth/auth-store';
 import { FEED_QUERY_KEY, userPostsKey } from '@/features/feed/feed-api';
 import type { FeedPage } from '@/features/feed/feed-cache';
 
@@ -119,7 +120,8 @@ function peopleWithFollowing(data: PeopleData, userId: string, following: boolea
 
 /**
  * Follows or unfollows someone. Their button and follower count change at
- * once, in their profile and every list; if the request fails they go back.
+ * once, in their profile and every list; if the request fails they go back
+ * (not after signing out: what's on screen is the next account's then).
  * Afterwards the feed reloads: their posts come in, or go.
  */
 export function useToggleFollow() {
@@ -133,6 +135,7 @@ export function useToggleFollow() {
       if (!response.ok) throw toApiError(error, response);
     },
     onMutate: async ({ userId, follow }) => {
+      const account = signedInUserId();
       await queryClient.cancelQueries({ queryKey: profileKey(userId) });
       await queryClient.cancelQueries(PEOPLE_LISTS);
       const profile = queryClient.getQueryData<Profile>(profileKey(userId));
@@ -141,11 +144,12 @@ export function useToggleFollow() {
       queryClient.setQueriesData<PeopleData>(PEOPLE_LISTS, (data) =>
         data ? peopleWithFollowing(data, userId, follow) : data,
       );
-      return { profile, lists };
+      return { profile, lists, account };
     },
     onError: (_error, { userId }, context) => {
-      if (context?.profile) queryClient.setQueryData(profileKey(userId), context.profile);
-      for (const [key, data] of context?.lists ?? []) queryClient.setQueryData(key, data);
+      if (!context || context.account !== signedInUserId()) return;
+      if (context.profile) queryClient.setQueryData(profileKey(userId), context.profile);
+      for (const [key, data] of context.lists) queryClient.setQueryData(key, data);
     },
     onSettled: async (_data, _error, { userId }) => {
       // Follow lists not on screen are out of date (someone joined or left

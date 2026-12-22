@@ -1,6 +1,7 @@
 import { ApiError, NETWORK_ERROR_MESSAGE, errorMessage, isNetworkError } from '@/api/errors';
 import { googleSignInMessage } from '@/features/auth/google-messages';
 import type { User } from '@/features/auth/session-storage';
+import { signOutBlocker } from '@/features/auth/sign-out-rules';
 import type { RecorderStatus } from '@/tracking/recorder-store';
 
 /** How the person shows it's really them before the account is deleted. */
@@ -90,9 +91,9 @@ export function deleteBlocker({
   recorder: RecorderStatus;
   online: boolean;
 }): string | null {
-  if (recorder === 'recording' || recorder === 'paused') {
-    return 'You have a hike in progress. Finish or discard it on Record first.';
-  }
+  // Deleting signs out too, so an unfinished or unsaved hike comes first.
+  const hikeBlocker = signOutBlocker(recorder);
+  if (hikeBlocker) return hikeBlocker;
   if (!online) return 'Deleting your account needs signal.';
   return null;
 }

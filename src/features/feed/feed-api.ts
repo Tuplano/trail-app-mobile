@@ -3,6 +3,7 @@ import { type QueryFilters, useInfiniteQuery, useMutation } from '@tanstack/reac
 import { api } from '@/api/client';
 import { toApiError } from '@/api/errors';
 import { queryClient } from '@/api/query-client';
+import { signedInUserId } from '@/features/auth/auth-store';
 
 import {
   type CommentPage,
@@ -48,7 +49,9 @@ export function useFeed() {
 
 /**
  * Likes or unlikes a post. The heart changes at once; if the request fails
- * it goes back, and on success it shows the server's count.
+ * it goes back, and on success it shows the server's count. Unless the person
+ * signed out meanwhile: the lists are the next account's then, and putting the
+ * old ones back would show them someone else's feed.
  */
 export function useToggleLike() {
   return useMutation({
@@ -61,18 +64,21 @@ export function useToggleLike() {
       return data;
     },
     onMutate: async ({ postId, like }) => {
+      const account = signedInUserId();
       // A refetch landing now would overwrite the guess with old numbers.
       await queryClient.cancelQueries(POST_LISTS);
       const before = queryClient.getQueriesData<Feed>(POST_LISTS);
       queryClient.setQueriesData<Feed>(POST_LISTS, (feed) =>
         feed ? withLike(feed, postId, like) : feed,
       );
-      return { before };
+      return { before, account };
     },
     onError: (_error, _vars, context) => {
-      for (const [key, data] of context?.before ?? []) queryClient.setQueryData(key, data);
+      if (!context || context.account !== signedInUserId()) return;
+      for (const [key, data] of context.before) queryClient.setQueryData(key, data);
     },
-    onSuccess: (state, { postId }) => {
+    onSuccess: (state, { postId }, { account }) => {
+      if (account !== signedInUserId()) return;
       queryClient.setQueriesData<Feed>(POST_LISTS, (feed) =>
         feed ? withLike(feed, postId, state.liked, state.likeCount) : feed,
       );

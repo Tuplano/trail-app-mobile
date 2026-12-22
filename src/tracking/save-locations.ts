@@ -52,7 +52,7 @@ export async function saveLocations(
   locations: readonly LocationObject[],
   readings: readonly PressureReading[] = [],
 ): Promise<SaveResult> {
-  const nothing: SaveResult = { saved: 0, stats: null, path: null };
+  const nothing: SaveResult = { saved: 0, userId: null, stats: null, path: null };
   if (locations.length === 0) return nothing;
   const hike = await getRecordingHike(db);
   if (!hike) return nothing;
@@ -66,12 +66,14 @@ export async function saveLocations(
   if (points.length === 0) return nothing;
 
   await addTrackPoints(db, hike.id, points);
-  return { saved: points.length, ...(await refreshHikeStats(db, hike.id)) };
+  return { saved: points.length, userId: hike.userId, ...(await refreshHikeStats(db, hike.id)) };
 }
 
 export type SaveResult = {
   /** Points saved from this batch. */
   saved: number;
+  /** Whose hike they were saved to; null when nothing was saved, or it has no owner. */
+  userId: string | null;
   /** The hike's updated stats, or null when nothing was saved. */
   stats: HikeStats | null;
   /** The hike's whole path so far, or null when nothing was saved. */

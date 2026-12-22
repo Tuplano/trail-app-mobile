@@ -290,7 +290,7 @@ A long rest costs more, growing with the square of the fixes, from [collapseStop
 
 ## F22 Engine imports feature code
 
-**P2 · Open.** The layout says `tracking`, `sync` and `db` do not depend on `features`. They partly do: [recorder-store.ts](../src/tracking/recorder-store.ts), [sync.ts](../src/sync/sync.ts), [queue-hikes.ts](../src/sync/queue-hikes.ts), [upload-import.ts](../src/sync/upload-import.ts), [download-hikes.ts](../src/sync/download-hikes.ts) and [the API client](../src/api/client.ts) import from `features/auth`, `features/app-update` or `features/gpx`. The imported modules are not screens, so this is about where files sit, not a behavior bug.
+**P2 · Open.** The layout says `tracking`, `sync` and `db` do not depend on `features`. They partly do: [recorder-store.ts](../src/tracking/recorder-store.ts), [location-task.ts](../src/tracking/location-task.ts), [sync.ts](../src/sync/sync.ts), [queue-hikes.ts](../src/sync/queue-hikes.ts), [upload-import.ts](../src/sync/upload-import.ts), [download-hikes.ts](../src/sync/download-hikes.ts) and [the API client](../src/api/client.ts) import from `features/auth`, `features/app-update` or `features/gpx`. The imported modules are not screens, so this is about where files sit, not a behavior bug.
 
 **Risk.** The next change can pull screen code into background work without anyone noticing.
 
@@ -302,12 +302,19 @@ A long rest costs more, growing with the square of the fixes, from [collapseStop
 
 ## F23 Unsaved hike shown to the next account
 
-**P0 · Open.** After Finish, the hike waits on the Record screen to be named, saved or discarded. Signing out is allowed at that point, because [signOutBlocker](../src/features/auth/sign-out-rules.ts) only stops it while a hike is recording or paused, and the [recorder](../src/tracking/recorder-store.ts) is not reset. Reproduced in a test: A finished a hike and signed out, B signed in, and the recorder still held A's hike. When B discarded it, A's hike was deleted from the database.
+**P0 · Fixed in code, 22 Dec 2026. Not checked on a phone.** After Finish, the hike waits on the Record screen to be named, saved or discarded. Signing out was allowed at that point, because [signOutBlocker](../src/features/auth/sign-out-rules.ts) only stopped it while a hike was recording or paused, and the [recorder](../src/tracking/recorder-store.ts) was not reset. Reproduced in a test: A finished a hike and signed out, B signed in, and the recorder still held A's hike. When B discarded it, A's hike was deleted from the database.
 
-**Risk.** One person sees another person's route and can delete a hike that was never uploaded.
+Working on the fix turned up more of the same. Each was reproduced in a test:
 
-**Suggested change.** Block signing out until the hike is saved or discarded, and reset the recorder and the live track whenever the session ends, since a rejected token refresh also signs a person out.
+- A login can also end by itself, when the server rejects the token refresh, and at any moment. Nothing in memory was cleared then: the hike on Record, its route, the feed and other loaded data, the upload counts and badge news.
+- If it ended while recording, GPS went on saving to A's hike with B signed in, and B's own hike could end up recording at the same time.
+- A recorder step still being saved when the session ended put A's hike back on Record afterwards.
+- A like or follow that failed because the login had ended put A's lists back in memory. Late answers could also add A's badge news, or change B's list of privacy zones.
 
-**Check.** Finish a hike as A, end the session without saving and sign in as B. It fails if the recorder still holds A's hike, or if A's hike is not in A's History after signing back in.
+**Risk.** One person saw another person's route and could delete a hike that was never uploaded.
+
+**Change.** Signing out and deleting the account wait until the hike is saved or discarded. [session-end.ts](../src/features/auth/session-end.ts) watches the signed-in user and clears everything in memory that belongs to an account at the moment it changes, however the session ended. The hikes on the phone are not touched. A login that ends by itself mid-hike does not stop the recording: points are still saved but not shown, and the hike is picked up when the same person signs in again. If someone else signs in, that hike is paused before anything of theirs can record, and GPS stops unless they have an unfinished recording of their own. Its owner finds it paused. A recorder step under way when the session ends still finishes on its own hike, the next account's steps wait for it, and it no longer changes what is on screen.
+
+**Check.** Done: [session-end-recording.test.ts](../src/tracking/__tests__/session-end-recording.test.ts) ends A's session after Finish, while recording and during each recorder step, then signs in B or A and checks Record, GPS and the database. [session-end.test.ts](../src/features/auth/__tests__/session-end.test.ts) covers the rest of memory, with a real rejected refresh. The cases for every problem above fail on the old code. Still to do: on a phone, finish a hike and confirm that Sign out asks to save or discard it first. Then end the login on the server while recording with the screen locked, and confirm that the points continue after signing back in. Repeat it, sign in as another test account, and confirm that Record is empty and the "Recording your hike" notification is gone.
 
 [Roadmap milestone 1](ROADMAP.md#1-protect-data-and-accounts). Mobile task 51.35.

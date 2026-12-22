@@ -320,16 +320,38 @@ export async function listFinishedHikes(db: Db, userId: string): Promise<History
 /**
  * The hike GPS points should go to: the newest one that is recording. Null
  * while paused or finished, so late fixes from the location task are dropped.
- * Not limited to one account: the location task runs without a screen, and
- * there is only ever one hike recording (signing out is blocked meanwhile).
+ * Not limited to one account: the location task may run before the app knows
+ * who is signed in, or after the login ended by itself mid-hike, and points
+ * must be saved then too. There is only ever one hike recording, because
+ * another account's is paused before a new one starts (see
+ * pauseHikesOfOthers). `userId` is whose hike it is.
  */
 export async function getRecordingHike(
   db: Db,
-): Promise<{ id: string; startedAt: number } | null> {
-  const row = await db.getFirstAsync<{ id: string; started_at: number }>(
-    "SELECT id, started_at FROM hikes WHERE status = 'recording' ORDER BY started_at DESC LIMIT 1",
+): Promise<{ id: string; userId: string | null; startedAt: number } | null> {
+  const row = await db.getFirstAsync<{ id: string; user_id: string | null; started_at: number }>(
+    "SELECT id, user_id, started_at FROM hikes WHERE status = 'recording' ORDER BY started_at DESC LIMIT 1",
   );
-  return row ? { id: row.id, startedAt: row.started_at } : null;
+  return row ? { id: row.id, userId: row.user_id, startedAt: row.started_at } : null;
+}
+
+/**
+ * Pauses any hike still recording that isn't this account's (ownerless ones
+ * too). A login can end by itself mid-hike, and recording goes on then. When
+ * someone else signs in, their GPS points must not go to that hike; its owner
+ * finds it paused when they are back.
+ */
+export async function pauseHikesOfOthers(
+  db: Db,
+  userId: string,
+  now: number = Date.now(),
+): Promise<void> {
+  // IS NOT, because != never matches a hike without an owner (NULL).
+  await db.runAsync(
+    `UPDATE hikes SET status = 'paused', client_updated_at = ?
+     WHERE status = 'recording' AND user_id IS NOT ?`,
+    [now, userId],
+  );
 }
 
 /**

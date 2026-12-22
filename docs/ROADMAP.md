@@ -10,9 +10,9 @@ The feature work of the first plan is built: recording, sync, social, achievemen
 - [x] Stop a sync run when the account changes. See [F02](FIXES.md#f02-uploads-after-an-account-switch). Evidence: [account-switch.test.ts](../src/sync/__tests__/account-switch.test.ts). Not checked on a phone yet.
 - [x] Ignore a token refresh that belongs to an earlier session. See [F03](FIXES.md#f03-late-token-refresh). Evidence: [token-refresh.test.ts](../src/features/auth/__tests__/token-refresh.test.ts) and [auth-store.test.ts](../src/features/auth/__tests__/auth-store.test.ts). Not checked on a phone yet.
 - [x] Keep GPS points out of other transactions. See [F04](FIXES.md#f04-points-rolled-back). Evidence: [take-turns.test.ts](../src/db/__tests__/take-turns.test.ts). Not checked on a phone yet.
-- [ ] Clear the finished hike from Record when the account changes. See [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
+- [x] Clear the finished hike from Record when the account changes. See [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account). Evidence: [session-end-recording.test.ts](../src/tracking/__tests__/session-end-recording.test.ts) and [session-end.test.ts](../src/features/auth/__tests__/session-end.test.ts). Not checked on a phone yet.
 
-**Exit condition.** Each of the five has a test that fails without the fix.
+**Exit condition.** Each of the five has a test that fails without the fix. Met on 22 December 2026. The tests do not run on a phone, and all five still need a check there.
 
 ## 2. Let people undo things
 

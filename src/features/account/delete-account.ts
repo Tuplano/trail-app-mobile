@@ -2,7 +2,6 @@ import { File } from 'expo-file-system';
 
 import { api } from '@/api/client';
 import { toApiError } from '@/api/errors';
-import { queryClient } from '@/api/query-client';
 import { wipeAccountData } from '@/db/account-data';
 import { getDb } from '@/db/database';
 import { signedInUserId, useAuthStore } from '@/features/auth/auth-store';
@@ -68,6 +67,6 @@ async function forgetAccountOnPhone(userId: string | null): Promise<void> {
   }
 
   // The server already ended every sign-in, so there's no logout call to make.
-  const ended = await useAuthStore.getState().clearIf(({ user }) => user?.id === userId);
-  if (ended) queryClient.clear();
+  // Ending the session also clears what's in memory (see auth/session-end.ts).
+  await useAuthStore.getState().clearIf(({ user }) => user?.id === userId);
 }

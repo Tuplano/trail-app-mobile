@@ -3,7 +3,6 @@ import * as Device from 'expo-device';
 
 import { api } from '@/api/client';
 import { toApiError } from '@/api/errors';
-import { queryClient } from '@/api/query-client';
 import type { components } from '@/api/schema';
 import { forgetPushToken } from '@/features/notifications/push-token';
 
@@ -49,8 +48,7 @@ export async function signOut(): Promise<void> {
   forgetPushToken(session?.accessToken).catch((error: unknown) =>
     console.warn('Could not stop push notifications', error),
   );
-  await clear();
-  queryClient.clear();
+  await clear(); // also clears what's in memory (see session-end.ts)
   if (session) {
     // Fine if a refresh traded this token in meanwhile: the API ends the whole
     // sign-in it belongs to, newer tokens included.

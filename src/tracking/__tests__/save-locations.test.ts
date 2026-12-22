@@ -167,7 +167,12 @@ describe('saveLocations', () => {
     expect(second.path!.map((p) => p.recordedAt)).toEqual([10_000, 20_000, 30_000]);
 
     // Nothing saved, nothing recomputed.
-    expect(await saveLocations(db, [fix(30_000)])).toEqual({ saved: 0, stats: null, path: null });
+    expect(await saveLocations(db, [fix(30_000)])).toEqual({
+      saved: 0,
+      userId: null,
+      stats: null,
+      path: null,
+    });
   });
 
   it('does nothing for an empty batch', async () => {

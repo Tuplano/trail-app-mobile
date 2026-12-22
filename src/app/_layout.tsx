@@ -21,6 +21,7 @@ import { initSentry, withSentry } from '@/config/sentry';
 import { UpdateRequired } from '@/features/app-update/update-required';
 import { BadgeUnlocks } from '@/features/achievements/badge-unlocks';
 import { useAuthStore } from '@/features/auth/auth-store';
+import { watchSessionEnd } from '@/features/auth/session-end';
 import { useSettingsStore } from '@/features/settings/settings-store';
 import { ThemeTransition, themeSnapshotTarget } from '@/features/settings/theme-transition';
 import { palettes } from '@/theme/tokens';
@@ -36,6 +37,9 @@ import '@/tracking/location-task';
 
 // Crash reports, as early as possible (does nothing until a Sentry DSN is set).
 initSentry();
+
+// Before any screen shows, so it hears of a session's end before they do.
+watchSessionEnd();
 
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ fade: true, duration: 300 });

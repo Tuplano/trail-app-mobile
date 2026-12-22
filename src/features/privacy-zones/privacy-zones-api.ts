@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '@/api/client';
 import { toApiError } from '@/api/errors';
 import { queryClient } from '@/api/query-client';
+import { signedInUserId } from '@/features/auth/auth-store';
 
 import {
   type NewZoneBody,
@@ -46,17 +47,24 @@ async function deleteZone(id: string): Promise<void> {
 
 const refreshZones = () => queryClient.invalidateQueries({ queryKey: PRIVACY_ZONES_KEY });
 
-/** Changes the cached list right away, so the screen doesn't wait for the refetch. */
-const editCache = (change: (zones: Zone[]) => Zone[]) =>
+/**
+ * Changes the cached list right away, so the screen doesn't wait for the
+ * refetch. Only while `account`, who made the change, is still signed in: a
+ * zone is often someone's home, and must not land in the next account's list.
+ */
+const editCache = (account: string | null, change: (zones: Zone[]) => Zone[]) => {
+  if (account !== signedInUserId()) return;
   queryClient.setQueryData<Zone[]>(PRIVACY_ZONES_KEY, (zones) => zones && sortZones(change(zones)));
+};
 
 /** Saves a new or edited zone (an edit replaces the zone, see saveZoneDraft). */
 export function useSaveZone() {
   return useMutation({
     mutationFn: ({ draft, saved }: { draft: ZoneDraft; saved: Zone | undefined }) =>
       saveZoneDraft(draft, saved, { create: createZone, remove: deleteZone }),
-    onSuccess: ({ zone, oldRemoved }, { saved }) =>
-      editCache((zones) => [
+    onMutate: () => ({ account: signedInUserId() }),
+    onSuccess: ({ zone, oldRemoved }, { saved }, { account }) =>
+      editCache(account, (zones) => [
         ...zones.filter((z) => !(oldRemoved && saved && z.id === saved.id)),
         zone,
       ]),
@@ -67,7 +75,9 @@ export function useSaveZone() {
 export function useRemoveZone() {
   return useMutation({
     mutationFn: deleteZone,
-    onSuccess: (_, id) => editCache((zones) => zones.filter((zone) => zone.id !== id)),
+    onMutate: () => ({ account: signedInUserId() }),
+    onSuccess: (_, id, { account }) =>
+      editCache(account, (zones) => zones.filter((zone) => zone.id !== id)),
     onSettled: refreshZones,
   });
 }

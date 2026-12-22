@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
 import { getDb } from '@/db/database';
+import { signedInUserId } from '@/features/auth/auth-store';
 
 import { useLiveTrackStore } from './live-track-store';
 import {
@@ -29,12 +30,17 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
     const latest = data?.locations?.at(-1);
     if (latest) useLiveTrackStore.getState().setAccuracy(latest.coords.accuracy ?? null);
     try {
-      const { saved, stats, path } = await saveLocations(
+      const { saved, userId, stats, path } = await saveLocations(
         await getDb(),
         data?.locations ?? [],
         getPressureReadings(),
       );
-      if (stats && path) useLiveTrackStore.getState().update(stats, path);
+      // Points are always saved, but only the hike's owner may see them: the
+      // login can end mid-hike, and someone else may be signed in by now. When
+      // the app was woken in the background it may not know yet who is signed
+      // in; nothing is on screen then, and restore() reads the track later.
+      const isOwners = userId !== null && userId === signedInUserId();
+      if (isOwners && stats && path) useLiveTrackStore.getState().update(stats, path);
       // Only while a hike records: fixes can still arrive just after it stops.
       if (saved > 0) keepPressureReadingsAlive();
     } catch (e) {

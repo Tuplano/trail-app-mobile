@@ -119,7 +119,7 @@ The map draws without signal only where you downloaded a region or recently view
 - A failed upload waits 1, 2, 4, 8, 16 and 32 minutes, then an hour between tries. A returning connection or Retry cuts the wait short. See [retry.ts](../src/sync/retry.ts).
 - A 400, 403, 404 or a 409 other than missing points will not be retried. The hike is marked Failed, stays on the phone and offers Retry. An import that is too large (413) does the same.
 - Photos waiting for Wi-Fi do not count as a failed try.
-- A 401 refreshes the session once. If the server rejects the refresh token, you are signed out. If it cannot be reached, you stay signed in.
+- A 401 refreshes the session once. If the server rejects the refresh token, you are signed out, even during a hike (see [accounts on one phone](#accounts-on-one-phone)). If it cannot be reached, you stay signed in.
 - If the API answers that the app is too old (426), an update page covers the app. A hike in progress can still be finished.
 
 ## Accounts on one phone
@@ -128,11 +128,11 @@ Each hike carries its owner's ID. History, counts and the outbox show and upload
 
 - A sync run stops when its account signs out. What is left stays queued and uploads when that account signs in again. This is covered by tests but not checked on a phone, see [F02](FIXES.md#f02-uploads-after-an-account-switch).
 - A reply that arrives after its account signed out, such as refreshed tokens or profile details, changes nothing for whoever is signed in by then. This is covered by tests but not checked on a phone, see [F03](FIXES.md#f03-late-token-refresh).
-- Sign out keeps the data on the phone. It is blocked while a hike is recording or paused. It is not blocked while a finished hike waits for Save or Discard, and the recorder is not reset on sign-out, see [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
+- Sign out keeps the data on the phone. It is blocked while a hike is recording or paused, or finished but not saved or discarded yet. So is deleting the account.
+- When a session ends, for any reason, everything of that account [in memory is cleared](../src/features/auth/session-end.ts): the hike on Record, loaded data, upload counts and badge news. This and the next point are covered by tests but not checked on a phone, see [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
+- If the login ends by itself during a hike, recording goes on, and the hike is picked up when the same person signs in again. If someone else signs in, it is paused first and waits for its owner. A finished hike that was not saved yet is in its owner's History when they are back, without a name.
 - Deleting the account removes it on the server first, then that account's rows and files on the phone. You confirm with your password, or with Google if the account has no password.
 - Settings and offline regions belong to the phone and are shared.
-
-This separation has a known gap: [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
 
 ## Outside services
 
