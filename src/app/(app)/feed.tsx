@@ -84,7 +84,7 @@ export default function FeedScreen() {
           stats={feedStats(post.hike, units)}
           caption={post.caption}
           onDelete={() =>
-            confirmDeletePost(
+            void confirmDeletePost(
               { postId: post.id, hikeId: post.hikeId },
               { onServer: false, visibility: post.hike.visibility },
             )

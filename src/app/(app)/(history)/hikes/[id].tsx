@@ -115,7 +115,7 @@ export default function HikeDetailScreen() {
               variant="danger"
               icon={<Trash size={18} color={colors.err} />}
               onPress={() =>
-                confirmDeletePost(
+                void confirmDeletePost(
                   { hikeId: hike.id },
                   { onServer: postOnServer, visibility: hike.visibility },
                 )

@@ -5,7 +5,7 @@ import { deletePhotoFile } from './photo-files';
 
 /**
  * Deletes a hike's post from this phone, with its photo files, and queues its
- * deletion on the server. The hike stays. Works offline; call requestSync()
+ * deletion on the server. The hike stays, as "Only me". Works offline; call requestSync()
  * afterwards to tell the server now if there is signal. False when there was
  * no such post of this account to delete.
  */

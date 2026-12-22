@@ -1,4 +1,5 @@
 import * as Network from 'expo-network';
+import { Alert } from 'react-native';
 
 import { queryClient } from '@/api/query-client';
 import { getDb } from '@/db/database';
@@ -14,7 +15,7 @@ import { FEED_QUERY_KEY } from '@/features/feed/feed-api';
 import { toGpx } from '@/features/gpx/gpx';
 import { deleteHikeFromHistory } from '@/features/history/delete-hike';
 import { editHikeFromHistory } from '@/features/history/edit-hike';
-import { deletePost } from '@/features/posts/delete-post';
+import { confirmDeletePost, deletePost } from '@/features/posts/delete-post';
 import { useRecorderStore } from '@/tracking/recorder-store';
 
 import { AccountChangedError } from '../account-guard';
@@ -626,8 +627,8 @@ describe('deleting a post', () => {
   const DELETE = 'DELETE /posts/{id}';
   const expectOnlyHikeLeft = async (id: string) => {
     expect(livePost(id)).toBeNull();
-    expect(hikes.get(id)?.deleted).toBe(false);
-    expect(await getHike(db, id)).toMatchObject({ serverPostId: null });
+    expect(hikes.get(id)).toMatchObject({ deleted: false, visibility: 'private' });
+    expect(await getHike(db, id)).toMatchObject({ serverPostId: null, visibility: 'private' });
     for (const table of ['posts', 'post_photos', 'outbox', 'post_deletions']) {
       expect([table, await db.getAllAsync(`SELECT * FROM ${table}`)]).toEqual([table, []]);
     }
@@ -724,7 +725,11 @@ describe('deleting a post', () => {
     expect(await downloadHikes(db, A)).toEqual({ saved: 1, remaining: 0 });
     expect(await getHike(db, id)).toMatchObject({ serverPostId: null });
     await requestSync();
-    await expectOnlyHikeLeft(id);
+    expect(livePost(id)).toBeNull();
+    expect(await queue()).toEqual([]);
+    // The known limit: without the hike here, nothing says what to send with "Only me".
+    expect(sent(EDIT)).toEqual([]);
+    expect(hikes.get(id)?.visibility).toBe('public');
   });
 
   it('of a hike downloaded with its post', async () => {
@@ -808,7 +813,11 @@ describe('deleting a post', () => {
     setOnline(true);
     await requestSync();
     expect(sent(DELETE)).toEqual([]);
-    expect(await queue()).toEqual([{ kind: 'post_delete', attempts: 0 }]);
+    expect(sent(EDIT)).toEqual([]);
+    expect(await queue()).toEqual([
+      { kind: 'hike_edit', attempts: 0 },
+      { kind: 'post_delete', attempts: 0 },
+    ]);
 
     await switchTo(A);
     await requestSync();
@@ -847,6 +856,133 @@ describe('deleting a post', () => {
     await deletePost({ hikeId: id });
     await requestSync();
     expect(await queue()).toEqual([]);
-    expect((await getHike(db, id))?.syncStatus).toBe('failed');
+    expect(await getHike(db, id)).toMatchObject({ syncStatus: 'failed', visibility: 'private' });
+    await retryHikeUpload(id);
+    expect(hikes.get(id)).toMatchObject({ finished: true, visibility: 'private' });
+  });
+
+  describe('also makes the hike “Only me”', () => {
+    it('before the post is deleted, so others lose sight of it even if that fails', async () => {
+      const { id } = await sharedHike();
+      const seenAtDelete: string[] = [];
+      during = async (request) => {
+        if (request === DELETE) seenAtDelete.push(hikes.get(id)!.visibility);
+      };
+      await deletePost({ hikeId: id });
+      await requestSync();
+      expect(seenAtDelete).toEqual(['private']);
+    });
+
+    it.each([
+      'PUT /hikes/{id}',
+      'GET /hikes/{id}/sync-status',
+      'POST /hikes/{id}/points',
+      'POST /hikes/{id}/finish',
+    ])('of a hike that is still uploading: %s', async (stage) => {
+      const id = await finishedHike();
+      await share(id);
+      whileSending(stage, () => deletePost({ hikeId: id }));
+      await requestSync();
+      expect(hikes.get(id)?.finished).toBe(true);
+      expect(sent('POST /posts')).toEqual([]);
+      await expectOnlyHikeLeft(id);
+    });
+
+    it('keeps a new name that was still waiting to be sent', async () => {
+      const { id } = await sharedHike();
+      setOnline(false);
+      await editHikeFromHistory(id, { title: 'Mine', visibility: 'followers' });
+      await deletePost({ hikeId: id });
+      await requestSync();
+      setOnline(true);
+      await requestSync();
+      expect(hikes.get(id)).toMatchObject(HIDE);
+      await expectOnlyHikeLeft(id);
+    });
+
+    it('unless it was shared again first: the new choice wins', async () => {
+      const { id } = await sharedHike();
+      setOnline(false);
+      await deletePost({ hikeId: id });
+      const again = await createPost(db, {
+        hikeId: id,
+        caption: null,
+        visibility: 'followers',
+        photos: [],
+      });
+      await requestSync();
+      setOnline(true);
+      await requestSync();
+      expect(livePost(id)).toBe(again);
+      expect(hikes.get(id)?.visibility).toBe('followers');
+      expect((await getHike(db, id))?.visibility).toBe('followers');
+      expect(await queue()).toEqual([]);
+    });
+
+    it('also when it is shared again while “Only me” is on its way', async () => {
+      const { id } = await sharedHike();
+      let again = '';
+      whileSending(EDIT, async () => {
+        again = await share(id, 'p2');
+      });
+      await deletePost({ hikeId: id });
+      await requestSync();
+      expect(livePost(id)).toBe(again);
+      expect(hikes.get(id)?.visibility).toBe('public');
+      expect((await getHike(db, id))?.visibility).toBe('public');
+      expect(await queue()).toEqual([]);
+    });
+
+    it('unless the hike was edited later on another phone: that version is shown here', async () => {
+      const { id } = await sharedHike();
+      const later = { title: 'Theirs', visibility: 'followers', clientUpdatedAt: Date.now() + 60_000 };
+      Object.assign(hikes.get(id)!, later);
+      await deletePost({ hikeId: id });
+      await requestSync();
+      expect(livePost(id)).toBeNull();
+      expect(await getHike(db, id)).toMatchObject(later);
+      expect(await queue()).toEqual([]);
+    });
+
+    it('of a hike shared on another phone, which is still private here', async () => {
+      const id = await uploadedHike();
+      Object.assign(hikes.get(id)!, { visibility: 'public', clientUpdatedAt: T0 + 5000 });
+      posts.set('theirs', { owner: A, hikeId: id, deleted: false });
+      await deletePost({ hikeId: id, postId: 'theirs', shownVisibility: 'public' });
+      await requestSync();
+      await expectOnlyHikeLeft(id);
+    });
+  });
+
+  describe('the question', () => {
+    const ask = async (post: Parameters<typeof confirmDeletePost>[0]) => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      const facts = { onServer: true, visibility: 'public' } as const;
+      // Tapping twice asks once.
+      await Promise.all([confirmDeletePost(post, facts), confirmDeletePost(post, facts)]);
+      expect(alert).toHaveBeenCalledTimes(1);
+      const [, message, buttons] = alert.mock.calls[0];
+      return { message, confirm: buttons!.find((b) => b.text === 'Delete')!.onPress! };
+    };
+
+    it('says the hike becomes “Only me”, and then it does', async () => {
+      const { id } = await sharedHike();
+      // Shared as public elsewhere since: what the post showed counts, not this phone's copy.
+      await db.runAsync("UPDATE hikes SET visibility = 'private'");
+      const { message, confirm } = await ask({ hikeId: id });
+      expect(message).toContain('becomes “Only me”');
+      expect(livePost(id)).not.toBeNull();
+      confirm();
+      while (await getPostForHike(db, id)) await new Promise((done) => setImmediate(done));
+      await requestSync();
+      await expectOnlyHikeLeft(id);
+    });
+
+    it("doesn't say so when the hike is not on this phone, or can't be read", async () => {
+      expect((await ask({ hikeId: 'elsewhere', postId: 'p' })).message).not.toContain('Only me');
+      jest.mocked(Alert.alert).mockRestore();
+      jest.mocked(getDb).mockRejectedValueOnce(new Error('disk'));
+      expect((await ask({ hikeId: 'other', postId: 'p' })).message).not.toContain('Only me');
+    });
   });
 });

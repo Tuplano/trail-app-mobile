@@ -88,11 +88,11 @@ A hike can also come from a [GPX file](../src/features/gpx/import-gpx.ts): up to
 
 ### Delete a hike
 
-"Delete hike" on the hike screen asks once, then removes the hike, its points, its post and their files from the phone, also without signal. What waited to upload for it leaves the outbox. The deletion is [saved and queued](../src/db/hike-deletions.ts) in the same step, and the server hears of it in the next sync run. Until then others may still see a shared hike. XP and badges are worked out again by the server a little later. This is covered by tests but not checked on a phone, see [F05](FIXES.md#f05-deleting-a-hike) for that and for two known limits.
+"Delete hike" on the hike screen asks once, then removes the hike, its points, its post and their files from the phone, also without signal. What waited to upload for it leaves the outbox. The deletion is [saved and queued](../src/db/hike-deletions.ts) in the same step, and the server hears of it in the next sync run. Until then others may still see a shared hike. XP and badges are worked out again by the server a little later. The server hides the hike at once and erases it after 30 days, except for an empty record. This is covered by tests but not checked on a phone, see [F05](FIXES.md#f05-deleting-a-hike) for that and for two known limits.
 
 ### Take a share back
 
-"Edit hike" on the hike screen changes its name and who can see it. "Only me" hides its post from everyone else too. "Delete post", there or behind the "⋯" on your own post in the feed, removes the post with its photos, likes and comments. The hike stays in History and can be shared again. It keeps its visibility.
+"Edit hike" on the hike screen changes its name and who can see it. "Only me" hides its post from everyone else too. "Delete post", there or behind the "⋯" on your own post in the feed, removes the post with its photos, likes and comments. The hike stays in History and becomes "Only me", if it is on this phone. It can be shared again, and New post then asks again who can see it.
 
 Both work without signal. The [edit](../src/db/hike-edits.ts) or the [deletion](../src/db/post-deletions.ts) is saved and queued in one step, and until the server hears of it others may still see the hike as it was. An edit waits for its hike's upload, and a new post waits until the old one is deleted. Deleting a comment needs signal. This is covered by tests but not checked on a phone, see [F06](FIXES.md#f06-undoing-a-share) for that and for the known limits.
 

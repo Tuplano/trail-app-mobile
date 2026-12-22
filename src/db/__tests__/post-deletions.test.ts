@@ -63,14 +63,20 @@ const deletions = () => db.getAllAsync('SELECT post_id, hike_id, user_id FROM po
 const queue = async () => (await getDueItems(db, USER, 1e14)).map((i) => [i.kind, i.entityId]);
 
 describe('deletePostEverywhere', () => {
-  it('removes the post and its photos, keeps the hike, and queues the deletion', async () => {
+  it('removes the post and its photos, keeps the hike as "Only me", and queues both', async () => {
     const kept = await sharedHike(1000);
     const gone = await sharedHike(100_000);
     const hike = await getHike(db, gone.hikeId);
 
     expect(await deletePostEverywhere(db, USER, { hikeId: gone.hikeId }, 5000)).toEqual([gone.file]);
 
-    expect(await getHike(db, gone.hikeId)).toEqual(hike);
+    // The phone's clock (5000) is behind the hike's last edit: the time still moves forward.
+    expect(await getHike(db, gone.hikeId)).toEqual({
+      ...hike,
+      visibility: 'private',
+      clientUpdatedAt: hike!.clientUpdatedAt + 1,
+    });
+    expect((await getHike(db, kept.hikeId))?.visibility).toBe('public');
     expect((await listUnsentPosts(db, USER)).map((p) => p.id)).toEqual([kept.postId]);
     expect(await db.getAllAsync('SELECT post_id FROM post_photos')).toEqual([
       { post_id: kept.postId },
@@ -80,6 +86,7 @@ describe('deletePostEverywhere', () => {
     ]);
     expect(await queue()).toEqual([
       ['post', kept.postId],
+      ['hike_edit', gone.hikeId],
       ['post_delete', gone.postId],
     ]);
     // Not something left to upload, for the strips and the delete-account warning.
@@ -90,12 +97,34 @@ describe('deletePostEverywhere', () => {
   it('forgets a post that was made elsewhere', async () => {
     await downloaded('h1', 'server-post');
     expect(await deletePostEverywhere(db, USER, { hikeId: 'h1' })).toEqual([]);
-    expect((await getHike(db, 'h1'))?.serverPostId).toBeNull();
-    expect(await queue()).toEqual([['post_delete', 'server-post']]);
+    expect(await getHike(db, 'h1')).toMatchObject({ serverPostId: null, visibility: 'private' });
+    expect(await queue()).toEqual([
+      ['hike_edit', 'h1'],
+      ['post_delete', 'server-post'],
+    ]);
+  });
+
+  it('leaves a hike that is already private as it is, unless others were shown it elsewhere', async () => {
+    const { hikeId, postId } = await sharedHike(1000);
+    await db.runAsync("UPDATE hikes SET title = 'Mine', visibility = 'private'");
+    const hike = await getHike(db, hikeId);
+    await deletePostEverywhere(db, USER, { hikeId, shownVisibility: 'private' }, 9000);
+    expect(await getHike(db, hikeId)).toEqual(hike);
+    expect(await queue()).toEqual([['post_delete', postId]]);
+
+    // Shared as public on another phone: this one still has it as private.
+    const post = { hikeId, postId: 'elsewhere', shownVisibility: 'public' as const };
+    await deletePostEverywhere(db, USER, post, 9000);
+    expect(await getHike(db, hikeId)).toEqual({ ...hike, clientUpdatedAt: 9000 });
+    expect(await queue()).toEqual([
+      ['post_delete', postId],
+      ['hike_edit', hikeId],
+      ['post_delete', 'elsewhere'],
+    ]);
   });
 
   it("deletes a post whose hike isn't on this phone, also twice", async () => {
-    const post = { hikeId: 'elsewhere', postId: 'p9' };
+    const post = { hikeId: 'elsewhere', postId: 'p9', shownVisibility: 'public' as const };
     expect(await deletePostEverywhere(db, USER, post)).toEqual([]);
     expect(await deletePostEverywhere(db, USER, post)).toEqual([]);
     expect(await deletions()).toEqual([{ post_id: 'p9', hike_id: 'elsewhere', user_id: USER }]);
@@ -111,7 +140,7 @@ describe('deletePostEverywhere', () => {
     const { hikeId, postId } = await sharedHike(1000);
     await deletePostEverywhere(db, USER, { hikeId, postId: 'newer' });
     expect(await getPostForHike(db, hikeId)).toBeNull();
-    expect((await queue()).map(([, id]) => id).sort()).toEqual([postId, 'newer'].sort());
+    expect((await queue()).map(([, id]) => id).sort()).toEqual([hikeId, postId, 'newer'].sort());
   });
 
   it("refuses another account's hike and a hike without a post", async () => {
@@ -125,7 +154,8 @@ describe('deletePostEverywhere', () => {
 
   it('changes nothing when a step fails', async () => {
     const { hikeId } = await sharedHike(1000);
-    await db.execAsync(`CREATE TRIGGER fail BEFORE INSERT ON outbox
+    // At the last insert, so the hike's own change must be undone too.
+    await db.execAsync(`CREATE TRIGGER fail BEFORE INSERT ON outbox WHEN NEW.kind = 'post_delete'
       BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
     const before = await everything();
     await expect(deletePostEverywhere(db, USER, { hikeId })).rejects.toThrow('disk full');
@@ -141,7 +171,7 @@ it('a waiting deletion belongs to whoever deleted the post, until the server con
   expect(await hasWaitingPostDeletion(db, hikeId)).toBe(true);
 
   await forgetPostDeletion(db, postId);
-  expect(await queue()).toEqual([]);
+  expect(await queue()).toEqual([['hike_edit', hikeId]]);
   expect(await getPostDeletionOwner(db, postId)).toBeNull();
   expect(await hasWaitingPostDeletion(db, hikeId)).toBe(false);
 });

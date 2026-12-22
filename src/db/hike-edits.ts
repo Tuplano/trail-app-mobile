@@ -1,6 +1,6 @@
 import type { Hike, HikeVisibility } from './hikes';
 import { enqueue } from './outbox';
-import type { Db } from './types';
+import type { Db, Tx } from './types';
 
 /** The API's limit on a hike's title; a longer one is refused for good. */
 export const MAX_TITLE_LENGTH = 100;
@@ -14,12 +14,30 @@ export function cleanTitle(text: string): string | null {
 export type HikeEdit = Pick<Hike, 'title' | 'visibility'>;
 
 /**
- * Changes the name of one of the account's finished hikes and who can see
- * it, and queues the change for the server, all or nothing.
+ * Saves an edit of a hike and queues it for the server, inside the caller's
+ * transaction.
  *
  * client_updated_at always moves forward, also when the phone's clock is
  * behind: the server keeps the version with the newest time, so an edit that
  * looked older would be ignored.
+ */
+export async function saveHikeEdit(
+  tx: Tx,
+  hikeId: string,
+  edit: HikeEdit,
+  now: number,
+): Promise<void> {
+  await tx.runAsync(
+    `UPDATE hikes SET title = ?, visibility = ?, client_updated_at = MAX(?, client_updated_at + 1)
+     WHERE id = ?`,
+    [edit.title, edit.visibility, now, hikeId],
+  );
+  await enqueue(tx, 'hike_edit', hikeId, now);
+}
+
+/**
+ * Changes the name of one of the account's finished hikes and who can see
+ * it, and queues the change for the server, all or nothing.
  *
  * 'unchanged' saves nothing, so opening the sheet and tapping Save can't
  * overwrite a change made elsewhere. 'missing': not this account's hike, or
@@ -43,12 +61,7 @@ export async function editHike(
       result = 'unchanged';
       return;
     }
-    await tx.runAsync(
-      `UPDATE hikes SET title = ?, visibility = ?, client_updated_at = MAX(?, client_updated_at + 1)
-       WHERE id = ?`,
-      [edit.title, edit.visibility, now, hikeId],
-    );
-    await enqueue(tx, 'hike_edit', hikeId, now);
+    await saveHikeEdit(tx, hikeId, edit, now);
     result = 'saved';
   });
   return result;

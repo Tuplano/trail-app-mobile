@@ -73,7 +73,7 @@ export function FeedPostCard({
       onDelete={
         myId !== undefined && post.author.id === myId
           ? () =>
-              confirmDeletePost(
+              void confirmDeletePost(
                 { postId: post.id, hikeId: post.hike.id },
                 { onServer: true, visibility: post.hike.visibility },
               )

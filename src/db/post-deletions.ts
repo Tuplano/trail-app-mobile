@@ -1,16 +1,28 @@
+import { type HikeEdit, saveHikeEdit } from './hike-edits';
+import type { HikeVisibility } from './hikes';
 import { enqueue } from './outbox';
 import type { Db } from './types';
 
 /**
  * Which post to delete: a hike has at most one. `postId` is for a post from
  * the server's feed, which the phone may know nothing about.
+ * `shownVisibility` is who could see the hike where the post was shown: it may
+ * have been shared on another phone, while this phone still has it as private.
  */
-export type PostToDelete = { hikeId: string; postId?: string };
+export type PostToDelete = {
+  hikeId: string;
+  postId?: string;
+  shownVisibility?: HikeVisibility;
+};
 
 /**
  * Deletes a hike's post from the phone and queues its deletion on the
  * server, in one transaction: all or nothing. The hike stays and is no longer
  * shared. Its photo rows go too, and so does the post's waiting upload.
+ *
+ * The hike becomes private ("Only me"), queued like any edit: without its
+ * post, a public hike could still be opened by anyone who has its id. Only if
+ * the hike is on this phone; an edit sends its title along, unknown otherwise.
  *
  * It's queued for every post, also one that looks never uploaded: a try
  * whose answer got lost may have reached the server, and only the server knows.
@@ -27,15 +39,14 @@ export type PostToDelete = { hikeId: string; postId?: string };
 export async function deletePostEverywhere(
   db: Db,
   userId: string,
-  { hikeId, postId }: PostToDelete,
+  { hikeId, postId, shownVisibility }: PostToDelete,
   now: number = Date.now(),
 ): Promise<string[] | null> {
   let files: string[] | null = null;
   await db.withTransactionAsync(async (tx) => {
-    const hike = await tx.getFirstAsync<{ user_id: string | null; server_post_id: string | null }>(
-      'SELECT user_id, server_post_id FROM hikes WHERE id = ?',
-      [hikeId],
-    );
+    const hike = await tx.getFirstAsync<
+      HikeEdit & { user_id: string | null; server_post_id: string | null }
+    >('SELECT user_id, server_post_id, title, visibility FROM hikes WHERE id = ?', [hikeId]);
     if (hike?.user_id && hike.user_id !== userId) return;
     const onPhone = await tx.getFirstAsync<{ id: string }>(
       'SELECT id FROM posts WHERE hike_id = ?',
@@ -57,6 +68,10 @@ export async function deletePostEverywhere(
     // Its photo rows go with it (ON DELETE CASCADE).
     await tx.runAsync('DELETE FROM posts WHERE hike_id = ?', [hikeId]);
     await tx.runAsync('UPDATE hikes SET server_post_id = NULL WHERE id = ?', [hikeId]);
+    // Queued before the deletion: "Only me" hides the post from others too.
+    if (hike && [hike.visibility, shownVisibility ?? 'private'].some((v) => v !== 'private')) {
+      await saveHikeEdit(tx, hikeId, { title: hike.title, visibility: 'private' }, now);
+    }
     for (const id of ids) {
       // OR IGNORE: a feed loaded before the server heard of the deletion
       // still shows the post, so it can be deleted twice.
