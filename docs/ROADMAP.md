@@ -1,0 +1,79 @@
+[Bakas](README.md) / Roadmap
+
+# Release roadmap
+
+The feature work of the first plan is built: recording, sync, social, achievements, offline maps and GPX. Only release work remains. All milestones are proposed. Use each exit condition to decide when to move on. Daily tasks live on the Notion Mobile Tasks board.
+
+## 1. Protect data and accounts
+
+- [ ] Let a Google-only account be deleted. See [F01](FIXES.md#f01-google-account-deletion).
+- [ ] Stop a sync run when the account changes. See [F02](FIXES.md#f02-uploads-after-an-account-switch).
+- [ ] Ignore a token refresh that belongs to an earlier session. See [F03](FIXES.md#f03-late-token-refresh).
+- [ ] Keep GPS points out of other transactions. See [F04](FIXES.md#f04-points-rolled-back).
+- [ ] Clear the finished hike from Record when the account changes. See [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
+
+**Exit condition.** Each of the five has a test that fails without the fix.
+
+## 2. Let people undo things
+
+- [ ] Delete a saved hike, also offline. See [F05](FIXES.md#f05-deleting-a-hike).
+- [ ] Delete posts and comments, change a hike's title and visibility, and reconsider the Public default. See [F06](FIXES.md#f06-undoing-a-share).
+
+**Exit condition.** A hike shared by accident can be fully removed from what others see, including when done offline.
+
+## 3. Prove it on a real phone
+
+- [ ] Walk a real route and compare distance and climb with a known value, with the screen off (task 50.7). See [F10](FIXES.md#f10-recording-on-a-real-phone).
+- [ ] Record a hike of over two hours with the screen locked and in airplane mode. Note battery use. Swipe the app away, and try a Xiaomi phone's app killer.
+- [ ] Time the live stats on a cheap phone. See [F15](FIXES.md#f15-live-stats-cost).
+- [ ] Read the map in sunlight. See [F17](FIXES.md#f17-map-legibility).
+
+**Exit condition.** Results are written down with the phone model, Android version and numbers.
+
+## 4. Get ready for other people
+
+- [ ] Add password reset. See [F07](FIXES.md#f07-password-reset).
+- [ ] Add report and block. See [F08](FIXES.md#f08-report-and-block).
+- [ ] Report handled failures and upload source maps. See [F09](FIXES.md#f09-unreported-failures).
+- [ ] Make push notifications arrive. See [F12](FIXES.md#f12-push-notifications).
+- [ ] Host the API with backups. See [F13](FIXES.md#f13-api-hosting).
+
+**Exit condition.** A tester away from the developer's Wi-Fi signs up, records, shares and gets a push notification.
+
+## 5. Release on Android
+
+- [ ] Publish the privacy policy and data credits. See [F11](FIXES.md#f11-privacy-policy-and-data-credits).
+- [ ] Finish the [name review](BRAND.md#name) and decide the [final package ID](BRAND.md#identifiers-kept).
+- [ ] Make the store text and graphics under the name Bakas: a 512 px icon, a 1024 by 500 feature graphic and screenshots.
+- [ ] Prepare a demo account and the background location video.
+- [ ] Publish the Google sign-in consent screen and add the SHA-1 of Play's signing key.
+- [ ] Fill in the data safety form.
+- [ ] Make the release build with EAS and finish task 52.
+
+**Exit condition.** The app is live in Play internal testing with no open P0 or P1 finding.
+
+## 6. Tidy up
+
+- [x] Rewrite the README under the name Bakas and describe the app as it is. Evidence: [README.md](../README.md).
+- [ ] Clear the rest of the old names and technical wording. See [F20](FIXES.md#f20-old-names-and-wording).
+- [ ] Add screen and end-to-end tests. See [F16](FIXES.md#f16-screen-and-end-to-end-tests).
+- [ ] Update packages and review the advisories. See [F21](FIXES.md#f21-packages-behind).
+- [ ] Move shared code out of `features`. See [F22](FIXES.md#f22-engine-imports-feature-code).
+
+**Exit condition.** The checks for these findings pass in CI or are recorded with a date.
+
+## Later ideas
+
+Each of these needs a decision before any work. None is planned.
+
+- **iPhone version.** Decide whether iOS is worth a developer account and testing on an iPhone. See [F14](FIXES.md#f14-ios).
+- **Server height profile.** Decide whether the API returns heights for the chart. See [F18](FIXES.md#f18-elevation-chart-and-stats).
+- **Changed-since sync.** Decide how phones learn about server changes and deletions. See [F19](FIXES.md#f19-server-changes-after-sync).
+- **Offline feed cache.** Decide how much to keep on the phone, and whose posts may be stored.
+- **A page per offline region.** Decide what it shows that the list does not.
+- **Nearby feed.** The tab says coming soon and the API has no such feed. Decide what "nearby" means without exposing where people live.
+- **New badge kinds.** Decide which ones reward something safe to chase.
+- **Disconnect Google.** Decide what happens to an account with no password.
+- **Username for new Google users.** Decide whether to ask at first sign-in instead of making one from the email.
+- **Notifications for follows, likes and comments.** Decide which are on by default.
+- **Quieter MapLibre errors in development.** No decision needed beyond doing it: a small change.

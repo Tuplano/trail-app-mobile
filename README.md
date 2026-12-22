@@ -1,95 +1,128 @@
-# Trail App — mobile
+<p align="center">
+  <img src="assets/images/icon.png" width="112" alt="Bakas icon: green mountains with a trail cut through them and an orange sun, on a dark background">
+</p>
 
-The Android and iOS app for Trail App: record hikes offline, sync them to the API, and share them. Built with Expo (development build), React Native, and TypeScript. The website lives in its own repository.
+<h1 align="center">Bakas</h1>
+
+<p align="center">A hike tracker for Android that records without signal and uploads later.</p>
+
+<p align="center">
+  <a href="https://github.com/Tuplano/trail-app-mobile/actions/workflows/ci.yml"><img src="https://github.com/Tuplano/trail-app-mobile/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+</p>
+
+<p align="center">
+  <img src="docs/images/recording.png" width="30%" alt="Recording a hike: the route on a dark map, GPS accuracy, 491 points, 1 hour 23 minutes, 5.37 km, 523 m of climb, pace and a Pause button">
+  <img src="docs/images/hike-details.png" width="30%" alt="A hike called Sunrise ridge walk: route map, 8.37 km, 2 hours 7 minutes moving, 524 m elevation gain, pace, elevation chart, XP earned and a badge">
+  <img src="docs/images/history.png" width="30%" alt="History: a list of hikes with distance, time and climb, an Import button and Synced labels">
+</p>
+
+<p align="center">
+  <img src="docs/images/feed.png" width="30%" alt="Feed: the Following and Nearby tabs with shared hikes from other people, with likes and comments">
+  <img src="docs/images/profile.png" width="30%" alt="Profile: level 9, hiking totals, ranks, badges, offline maps and privacy zones">
+  <img src="docs/images/achievements.png" width="30%" alt="Achievements: the level card, ranks for distance, climb, hikes, consistency and exploring, and badges">
+</p>
+
+<p align="center"><sub>Screenshots use sample data.</sub></p>
+
+*Bakas* is Filipino for a trace, track or footprint.
+
+## What it does
+
+- Records a hike in the background, with a live map, distance, climb and pace. You can pause, resume, finish, name and save it.
+- Saves to the phone first. Signal is needed to sign in the first time, not to record.
+- Uploads when the phone is back online, then shows the server's final distance, moving time and climb.
+- Keeps a history with a route map, an elevation chart and the XP each hike earned.
+- Imports and exports GPX files.
+- Downloads map areas for use without signal.
+- Shares a hike with photos and a caption, as Public, Followers or Only me. Follow people, like and comment.
+- Hides your route inside privacy zones from other people.
+- Awards levels, ranks and badges.
+- Signs in with email or Google. Offers km or miles and a dark or light theme.
+
+## How it keeps a hike safe
+
+| Rule | Code | Tests |
+| --- | --- | --- |
+| GPS fixes and recorder steps are saved to SQLite before the screen shows them. | [save-locations.ts](src/tracking/save-locations.ts), [recorder-store.ts](src/tracking/recorder-store.ts) | [save-locations.test.ts](src/tracking/__tests__/save-locations.test.ts), [recorder-store.test.ts](src/tracking/__tests__/recorder-store.test.ts) |
+| A hike cut off by a crash or a closed app is picked up on the next launch. | [restore-recording.ts](src/tracking/restore-recording.ts) | [restore-recording.test.ts](src/tracking/__tests__/restore-recording.test.ts) |
+| An interrupted upload continues from what the server has, without gaps or duplicates. | [upload-hike.ts](src/sync/upload-hike.ts) | [upload-hike.test.ts](src/sync/__tests__/upload-hike.test.ts), [offline-upload.test.ts](src/sync/__tests__/offline-upload.test.ts) |
+| A failed upload is tried again, waiting longer each time, up to an hour. | [retry.ts](src/sync/retry.ts), [process-outbox.ts](src/sync/process-outbox.ts) | [retry.test.ts](src/sync/__tests__/retry.test.ts), [process-outbox.test.ts](src/sync/__tests__/process-outbox.test.ts) |
+| The phone and the server count distance and climb by the same rules. | [tracking/geo](src/tracking/geo/), [sync-geo.js](scripts/sync-geo.js) | [hike-stats.test.ts](src/tracking/__tests__/hike-stats.test.ts) |
+
+The tests run the app's own database code and migrations on Node's SQLite, not on a phone. They do not cover the screens. The last rule's comparison with the API is skipped in [CI](.github/workflows/ci.yml), which has no copy of the API.
+
+One known gap: a saved point can be lost if another database transaction rolls back, see [F04](docs/FIXES.md#f04-points-rolled-back).
+
+## Tech stack
+
+| Part | Used |
+| --- | --- |
+| App | Expo SDK 58, React Native 0.88, React 19.3 with the React Compiler, TypeScript 6.0 |
+| Navigation | Expo Router 58 |
+| Recording | expo-location and expo-task-manager 58 |
+| Storage | expo-sqlite 58, expo-secure-store 58 |
+| Maps | MapLibre React Native 11.5 with OpenFreeMap tiles |
+| State and data | Zustand 5, TanStack Query 5, openapi-fetch 0.17 |
+| Errors | Sentry React Native 8.28, only with a DSN set |
+| Tests | Jest 30 |
+| Backend | A NestJS API with Postgres and PostGIS, in a separate private repository |
 
 ## Run it
 
-1. Install dependencies: `npm install`
-2. Start the API (`trail-app-api`) on port 3000.
-3. Build and install the app on an emulator or phone (first time, or after adding a library with native code):
+You need Node, the Android SDK with an emulator or phone, and the API on port 3000. Expo Go will not work, because the app has native modules.
 
-   ```bash
-   npx expo run:android
-   ```
-
-4. After that, start Metro and open the installed app: `npm start`
-
-In development the app finds the API on the same host as Metro, port 3000. To point it somewhere else, set `EXPO_PUBLIC_API_URL` in `.env.local` (see `.env.example`).
-
-## Commands
-
-| Command | What it does |
-| --- | --- |
-| `npm start` | Start Metro for the installed development build |
-| `npm run lint` | ESLint |
-| `npm run typecheck` | TypeScript |
-| `npm test` | Jest |
-| `npm run gen:api` | Regenerate `src/api/schema.d.ts` from the running API's OpenAPI spec |
-
-## Folder structure
-
-All code is in `src/`, in three layers. Each layer only uses the layers below it:
-
-```
-screens      src/app/           what's on screen, and where each screen lives in the app
-  ↓
-features     src/features/      the pieces a screen is built from, one folder per feature
-  ↓
-engine       src/tracking/      work that runs without any screen, even in the background
-             src/sync/
-             src/db/
+```bash
+npm ci
+npx expo run:android   # first build, and after adding a native library
+npm start              # afterwards
 ```
 
+See [how the app works](docs/APP.md#run-a-local-copy) for the API and environment settings.
+
+## Checks
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run sync:geo -- --check   # needs the API repository beside this one
 ```
+
+## Project structure
+
+```text
 src/
-├── app/                      SCREENS. Expo Router: every file is a screen, its path is its URL
-│   ├── _layout.tsx           Root: theme, splash screen, signed in or not
-│   ├── sign-in.tsx           /sign-in
-│   ├── sign-up.tsx           /sign-up
-│   └── (app)/                Signed-in part. "(…)" groups files without adding to the URL
-│       ├── _layout.tsx       Bottom tab bar, plus restoring a hike and starting sync on launch
-│       ├── record.tsx        Record tab           /record
-│       ├── (history)/        History tab, with its own stack so a hike opens inside the tab
-│       │   ├── _layout.tsx   The stack (back button and header)
-│       │   ├── index.tsx     List of hikes        /
-│       │   └── hikes/[id].tsx  One hike           /hikes/123
-│       ├── feed.tsx          Feed tab (placeholder until Stage 5)
-│       └── profile.tsx       Profile tab
-│
-├── features/                 FEATURES. Components, hooks and logic for one part of the app
-│   ├── auth/                 Sign in/up, session storage, token refresh
-│   ├── record/               Record screen: map, stats, finish panel, permission cards
-│   ├── history/              History screens: list rows, stats grid, elevation chart
-│   └── profile/              Profile API calls and form validation
-│
-├── tracking/                 ENGINE: recording. GPS in the background, filtering points,
-│                             distance and climb, the recorder's state (start/pause/finish)
-├── sync/                     ENGINE: uploading. The outbox queue, retries, online/offline
-├── db/                       ENGINE: the phone's SQLite database. Tables, migrations, queries
-│
-├── api/                      The API client. schema.d.ts is generated (npm run gen:api)
-├── components/
-│   ├── app-tabs.tsx          The bottom tab bar: which tabs, their order, labels and icons
-│   └── ui/                   Shared building blocks: Button, Text, TextField, Screen, icons
-├── theme/                    Colors, fonts, spacing, radii (from the design), and useColors()
-└── config/                   Settings: API address, map styles
+  app/          screens (Expo Router)
+  features/     screen parts, hooks and API calls, one folder per feature
+  tracking/     recording, including the background GPS task
+  sync/         uploads, retries and downloads
+  db/           SQLite tables, migrations and queries
+  api/          API client and generated types
+  components/   shared UI and the tab bar
+  theme/        colors, type and radii
+  config/       API address, maps, Sentry
 ```
 
-### Where do I find…
+To find where to change something, see [code layout](docs/APP.md#code-layout).
 
-| I want to change… | Look in |
-| --- | --- |
-| A screen's layout | `src/app/…` (the screen), then the parts it imports from `src/features/<name>/` |
-| The bottom tabs | `src/components/app-tabs.tsx` (and add the screen file in `src/app/(app)/`) |
-| Colors, fonts, sizes | `src/theme/tokens.ts` |
-| How a hike is recorded | `src/tracking/recorder-store.ts` (state), `location-task.ts` (background GPS) |
-| How a hike is uploaded | `src/sync/upload-hike.ts` (one hike), `sync.ts` (when sync runs) |
-| A database table or query | `src/db/` (new tables: a new entry in `migrations.ts`) |
-| Number formats (km, pace, dates) | `src/features/record/format.ts`, `src/features/history/hike-summary.ts` |
+## Docs
 
-### Rules of thumb
+- [How the app works](docs/APP.md)
+- [Brand and interface](docs/BRAND.md)
+- [Fixes and verification](docs/FIXES.md)
+- [Roadmap](docs/ROADMAP.md)
 
-- **New screen?** A file in `src/app/`. Keep it short: put its components in `src/features/<name>/`.
-- **Why are recording and uploading not in `features/`?** They must keep working with no screen open: GPS runs while the phone is locked, and uploads start when the signal comes back. So they don't depend on any screen code.
-- **Tests** sit in a `__tests__/` folder beside the code they test (`src/db/hikes.ts` → `src/db/__tests__/hikes.test.ts`).
-- **Files** are named in kebab-case (`hike-list-item.tsx`). Hooks start with `use-` (`use-hikes.ts`).
+## Status
+
+Version 1.0.0, not released.
+
+- Android comes first. iOS is not set up.
+- There is no public API host yet, so the app only works where it can reach a developer's copy of the API.
+- Recording has not been proven on a long real hike.
+- Five P0 findings are open: [Google-only account deletion](docs/FIXES.md#f01-google-account-deletion), [uploads after an account switch](docs/FIXES.md#f02-uploads-after-an-account-switch), [a late token refresh](docs/FIXES.md#f03-late-token-refresh), [points rolled back](docs/FIXES.md#f04-points-rolled-back) and [an unsaved hike shown to the next account](docs/FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
+- The name has not been through a trademark or store review.
+- It was called Trail App, then Trailing, until December 2026.
+
+## License
+
+[LICENSE](LICENSE) holds the MIT text that came with the Expo project template, including the template's copyright notice for 650 Industries (Expo). It has not been changed to name this app's author.

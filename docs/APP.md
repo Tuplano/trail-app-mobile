@@ -1,0 +1,182 @@
+[Bakas](README.md) / Application
+
+# How Bakas works
+
+Bakas is a hike tracker. The phone records the route and saves it locally first, then uploads it to its own API when it can. The API works out the final numbers and runs the feed, follows and achievements.
+
+## Run a local copy
+
+You need:
+
+- Node and npm. [CI](../.github/workflows/ci.yml) uses Node 24. The database tests use Node's built-in `node:sqlite`.
+- The Android SDK, and an emulator or an Android phone.
+- The `trail-app-api` backend on port 3000. It is a separate repository and is not public.
+
+The app has native modules, so it does not run in Expo Go. It needs a development build.
+
+1. Start the API. From its own files: `docker compose up -d`, copy `.env.example` to `.env` and set `JWT_SECRET`, then `npm run db:migrate` and `npm run start:dev`.
+2. In this repository, run `npm ci`.
+3. Run `npx expo run:android`. Do this the first time and after adding a library with native code.
+4. After that, `npm start` is enough to open the installed app.
+
+Before changing code, read the [versioned Expo documentation](https://docs.expo.dev/versions/v58.0.0/) as [AGENTS.md](../AGENTS.md) requires.
+
+| Command | Purpose |
+| --- | --- |
+| `npm start` | Start the development server for the installed build. |
+| `npm run android` | Build the development app and open it on an emulator or phone. |
+| `npm run ios` | Build for iOS. iOS is not set up, see [F14](FIXES.md#f14-ios). |
+| `npm run lint` | Run ESLint. |
+| `npm run typecheck` | Type-check the project. |
+| `npm test` | Run the Jest tests. No device needed. |
+| `npm run gen:api` | Regenerate [schema.d.ts](../src/api/schema.d.ts) from the API running on this computer. |
+| `npm run sync:geo` | Copy the shared distance rules from the API. Add `-- --check` to only compare. |
+| `npx expo-doctor` | Check packages and configuration. |
+
+### Settings from the environment
+
+Put these in `.env.local`, which Git ignores. See [.env.example](../.env.example), [env.ts](../src/config/env.ts) and [sentry.ts](../src/config/sentry.ts).
+
+| Variable | What it does |
+| --- | --- |
+| `EXPO_PUBLIC_APP_ENV` | `development` (default), `staging` or `production`. |
+| `EXPO_PUBLIC_API_URL` | The API address without `/api/v1`. In development the app uses the development server's host on port 3000 when this is unset. Required otherwise. |
+| `EXPO_PUBLIC_SENTRY_DSN` | Turns on error reports. Unset by default. It is not listed in `.env.example`. |
+| `TRAIL_API_DIR` | Where `sync:geo` looks for the API, if it is not beside this repository. |
+
+Google sign-in also needs two things outside this repository: the API must accept the web client ID in [google.ts](../src/config/google.ts), and Google Cloud must know the package name and signing key of your build. Photo uploads need a storage address the phone can reach, see `S3_PUBLIC_ENDPOINT` in the API's `.env.example`.
+
+[eas.json](../eas.json) has `development`, `preview` and `production` build profiles.
+
+## Where to go
+
+The four tabs are Record, History, Feed and Profile.
+
+| Screen | What it does |
+| --- | --- |
+| [Sign in](../src/app/sign-in.tsx) and [sign up](../src/app/sign-up.tsx) | Email and password, or Google. |
+| [Record](../src/app/%28app%29/record.tsx) | Start, pause, finish and save a hike, with a live map and numbers. |
+| [History](../src/app/%28app%29/%28history%29/index.tsx) | Finished hikes on this phone with their upload state. Import a GPX file. |
+| [Hike](../src/app/%28app%29/%28history%29/hikes/%5Bid%5D.tsx) | Route, numbers, elevation chart, XP earned, share and GPX export. |
+| [New post](../src/app/new-post/%5BhikeId%5D.tsx) | Photos, caption and who can see it. |
+| [Feed](../src/app/%28app%29/feed.tsx) | Posts from you and people you follow, likes and comments. The Nearby tab says coming soon. |
+| [Find people](../src/app/search.tsx), [their profile](../src/app/users/%5Bid%5D/index.tsx), [followers](../src/app/users/%5Bid%5D/followers.tsx), [following](../src/app/users/%5Bid%5D/following.tsx) | Search, follow and browse. |
+| [Profile](../src/app/%28app%29/%28profile%29/profile.tsx) and [edit profile](../src/app/%28app%29/%28profile%29/edit-profile.tsx) | Level, totals, ranks, badges, name and username. |
+| [Achievements](../src/app/%28app%29/%28profile%29/achievements/index.tsx) and [one track](../src/app/%28app%29/%28profile%29/achievements/%5Btrack%5D.tsx) | Ranks, badges and recent unlocks. |
+| [Offline maps](../src/app/%28app%29/%28profile%29/offline-maps.tsx) and [new region](../src/app/%28app%29/%28profile%29/offline-map-new.tsx) | Download map areas and delete them. |
+| [Privacy zones](../src/app/privacy-zones.tsx) | Circles where your route is hidden from others. |
+| [Settings](../src/app/%28app%29/%28profile%29/settings.tsx) and [delete account](../src/app/%28app%29/%28profile%29/delete-account.tsx) | Units, theme, photos on Wi-Fi, battery, Google, sign out, deletion. |
+
+## Follow one hike
+
+Take a made-up hike called "Sunrise ridge walk".
+
+1. **Start.** Record needs location set to precise and allowed all the time. Until then a card takes the place of the Start button. [The recorder](../src/tracking/recorder-store.ts) creates the hike in SQLite, with an ID made on the phone, then starts GPS. If GPS does not start, the hike is removed.
+2. **GPS.** A [background task](../src/tracking/location-task.ts) named `trail-hike-location` receives fixes, at most one every 5 seconds after 5 meters of movement. An Android foreground service shows "Recording your hike". The barometer, if the phone has one, is read alongside.
+3. **Save first.** [saveLocations](../src/tracking/save-locations.ts) drops fixes from before the start and ones no newer than the last, and appends the rest to `track_points`.
+4. **Live numbers.** The same batch [recomputes the numbers](../src/tracking/hike-stats.ts) from all saved points, stores them on the hike and only then updates the screen.
+5. **Pause and resume.** Pause stops GPS. The elapsed clock keeps counting pauses. Distance and moving time come from the points.
+6. **Finish.** GPS stops and the panel asks for a name. "Save hike" queues it in the outbox. "Discard" deletes the hike and its points at once, with no second question. If the app closes before either, the hike is queued without a name when the app opens again.
+7. **Upload.** [uploadHike](../src/sync/upload-hike.ts) creates the hike on the server under the same ID, asks how far the server already got, sends the rest 500 points at a time and then tells it to finish. If the server lists missing ranges, those are sent and finish is repeated. Every step is safe to repeat.
+8. **Processing.** The API runs the same rules on the points, using a height map where it covers the hike, and works out XP and badges.
+9. **Final numbers.** The app [asks for them](../src/sync/server-stats.ts), saves distance, moving time and climb over its own estimate, and the hike screen says "Final stats from the server". The elevation chart still comes from the phone's points, see [F18](FIXES.md#f18-elevation-chart-and-stats).
+10. **Share.** New post takes up to four photos, a caption and Public, Followers or Only me. Public is preselected. The [post is saved and queued](../src/db/posts.ts) on the phone first. It [uploads](../src/sync/upload-post.ts) after its hike, and its photos wait for Wi-Fi unless you turn that off. Followers need no approval, so "Followers" means anyone who follows you.
+
+If the app is closed or crashes while recording, [restore](../src/tracking/restore-recording.ts) picks the newest unfinished hike back up on the next launch. If GPS cannot restart, the hike is paused and the screen says how to fix access.
+
+A hike can also come from a [GPX file](../src/features/gpx/import-gpx.ts): up to 10 MB, with times on its points, and not overlapping a hike you already have. A hike can be [exported as GPX](../src/features/gpx/export-gpx.ts) before it uploads. The export holds the whole route, including parts inside privacy zones.
+
+## Where data lives
+
+| Place | What is there |
+| --- | --- |
+| SQLite `trail.db` | Tables `hikes`, `track_points`, `outbox`, `posts`, `post_photos` and `settings`. Eight [migrations](../src/db/migrations.ts), tracked by `user_version`. Foreign keys and WAL are on. Times are epoch milliseconds. |
+| SecureStore | The [session and a copy of your user](../src/features/auth/session-storage.ts), and the ID of the push token. |
+| App files | Photos waiting to upload (`post-photos`) and imported GPX files waiting to upload (`gpx-imports`). Both are deleted once the server has them. GPX exports go to the cache. |
+| MapLibre storage | Downloaded regions and the cache of map tiles you have viewed. |
+| Server | Accounts, hikes and their points, posts, photos, comments, likes, follows, privacy zones and achievements. |
+
+Feed, profile numbers, badges and privacy zones are held in memory only. They are fetched again after a restart.
+
+## Offline
+
+| Works without signal | Needs signal |
+| --- | --- |
+| Opening the app once signed in | Signing in and signing up |
+| Recording, pausing, finishing and saving | The first upload and final numbers |
+| History and hike screens, for hikes on this phone | Loading the feed, comments, likes, follows and search |
+| Writing a post (it is queued) | Achievements and privacy zones after a restart |
+| GPX import and export | Downloading a map region, place search |
+| Settings | Deleting the account |
+
+The map draws without signal only where you downloaded a region or recently viewed tiles. Recording works without any map. Regions use the dark style, so the hike map stays dark even in the light theme. A region holds zoom levels 6 to 14, up to 3,000 tiles or 50 MB, and all regions together up to 2 GB. See [offline-area.ts](../src/features/offline-maps/offline-area.ts).
+
+## Sync and retry
+
+[sync.ts](../src/sync/sync.ts) runs when the signed-in app opens, when the internet comes back, when the app returns to the front, when the phone moves onto Wi-Fi, when a retry is due and after a save, post or import. Only one run is active at a time. There is no separate background upload task, so a hike saved offline may wait until you open the app.
+
+- Each run downloads past hikes missing from the phone (10 at a time), [works through the outbox](../src/sync/process-outbox.ts) and then asks for final numbers.
+- A failed upload waits 1, 2, 4, 8, 16 and 32 minutes, then an hour between tries. A returning connection or Retry cuts the wait short. See [retry.ts](../src/sync/retry.ts).
+- A 400, 403, 404 or a 409 other than missing points will not be retried. The hike is marked Failed, stays on the phone and offers Retry. An import that is too large (413) does the same.
+- Photos waiting for Wi-Fi do not count as a failed try.
+- A 401 refreshes the session once. If the server rejects the refresh token, you are signed out. If it cannot be reached, you stay signed in.
+- If the API answers that the app is too old (426), an update page covers the app. A hike in progress can still be finished.
+
+## Accounts on one phone
+
+Each hike carries its owner's ID. History, counts and the outbox show and upload only the signed-in account's rows, and posts follow their hike. Hikes saved before owners were recorded are [claimed](../src/sync/claim-hikes.ts) only when the server confirms they are yours.
+
+- Sign out keeps the data on the phone. It is blocked while a hike is recording or paused. It is not blocked while a finished hike waits for Save or Discard, and the recorder is not reset on sign-out, see [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
+- Deleting the account removes it on the server first, then that account's rows and files on the phone.
+- Settings and offline regions belong to the phone and are shared.
+
+This separation has known gaps: [F02](FIXES.md#f02-uploads-after-an-account-switch), [F03](FIXES.md#f03-late-token-refresh) and [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
+
+## Outside services
+
+| Service | When | What it receives |
+| --- | --- | --- |
+| Your own API | Signed in | Account details, hikes with their points, posts, comments, privacy zones, the phone's model name, the app version and a push token if there is one. |
+| The API's photo storage | Posting photos | The photo files, sent straight to a link the API hands out. |
+| [OpenFreeMap](../src/config/map.ts) | Showing or downloading a map, and when Profile or Offline maps checks the map version | Requests for the tiles of the area shown, which shows roughly where you are looking. |
+| [Photon](../src/features/map-search/place-search.ts) | Only when you search for a place | What you typed and the map's center, rounded to four decimals. |
+| Google | Only when you tap a Google button | A sign-in request. A Google profile picture, if your account has one, is loaded from the address Google gave. |
+| [Sentry](../src/config/sentry.ts) | Only if a DSN is set | Errors and crashes. The app turns off default personal data and removes request bodies and URL queries. |
+| [Expo push](../src/features/notifications/push-token.ts) | After you allow notifications | A request for a push token. Current builds have no Firebase setup, so none is issued. See [F12](FIXES.md#f12-push-notifications). |
+
+The battery tips link to dontkillmyapp.com and open in your browser only if you tap them.
+
+## Shared distance rules
+
+Distance, climb and moving time come from one set of rules that lives in the API. The app keeps a copy in [tracking/geo](../src/tracking/geo/). Change the rules in the API, then run `npm run sync:geo`. [The script](../scripts/sync-geo.js) with `-- --check` reports a stale copy. CI does not check this, because it has no copy of the API.
+
+In short: fixes less accurate than 30 m and jumps faster than 10 m/s are dropped, a stay of a minute or more within 10 m counts as one spot, steps of less than 5 m add no distance and heights are averaged over a minute. Climb counts in steps of 10 m, or 3 m when it comes from the barometer.
+
+## Code layout
+
+```text
+screens    src/app/                       Expo Router routes
+features   src/features/                  UI-facing code, one folder per feature
+engine     src/tracking, src/sync, src/db work that runs without a screen
+shared     src/api, src/components/ui, src/theme, src/config
+```
+
+The intent is that each layer uses only the layers below it, so recording and uploading work with no screen open. The engine does not fully follow this: some of it imports from `features/`. See [F22](FIXES.md#f22-engine-imports-feature-code).
+
+| To change | Look in |
+| --- | --- |
+| A screen's layout | The screen in `src/app/`, then the parts it imports from `src/features/`. |
+| The bottom tabs | [app-tabs.tsx](../src/components/app-tabs.tsx), and add the screen under `src/app/(app)/`. |
+| Colors, fonts, radii | [tokens.ts](../src/theme/tokens.ts) |
+| How a hike is recorded | [recorder-store.ts](../src/tracking/recorder-store.ts) and [location-task.ts](../src/tracking/location-task.ts) |
+| How a hike is uploaded | [upload-hike.ts](../src/sync/upload-hike.ts) and [sync.ts](../src/sync/sync.ts) |
+| A table or query | [src/db](../src/db/). Schema changes are new entries in `MIGRATIONS`. |
+| Number and date formats | [format.ts](../src/features/record/format.ts) and [hike-summary.ts](../src/features/history/hike-summary.ts) |
+
+Tests sit in a `__tests__/` folder beside the code they test. Files are kebab-case, and hooks start with `use-`.
+
+## Platforms
+
+Android comes first. iOS has some settings in [app.json](../app.json) but is not set up and has not been run on an iPhone, see [F14](FIXES.md#f14-ios). There is no web app in this repository.
+
+[Review known issues](FIXES.md) · [See the release sequence](ROADMAP.md)

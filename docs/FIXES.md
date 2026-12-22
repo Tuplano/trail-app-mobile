@@ -1,0 +1,305 @@
+[Bakas](README.md) / Open findings
+
+# Fixes and verification
+
+P0 blocks a release: personal data or account integrity. P1 is needed before other people use the app. P2 is cleanup, scale and presentation.
+
+The findings come from a source review of commit `869ac30` and static checks on 22 December 2026. The review read the recording, database, sync and sign-in code closely and the screens lightly. Nothing was run on a device or an emulator. [F02](#f02-uploads-after-an-account-switch), [F03](#f03-late-token-refresh), [F04](#f04-points-rolled-back) and [F23](#f23-unsaved-hike-shown-to-the-next-account) were reproduced with throwaway tests that were not kept in the repository. Each "Check" is a proposal that should fail before the fix and pass after it. Paths in the API are written as plain text, because that repository is not public.
+
+## F01 Google account deletion
+
+**P0 · Open.** An account that only signs in with Google cannot be deleted. The [delete screen](../src/app/%28app%29/%28profile%29/delete-account.tsx) always asks for a password, and [deleteAccount](../src/features/account/delete-account.ts) sends only `{ password }`. `DELETE /me` already accepts a Google ID token for such an account (see [schema.d.ts](../src/api/schema.d.ts) and `src/users/users.controller.ts` in the API). The user object already says `hasPassword` and `googleConnected`. Typing anything into the field gets "Enter your password." back. Found by reading the code, not run.
+
+**Risk.** A person cannot remove their account and location history from the app.
+
+**Suggested change.** When `hasPassword` is false, replace the password field with a Google confirmation and send `googleIdToken`.
+
+**Check.** A test that deletes a user with `hasPassword: false` and expects the request to carry `googleIdToken`. Then delete a Google-only test account on a phone and confirm it can no longer sign in to the old data.
+
+[Roadmap milestone 1](ROADMAP.md#1-protect-data-and-accounts). Mobile task 48 (reopened).
+
+## F02 Uploads after an account switch
+
+**P0 · Open.** A sync run keeps going after sign-out. [sync.ts](../src/sync/sync.ts) reads the user ID once and [processOutbox](../src/sync/process-outbox.ts) works through that account's items, but each request takes whatever token the store holds at that moment, see [auth-middleware.ts](../src/features/auth/auth-middleware.ts). Reproduced in a test: user A had two hikes queued, A signed out and B signed in while a request was in flight, and the second hike's create, points and finish all went with B's token.
+
+From reading the code, not run:
+
+- Hike IDs are made on the phone, so the server would create A's hike in B's account. A hike partly uploaded already would instead get a 404, which marks it Failed.
+- [Downloading past hikes](../src/sync/download-hikes.ts) uses the same captured ID. If the switch lands before the server's list is read, B's hikes could be saved as A's.
+
+**Risk.** One person's route ends up in another person's account. The window is narrow.
+
+**Suggested change.** Tie a run to one session. Stop it when the account changes, and refuse to send a request whose account is not the one the run started for.
+
+**Check.** A test with two queued hikes that switches accounts while the first request is held. It fails if any later request carries the new account's token.
+
+[Roadmap milestone 1](ROADMAP.md#1-protect-data-and-accounts). Mobile task 51.1.
+
+## F03 Late token refresh
+
+**P0 · Open.** [refreshSession](../src/features/auth/refresh-session.ts) saves the returned tokens without checking that the session is still the one it started from. Reproduced in a test: a refresh for A was in flight, A signed out, B signed in, then A's reply arrived. The store and SecureStore then held user B with A's tokens. From reading the code, not run: if the reply is a 401 instead, the same function signs B out.
+
+**Risk.** B's screen shows B while requests act as A.
+
+**Suggested change.** Note which refresh token the request used. Save or clear only if the current session still holds it.
+
+**Check.** Hold the refresh reply, sign out, sign in as another user and release it. It fails if the stored tokens or the signed-in state change.
+
+[Roadmap milestone 1](ROADMAP.md#1-protect-data-and-accounts). Mobile task 51.2.
+
+## F04 Points rolled back
+
+**P0 · Open.** The app has one database connection. expo-sqlite's `withTransactionAsync` runs on it, so a GPS point [saved](../src/db/track-points.ts) while another transaction is open joins that transaction. The others are [downloading or importing a hike](../src/db/hikes.ts), [creating a post](../src/db/posts.ts) and [wiping an account](../src/db/account-data.ts). If that one rolls back, the point goes too, although the save reported success. Reproduced against the [test database](../src/db/__tests__/test-db.ts), a `node:sqlite` stand-in and not expo-sqlite on a phone: one point saved, none left. [types.ts](../src/db/types.ts) explains why the exclusive variant was avoided: it uses a second connection where the foreign keys setting does not apply.
+
+From reading expo-sqlite's source, not run: a second transaction started while one is open fails to begin, and its rollback undoes the first one.
+
+**Risk.** Recorded points disappear without an error. It should be rare.
+
+**Suggested change.** Send every transaction and the point insert through one queue in `src/db`, so a write waits for an open transaction to end.
+
+**Check.** Open a transaction, save a point while it is open, then make the transaction fail. It fails if the point is gone. Make the test stand-in begin and roll back the way expo-sqlite does.
+
+[Roadmap milestone 1](ROADMAP.md#1-protect-data-and-accounts). Mobile task 51.3.
+
+## F05 Deleting a hike
+
+**P1 · Open.** A saved hike cannot be deleted. The [hike screen](../src/app/%28app%29/%28history%29/hikes/%5Bid%5D.tsx) offers Share and GPX export only, and `deleteHike` in [hikes.ts](../src/db/hikes.ts) is used only by [the recorder](../src/tracking/recorder-store.ts). The API has `DELETE /hikes/{id}`, a soft delete: the hike leaves the API's answers but the rows stay.
+
+**Risk.** A wrong or too revealing hike stays for as long as the account does.
+
+**Suggested change.** Add delete with a warning that XP and badges are worked out again. Queue it in the outbox so it works offline, and remove the local post.
+
+**Check.** Delete an uploaded hike in airplane mode, reconnect and restart. It fails if the server still returns the hike or it comes back in History.
+
+[Roadmap milestone 2](ROADMAP.md#2-let-people-undo-things). On the task board as an unnumbered suggestion, "Delete a saved hike".
+
+## F06 Undoing a share
+
+**P1 · Open.** In the app there is no way to delete a post or a comment, rename a hike after saving it, or change who can see it after sharing. The API has `DELETE` for posts and comments, and `PUT /hikes/{id}` takes a title and a visibility. [New post](../src/app/new-post/%5BhikeId%5D.tsx) preselects Public.
+
+**Risk.** A hike shared by mistake stays visible.
+
+**Suggested change.** Add delete for your own posts and comments, and edit for a hike's title and visibility. Reconsider the Public default.
+
+**Check.** Share a test hike, then take it back. It fails if a second account can still see it.
+
+[Roadmap milestone 2](ROADMAP.md#2-let-people-undo-things). Mobile task 51.4.
+
+## F07 Password reset
+
+**P1 · Open.** Neither the app nor the API can reset a password. [Sign in](../src/app/sign-in.tsx) has no such link, and [the API's routes](../src/api/schema.d.ts) have none.
+
+**Risk.** A forgotten password loses the account.
+
+**Suggested change.** Add an emailed reset link in the API and a "Forgot password" link in the app.
+
+**Check.** Reset a test account's password and sign in with the new one. It fails if the old password still works.
+
+[Roadmap milestone 4](ROADMAP.md#4-get-ready-for-other-people). Mobile task 51.5.
+
+## F08 Report and block
+
+**P1 · Open.** Neither the app nor the API can report content or block a person, see [the feed](../src/app/%28app%29/feed.tsx), [other profiles](../src/app/users/%5Bid%5D/index.tsx) and [the API's routes](../src/api/schema.d.ts). Following needs no approval, so Followers posts are open to anyone who follows.
+
+**Risk.** A person cannot stop someone from seeing or commenting. App stores expect report and block in apps with user content.
+
+**Suggested change.** Add report and block to the API, then to posts, comments and profiles.
+
+**Check.** Block one test account from another. It fails if the blocked account can still see posts, comment or follow.
+
+[Roadmap milestone 4](ROADMAP.md#4-get-ready-for-other-people). Mobile task 51.6.
+
+## F09 Unreported failures
+
+**P1 · Open.** Failures the app handles are only logged. There are 51 `console.warn` calls in `src` outside tests, including a failed GPS save in [location-task.ts](../src/tracking/location-task.ts), and nothing calls `captureException`. Source map upload is off (`disableAutoUpload` in [app.json](../app.json)), so stack traces from release builds would be unreadable. Unhandled errors and render errors do reach Sentry when a DSN is set, see [sentry.ts](../src/config/sentry.ts).
+
+**Risk.** A hike that fails to save on a tester's phone leaves no report.
+
+**Suggested change.** Report the failures that can lose data, without route or account details, and upload source maps in release builds.
+
+**Check.** Force a GPS save to fail in a release build with a DSN. It fails if no report with a readable stack arrives.
+
+[Roadmap milestone 4](ROADMAP.md#4-get-ready-for-other-people). Mobile task 51.7.
+
+## F10 Recording on a real phone
+
+**P1 · Open.** Recording is unproven on a real phone. The long field test (task 28, reopened) was about 14 minutes on an emulator with a simulated walk. A real walk against a known distance and climb, with the barometer and the screen off (task 50.7), has not started. The live map was tried on a Xiaomi phone in task 25. The code is in [location-task.ts](../src/tracking/location-task.ts), [pressure.ts](../src/tracking/pressure.ts) and [battery-optimization.ts](../src/tracking/battery-optimization.ts).
+
+**Risk.** The main promise, a complete and accurate record, may not hold on a long hike.
+
+**Suggested change.** Walk a measured route for over two hours with the screen locked and in airplane mode. Note battery use, swipe the app away, and try a phone with an aggressive app killer.
+
+**Check.** Choose the allowed error for distance and climb before the walk. It fails if either is outside it or the track has gaps.
+
+[Roadmap milestone 3](ROADMAP.md#3-prove-it-on-a-real-phone). Mobile task 50.7.
+
+## F11 Privacy policy and data credits
+
+**P1 · Open.** The app links to no privacy policy. A draft exists outside the repository. The server uses Copernicus elevation data, and the app shows no credit for it. Map tiles are credited on the map itself. Start from [settings](../src/app/%28app%29/%28profile%29/settings.tsx) and [sign up](../src/app/sign-up.tsx).
+
+**Risk.** The app collects background location, and stores require a policy. The elevation data's license asks for a credit.
+
+**Suggested change.** Publish the policy, link it from sign up and Settings, and add a credits line.
+
+**Check.** It fails if the policy and the Copernicus credit cannot be reached from the installed app.
+
+[Roadmap milestone 5](ROADMAP.md#5-release-on-android). Mobile task 51.9.
+
+## F12 Push notifications
+
+**P1 · Open.** Push notifications do not arrive. The app registers tokens, but the build has no Firebase setup, see the comments in [push-token.ts](../src/features/notifications/push-token.ts). The API has an Expo sender chosen by `PUSH_PROVIDER`, whose default only logs. Never tested on a phone.
+
+**Risk.** People learn of badges and levels only when they open the app.
+
+**Suggested change.** Add Firebase to the Android build and set `PUSH_PROVIDER=expo` on the server.
+
+**Check.** Close the app, unlock a badge for a test account and wait. It fails if no notification arrives or tapping it does nothing.
+
+[Roadmap milestone 4](ROADMAP.md#4-get-ready-for-other-people). Mobile task 51.8.
+
+## F13 API hosting
+
+**P1 · Open.** The API has no hosting. It runs locally and builds as a Docker image. A host, a managed Postgres with PostGIS, Redis and photo storage are not chosen, and there are no backups. The app's address comes from [env.ts](../src/config/env.ts).
+
+**Risk.** The app cannot be used away from the developer's network. Data has no second copy.
+
+**Suggested change.** Choose the hosting, run migrations on deploy, back up the database and photos, and set `EXPO_PUBLIC_API_URL` for preview builds.
+
+**Check.** On mobile data, sign up, record and post a photo. Restore a backup into an empty database. It fails if either does not work.
+
+[Roadmap milestone 4](ROADMAP.md#4-get-ready-for-other-people). Backend tasks 59, 60 and 63.
+
+## F14 iOS
+
+**P2 · Open.** iOS is not set up. [app.json](../app.json) has no `ios.bundleIdentifier`, there is no iOS Google client, the [tile request cap](../plugins/with-map-requests.js) is Android only, and the app has never run on an iPhone. The release plan is Android first.
+
+**Risk.** An iOS build would download offline regions without the request limit that OpenFreeMap's terms set, and could fail in ways nobody has seen.
+
+**Suggested change.** Decide after the Android release. Then add the identifier, the Google client and the request cap, and test on an iPhone.
+
+**Check.** Record, lock the screen and download a region on an iPhone. It fails if any step fails.
+
+[Roadmap later ideas](ROADMAP.md#later-ideas).
+
+## F15 Live stats cost
+
+**P2 · Open.** Every batch of fixes recomputes the whole hike: [refreshHikeStats](../src/tracking/hike-stats.ts) rereads all points and reruns the rules. This is deliberate, so the numbers cannot drift. Measured with Node 26 on a desktop computer, rules only and without SQLite:
+
+| Points | Time |
+| --- | --- |
+| 720, moving | about 2 ms |
+| 2,880, moving | about 4 ms |
+| 5,760, moving (about 8 hours at one fix per 5 s) | about 8 ms |
+| 720, all in one spot | about 12 ms |
+| 1,440, all in one spot | about 46 ms |
+
+A long rest costs more, growing with the square of the fixes, from [collapseStops](../src/tracking/geo/stops.ts). The 5 m distance filter should keep that rare.
+
+**Risk.** On a cheap phone, a long hike could use more battery or lag the screen.
+
+**Suggested change.** Measure on a cheap phone before changing anything.
+
+**Check.** Choose a time limit per batch, then time a batch with 5,760 stored points on that phone, including SQLite. It fails above the limit.
+
+[Roadmap milestone 3](ROADMAP.md#3-prove-it-on-a-real-phone).
+
+## F16 Screen and end-to-end tests
+
+**P2 · Open.** There are no `.test.tsx` files and no end-to-end tests. The 89% statement coverage counts only files the tests load. See the [Jest settings](../package.json).
+
+**Risk.** A broken button or screen passes CI.
+
+**Suggested change.** Add screen tests for Record, History and New post, and one record-to-save run on an emulator.
+
+**Check.** Break the "Save hike" button on purpose. It fails if the test run still passes.
+
+[Roadmap milestone 6](ROADMAP.md#6-tidy-up).
+
+## F17 Map legibility
+
+**P2 · Open.** The map is hard to read. The dark OpenFreeMap style is very faint in [screenshots](images/recording.png). The [hike map](../src/features/record/live-track-map.tsx) always uses it, even in the light theme, because offline regions are downloaded in that style. Not checked in sunlight.
+
+**Risk.** A hiker cannot see trails or roads around them outdoors.
+
+**Suggested change.** Try a lighter or higher-contrast style, and download offline regions in the same one.
+
+**Check.** Outdoors at midday, at normal brightness, pick out the nearest road and trail. It fails if they cannot be seen.
+
+[Roadmap milestone 3](ROADMAP.md#3-prove-it-on-a-real-phone).
+
+## F18 Elevation chart and stats
+
+**P2 · Open.** The numbers on a processed hike come from the server, but the [elevation chart](../src/features/history/elevation-chart.tsx) is drawn from the phone's points.
+
+**Risk.** The chart and the climb figure can disagree.
+
+**Suggested change.** Return a height profile from the server, or say the chart comes from the phone.
+
+**Check.** Take a hike where the server's heights differ from the phone's. It fails if the chart still contradicts the numbers without saying why.
+
+[Roadmap later ideas](ROADMAP.md#later-ideas). A task board suggestion.
+
+## F19 Server changes after sync
+
+**P2 · Open.** Later recalculations and deletions on the server do not reach phones. The app stops asking about a hike once its numbers are the server's ([server-stats.ts](../src/sync/server-stats.ts)), and [the download](../src/sync/download-hikes.ts) only adds hikes.
+
+**Risk.** A phone keeps old numbers, or a hike deleted on the server.
+
+**Suggested change.** Have the API list what changed since a time, and apply it.
+
+**Check.** Delete a test hike through the API and sync. It fails if the hike stays on the phone.
+
+[Roadmap later ideas](ROADMAP.md#later-ideas). A task board suggestion.
+
+## F20 Old names and wording
+
+**P2 · Partly fixed, 22 Dec 2026.** The README called the app Trail App and the feed a placeholder. It has been rewritten. What remains:
+
+- The GitHub repository has no description.
+- The store listing drafts, kept outside the repository, still say Trailing.
+- "Final stats from the server" and "track points" in [hike-summary.ts](../src/features/history/hike-summary.ts) are technical. The wording is the design's.
+- One API error still says "another Trailing account", and the app shows the server's text for it, see [google-messages.ts](../src/features/auth/google-messages.ts). Found by reading the code.
+
+**Risk.** People see two names and jargon.
+
+**Suggested change.** Add the description, update the drafts and the API message, and settle the two phrases with the design.
+
+**Check.** Search what people can read for "Trail App" and "Trailing". It fails on any match, or if the description is empty.
+
+[Roadmap milestone 6](ROADMAP.md#6-tidy-up).
+
+## F21 Packages behind
+
+**P2 · Open.** On 22 December 2026, `expo-doctor` passed 19 of 20 checks: 22 packages were behind the versions recommended for SDK 58. `npm audit --omit=dev` reported 27 advisories (1 critical, 15 high, 10 moderate, 1 low), many through Expo's build tools. They were not reviewed one by one. `npm audit fix --force` proposes going down to Expo 52, so do not run it. See [package.json](../package.json).
+
+**Risk.** Known bugs and advisories stay in the build.
+
+**Suggested change.** Run `npx expo install --fix`, rebuild, test, then review the advisories that reach the shipped app.
+
+**Check.** It fails if `npx expo-doctor` reports a mismatch or an advisory has no recorded decision.
+
+[Roadmap milestone 6](ROADMAP.md#6-tidy-up).
+
+## F22 Engine imports feature code
+
+**P2 · Open.** The layout says `tracking`, `sync` and `db` do not depend on `features`. They partly do: [recorder-store.ts](../src/tracking/recorder-store.ts), [sync.ts](../src/sync/sync.ts), [queue-hikes.ts](../src/sync/queue-hikes.ts), [upload-import.ts](../src/sync/upload-import.ts), [download-hikes.ts](../src/sync/download-hikes.ts) and [the API client](../src/api/client.ts) import from `features/auth`, `features/app-update` or `features/gpx`. The imported modules are not screens, so this is about where files sit, not a behavior bug.
+
+**Risk.** The next change can pull screen code into background work without anyone noticing.
+
+**Suggested change.** Move the session, app version and GPX parsing code out of `features`.
+
+**Check.** A lint rule that forbids `@/features` imports in `tracking`, `sync`, `db` and `api`. It fails today.
+
+[Roadmap milestone 6](ROADMAP.md#6-tidy-up).
+
+## F23 Unsaved hike shown to the next account
+
+**P0 · Open.** After Finish, the hike waits on the Record screen to be named, saved or discarded. Signing out is allowed at that point, because [signOutBlocker](../src/features/auth/sign-out-rules.ts) only stops it while a hike is recording or paused, and the [recorder](../src/tracking/recorder-store.ts) is not reset. Reproduced in a test: A finished a hike and signed out, B signed in, and the recorder still held A's hike. When B discarded it, A's hike was deleted from the database.
+
+**Risk.** One person sees another person's route and can delete a hike that was never uploaded.
+
+**Suggested change.** Block signing out until the hike is saved or discarded, and reset the recorder and the live track whenever the session ends, since a rejected token refresh also signs a person out.
+
+**Check.** Finish a hike as A, end the session without saving and sign in as B. It fails if the recorder still holds A's hike, or if A's hike is not in A's History after signing back in.
+
+[Roadmap milestone 1](ROADMAP.md#1-protect-data-and-accounts). Mobile task 51.35.
