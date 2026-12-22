@@ -7,4 +7,18 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*', 'src/api/schema.d.ts'],
   },
+  {
+    // Using the outer database inside a transaction waits forever (see src/db/types.ts).
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'CallExpression[callee.property.name="withTransactionAsync"] > :function Identifier[name=/^(db|getDb)$/]',
+          message:
+            'Inside a transaction use only its `tx`: the outer database waits for the transaction to end, so this would hang.',
+        },
+      ],
+    },
+  },
 ]);

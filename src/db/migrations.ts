@@ -138,8 +138,7 @@ export const SCHEMA_VERSION = MIGRATIONS.length;
  * Brings the database up to SCHEMA_VERSION. SQLite's user_version records how
  * many migrations have run. Each one runs in its own transaction together
  * with the version bump, so a crash mid-migration leaves the old schema intact.
- * Nothing else uses the connection yet (getDb() waits for this), so a plain
- * transaction on the same connection is safe.
+ * Nothing else uses the database yet: getDb() waits for this.
  */
 export async function migrate(db: Db): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -152,16 +151,16 @@ export async function migrate(db: Db): Promise<void> {
   }
 
   for (let version = current + 1; version <= SCHEMA_VERSION; version++) {
-    await db.withTransactionAsync(async () => {
-      await db.execAsync(MIGRATIONS[version - 1]);
-      await db.execAsync(`PRAGMA user_version = ${version}`);
+    await db.withTransactionAsync(async (tx) => {
+      await tx.execAsync(MIGRATIONS[version - 1]);
+      await tx.execAsync(`PRAGMA user_version = ${version}`);
     });
   }
 }
 
 /** Per-connection settings, then migrations. Run once after opening. */
 export async function prepareDatabase(db: Db): Promise<void> {
-  // WAL lets the recorder write points while screens read. Foreign keys are
+  // WAL makes small writes, like saving a GPS point, cheaper. Foreign keys are
   // off by default in SQLite and must be turned on for every connection.
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   await migrate(db);

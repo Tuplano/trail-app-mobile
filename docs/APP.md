@@ -90,7 +90,7 @@ A hike can also come from a [GPX file](../src/features/gpx/import-gpx.ts): up to
 
 | Place | What is there |
 | --- | --- |
-| SQLite `trail.db` | Tables `hikes`, `track_points`, `outbox`, `posts`, `post_photos` and `settings`. Eight [migrations](../src/db/migrations.ts), tracked by `user_version`. Foreign keys and WAL are on. Times are epoch milliseconds. |
+| SQLite `trail.db` | Tables `hikes`, `track_points`, `outbox`, `posts`, `post_photos` and `settings`. Eight [migrations](../src/db/migrations.ts), tracked by `user_version`. Foreign keys and WAL are on. Times are epoch milliseconds. Everything shares one connection and [takes turns](../src/db/take-turns.ts), a whole transaction at a time. This is covered by tests but not checked on a phone, see [F04](FIXES.md#f04-points-rolled-back). |
 | SecureStore | The [session and a copy of your user](../src/features/auth/session-storage.ts), and the ID of the push token. |
 | App files | Photos waiting to upload (`post-photos`) and imported GPX files waiting to upload (`gpx-imports`). Both are deleted once the server has them. GPX exports go to the cache. |
 | MapLibre storage | Downloaded regions and the cache of map tiles you have viewed. |

@@ -154,8 +154,8 @@ export type ImportedHikeInput = {
  * outbox uploads its file like any finished hike.
  */
 export async function createImportedHike(db: Db, input: ImportedHikeInput): Promise<Hike> {
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await db.withTransactionAsync(async (tx) => {
+    await tx.runAsync(
       `INSERT INTO hikes
          (id, user_id, title, status, started_at, ended_at, client_updated_at, source,
           import_file_uri, distance_m, elevation_gain_m, moving_time_s)
@@ -173,7 +173,7 @@ export async function createImportedHike(db: Db, input: ImportedHikeInput): Prom
         input.stats.movingTimeS,
       ],
     );
-    await addTrackPoints(db, input.id, input.points);
+    await addTrackPoints(tx, input.id, input.points);
   });
   const hike = await getHike(db, input.id);
   if (!hike) throw new Error(`Hike ${input.id} was not saved`);
@@ -213,8 +213,8 @@ export type DownloadedHikeInput = {
  * half-saved hike would show a broken route.
  */
 export async function saveDownloadedHike(db: Db, input: DownloadedHikeInput): Promise<void> {
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await db.withTransactionAsync(async (tx) => {
+    await tx.runAsync(
       `INSERT INTO hikes
          (id, user_id, title, status, started_at, ended_at, client_updated_at, sync_status,
           visibility, source, distance_m, elevation_gain_m, moving_time_s, stats_source,
@@ -236,7 +236,7 @@ export async function saveDownloadedHike(db: Db, input: DownloadedHikeInput): Pr
         input.serverPostId,
       ],
     );
-    await addTrackPoints(db, input.id, input.points);
+    await addTrackPoints(tx, input.id, input.points);
   });
 }
 

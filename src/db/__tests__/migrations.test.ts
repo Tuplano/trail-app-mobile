@@ -45,9 +45,9 @@ describe('migrate', () => {
   it('upgrades a version 1 database, keeping its hikes private', async () => {
     const db = createTestDb();
     await db.execAsync('PRAGMA foreign_keys = ON;');
-    await db.withTransactionAsync(async () => {
-      await db.execAsync(MIGRATIONS[0]);
-      await db.execAsync('PRAGMA user_version = 1');
+    await db.withTransactionAsync(async (tx) => {
+      await tx.execAsync(MIGRATIONS[0]);
+      await tx.execAsync('PRAGMA user_version = 1');
     });
     await insertHike(db, 'old', 'finished');
 

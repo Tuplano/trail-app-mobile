@@ -37,8 +37,8 @@ export async function countNotUploaded(
  */
 export async function wipeAccountData(db: Db, userId: string): Promise<string[]> {
   let files: string[] = [];
-  await db.withTransactionAsync(async () => {
-    const rows = await db.getAllAsync<{ uri: string }>(
+  await db.withTransactionAsync(async (tx) => {
+    const rows = await tx.getAllAsync<{ uri: string }>(
       `SELECT ph.file_uri AS uri FROM post_photos ph
          JOIN posts p ON p.id = ph.post_id JOIN hikes h ON h.id = p.hike_id
        WHERE h.user_id = ?
@@ -49,9 +49,9 @@ export async function wipeAccountData(db: Db, userId: string): Promise<string[]>
     );
     files = rows.map((row) => row.uri);
     // The queue first: finding a post item's owner needs the post row.
-    await db.runAsync(`DELETE FROM outbox WHERE ${OWNED_BY}`, [userId]);
+    await tx.runAsync(`DELETE FROM outbox WHERE ${OWNED_BY}`, [userId]);
     // Points, posts and photo rows go with their hike (ON DELETE CASCADE).
-    await db.runAsync('DELETE FROM hikes WHERE user_id = ?', [userId]);
+    await tx.runAsync('DELETE FROM hikes WHERE user_id = ?', [userId]);
   });
   return files;
 }

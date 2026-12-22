@@ -24,7 +24,7 @@ Checked on 22 December 2026, on a clean `npm ci` copy of that commit on Linux:
 
 The review behind the issue list read the recording, database, sync and sign-in code closely and the screens lightly. Nothing was run on a device or an emulator in this review.
 
-Two P0 findings are open, both about personal data or account integrity: [F04](FIXES.md#f04-points-rolled-back) and [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account). Three more, [F01](FIXES.md#f01-google-account-deletion), [F02](FIXES.md#f02-uploads-after-an-account-switch) and [F03](FIXES.md#f03-late-token-refresh), are fixed in code and covered by tests since that check, but have not been tried on a phone.
+One P0 finding is open, about personal data: [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account). Four more, [F01](FIXES.md#f01-google-account-deletion), [F02](FIXES.md#f02-uploads-after-an-account-switch), [F03](FIXES.md#f03-late-token-refresh) and [F04](FIXES.md#f04-points-rolled-back), are fixed in code and covered by tests since that check, but have not been tried on a phone.
 
 ## Keeping the guides current
 

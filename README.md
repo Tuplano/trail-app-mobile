@@ -44,14 +44,13 @@
 | Rule | Code | Tests |
 | --- | --- | --- |
 | GPS fixes and recorder steps are saved to SQLite before the screen shows them. | [save-locations.ts](src/tracking/save-locations.ts), [recorder-store.ts](src/tracking/recorder-store.ts) | [save-locations.test.ts](src/tracking/__tests__/save-locations.test.ts), [recorder-store.test.ts](src/tracking/__tests__/recorder-store.test.ts) |
+| A saved point stays saved when other database work, such as a hike download, fails. | [take-turns.ts](src/db/take-turns.ts) | [take-turns.test.ts](src/db/__tests__/take-turns.test.ts) |
 | A hike cut off by a crash or a closed app is picked up on the next launch. | [restore-recording.ts](src/tracking/restore-recording.ts) | [restore-recording.test.ts](src/tracking/__tests__/restore-recording.test.ts) |
 | An interrupted upload continues from what the server has, without gaps or duplicates. | [upload-hike.ts](src/sync/upload-hike.ts) | [upload-hike.test.ts](src/sync/__tests__/upload-hike.test.ts), [offline-upload.test.ts](src/sync/__tests__/offline-upload.test.ts) |
 | A failed upload is tried again, waiting longer each time, up to an hour. | [retry.ts](src/sync/retry.ts), [process-outbox.ts](src/sync/process-outbox.ts) | [retry.test.ts](src/sync/__tests__/retry.test.ts), [process-outbox.test.ts](src/sync/__tests__/process-outbox.test.ts) |
 | The phone and the server count distance and climb by the same rules. | [tracking/geo](src/tracking/geo/), [sync-geo.js](scripts/sync-geo.js) | [hike-stats.test.ts](src/tracking/__tests__/hike-stats.test.ts) |
 
 The tests run the app's own database code and migrations on Node's SQLite, not on a phone. They do not cover the screens. The last rule's comparison with the API is skipped in [CI](.github/workflows/ci.yml), which has no copy of the API.
-
-One known gap: a saved point can be lost if another database transaction rolls back, see [F04](docs/FIXES.md#f04-points-rolled-back).
 
 ## Tech stack
 
@@ -119,8 +118,8 @@ Version 1.0.0, not released.
 - Android comes first. iOS is not set up.
 - There is no public API host yet, so the app only works where it can reach a developer's copy of the API.
 - Recording has not been proven on a long real hike.
-- Two P0 findings are open: [points rolled back](docs/FIXES.md#f04-points-rolled-back) and [an unsaved hike shown to the next account](docs/FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
-- [Deleting a Google-only account](docs/FIXES.md#f01-google-account-deletion), [uploads after an account switch](docs/FIXES.md#f02-uploads-after-an-account-switch) and [a late token refresh](docs/FIXES.md#f03-late-token-refresh) are fixed in code but have not been tried on a phone.
+- One P0 finding is open: [an unsaved hike shown to the next account](docs/FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
+- [Deleting a Google-only account](docs/FIXES.md#f01-google-account-deletion), [uploads after an account switch](docs/FIXES.md#f02-uploads-after-an-account-switch), [a late token refresh](docs/FIXES.md#f03-late-token-refresh) and [points rolled back](docs/FIXES.md#f04-points-rolled-back) are fixed in code but have not been tried on a phone.
 - The name has not been through a trademark or store review.
 - It was called Trail App, then Trailing, until December 2026.
 

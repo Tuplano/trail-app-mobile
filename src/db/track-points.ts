@@ -1,6 +1,6 @@
 import type { components } from '@/api/schema';
 
-import type { Db } from './types';
+import type { Db, Tx } from './types';
 
 /**
  * One GPS fix, in the same shape the API's POST /hikes/:id/points takes, so
@@ -31,7 +31,7 @@ const INSERT_BATCH = 500;
  * seq itself, so it is all-or-nothing and two writers can't pick the same seq.
  */
 export async function addTrackPoints(
-  db: Db,
+  db: Tx,
   hikeId: string,
   points: readonly NewTrackPoint[],
 ): Promise<void> {

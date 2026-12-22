@@ -57,15 +57,15 @@ Working on the fix turned up more ways for a late reply or a slow save to change
 
 ## F04 Points rolled back
 
-**P0 · Open.** The app has one database connection. expo-sqlite's `withTransactionAsync` runs on it, so a GPS point [saved](../src/db/track-points.ts) while another transaction is open joins that transaction. The others are [downloading or importing a hike](../src/db/hikes.ts), [creating a post](../src/db/posts.ts) and [wiping an account](../src/db/account-data.ts). If that one rolls back, the point goes too, although the save reported success. Reproduced against the [test database](../src/db/__tests__/test-db.ts), a `node:sqlite` stand-in and not expo-sqlite on a phone: one point saved, none left. [types.ts](../src/db/types.ts) explains why the exclusive variant was avoided: it uses a second connection where the foreign keys setting does not apply.
+**P0 · Fixed in code, 22 Dec 2026. Not checked on a phone.** The app has one database connection, and expo-sqlite's `withTransactionAsync` runs on it. A GPS point [saved](../src/db/track-points.ts) while another transaction was open joined that transaction. The others are [downloading or importing a hike](../src/db/hikes.ts), [creating a post](../src/db/posts.ts) and [wiping an account](../src/db/account-data.ts). If that one rolled back, the point went too, although the save had reported success. Reproduced against the [test database](../src/db/__tests__/test-db.ts), a `node:sqlite` stand-in and not expo-sqlite on a phone: one point saved, none left.
 
-From reading expo-sqlite's source, not run: a second transaction started while one is open fails to begin, and its rollback undoes the first one.
+A second transaction started while one was open failed to begin, and its rollback undid the first one. Read in expo-sqlite's source and reproduced against the same stand-in.
 
-**Risk.** Recorded points disappear without an error. It should be rare.
+**Risk.** Recorded points disappeared without an error. It should have been rare.
 
-**Suggested change.** Send every transaction and the point insert through one queue in `src/db`, so a write waits for an open transaction to end.
+**Change.** Everything that uses the connection now [takes turns](../src/db/take-turns.ts), in the order it was asked for, and a whole transaction is one turn. Reads wait too, so a screen never shows half of a transaction. Inside a transaction, code uses the `tx` it is given. Using the outer database there would wait forever, so lint reports it, though it cannot see into helper functions. [types.ts](../src/db/types.ts) explains this, and why expo-sqlite's exclusive variant is still avoided: it uses a second connection where the foreign keys setting does not apply. A GPS save now waits for a download or import that is being written.
 
-**Check.** Open a transaction, save a point while it is open, then make the transaction fail. It fails if the point is gone. Make the test stand-in begin and roll back the way expo-sqlite does.
+**Check.** Done: [take-turns.test.ts](../src/db/__tests__/take-turns.test.ts) saves points while a transaction is open that then fails or succeeds, overlaps two transactions, and records during a download, an import, a post and an account wipe. The cases for lost points and overlapping transactions fail without the queue. The stand-in now begins and rolls back the way expo-sqlite does, but it is not expo-sqlite. Still to do: on a phone, record while past hikes download and while a large GPX file is imported, and confirm that no recorded points are missing and the screens stay responsive.
 
 [Roadmap milestone 1](ROADMAP.md#1-protect-data-and-accounts). Mobile task 51.3.
 

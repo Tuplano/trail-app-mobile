@@ -1,4 +1,4 @@
-import type { Db } from './types';
+import type { Db, Tx } from './types';
 
 /**
  * What an outbox item uploads. 'hike' = the hike, its points in chunks, then
@@ -64,7 +64,7 @@ export const OWNED_BY = `EXISTS (
  * and an item that is backing off after a failure keeps its retry time.
  */
 export async function enqueue(
-  db: Db,
+  db: Tx,
   kind: OutboxKind,
   entityId: string,
   now: number = Date.now(),

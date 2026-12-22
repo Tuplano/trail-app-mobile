@@ -62,26 +62,26 @@ export type NewPost = {
  */
 export async function createPost(db: Db, post: NewPost, now: number = Date.now()): Promise<string> {
   const id = uuidv7(now);
-  await db.withTransactionAsync(async () => {
-    await db.runAsync('INSERT INTO posts (id, hike_id, caption, created_at) VALUES (?, ?, ?, ?)', [
+  await db.withTransactionAsync(async (tx) => {
+    await tx.runAsync('INSERT INTO posts (id, hike_id, caption, created_at) VALUES (?, ?, ?, ?)', [
       id,
       post.hikeId,
       post.caption,
       now,
     ]);
     for (const [position, photo] of post.photos.entries()) {
-      await db.runAsync(
+      await tx.runAsync(
         `INSERT INTO post_photos (id, post_id, position, file_uri, content_type, size_bytes)
          VALUES (?, ?, ?, ?, ?, ?)`,
         [photo.id, id, position, photo.fileUri, photo.contentType, photo.sizeBytes],
       );
     }
-    const hike = await db.runAsync(
+    const hike = await tx.runAsync(
       'UPDATE hikes SET visibility = ?, client_updated_at = ? WHERE id = ?',
       [post.visibility, now, post.hikeId],
     );
     if (hike.changes === 0) throw new Error(`Hike ${post.hikeId} not found`);
-    await enqueue(db, 'post', id, now);
+    await enqueue(tx, 'post', id, now);
   });
   return id;
 }
