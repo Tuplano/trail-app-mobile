@@ -6,6 +6,7 @@ import type { OutboxItem } from '@/db/outbox';
 import { countTrackPoints, getTrackPoints } from '@/db/track-points';
 import type { Db } from '@/db/types';
 
+import { onlyAs } from './account-guard';
 import { GiveUpError, isPermanent } from './retry';
 import type { UploadProgress } from './sync-status-store';
 import { uploadImportedHike } from './upload-import';
@@ -39,18 +40,19 @@ export type ReportProgress = (progress: UploadProgress | null) => void;
  */
 async function sendPoints(
   db: Db,
-  hikeId: string,
+  hike: Hike,
   fromSeq: number,
   toSeq: number,
   onSent: (count: number) => void = () => {},
 ): Promise<void> {
   for (let seq = fromSeq; seq <= toSeq; ) {
     const limit = Math.min(POINTS_PER_CHUNK, toSeq - seq + 1);
-    const points = await getTrackPoints(db, hikeId, seq, limit);
+    const points = await getTrackPoints(db, hike.id, seq, limit);
     if (points.length === 0) return;
     const sent = await api.POST('/api/v1/hikes/{id}/points', {
-      params: { path: { id: hikeId } },
+      params: { path: { id: hike.id } },
       body: { points },
+      middleware: [onlyAs(hike.userId)],
     });
     if (!sent.data) throw toApiError(sent.error, sent.response);
     seq += points.length;
@@ -70,6 +72,7 @@ async function sendPoints(
  *
  * Every step is safe to repeat. Throws on failure: GiveUpError when retrying
  * can never work (the hike is marked 'failed'), anything else to retry later.
+ * Every request goes only while the hike's owner is signed in (see onlyAs).
  * `report` hears how many points the server has so far ("600 / 1,488").
  */
 export async function uploadHike(
@@ -83,29 +86,34 @@ export async function uploadHike(
   if (hike.source === 'imported') return uploadImportedHike(db, hike);
 
   const params = { path: { id: hike.id } };
+  const middleware = [onlyAs(hike.userId)];
   await setSyncStatus(db, hike.id, 'syncing');
   try {
-    const created = await api.PUT('/api/v1/hikes/{id}', { params, body: toUpsertBody(hike) });
+    const created = await api.PUT('/api/v1/hikes/{id}', {
+      params,
+      body: toUpsertBody(hike),
+      middleware,
+    });
     if (!created.data) throw toApiError(created.error, created.response);
 
-    const status = await api.GET('/api/v1/hikes/{id}/sync-status', { params });
+    const status = await api.GET('/api/v1/hikes/{id}/sync-status', { params, middleware });
     if (!status.data) throw toApiError(status.error, status.response);
     const totalPoints = await countTrackPoints(db, hike.id);
     const resumeFrom = (status.data.highestContinuousSeq ?? -1) + 1;
     // Counts from what the server already has, so a resumed upload doesn't start at 0.
     let sent = Math.min(resumeFrom, totalPoints);
     report({ hikeId: hike.id, sent, total: totalPoints });
-    await sendPoints(db, hike.id, resumeFrom, totalPoints - 1, (count) => {
+    await sendPoints(db, hike, resumeFrom, totalPoints - 1, (count) => {
       sent += count;
       report({ hikeId: hike.id, sent, total: totalPoints });
     });
 
     const finish = () =>
-      api.POST('/api/v1/hikes/{id}/finish', { params, body: { totalPoints } });
+      api.POST('/api/v1/hikes/{id}/finish', { params, body: { totalPoints }, middleware });
     let finished = await finish();
     const missing = (finished.error as ErrorBody | undefined)?.error.missingRanges;
     if (!finished.data && missing?.length) {
-      for (const range of missing) await sendPoints(db, hike.id, range.from, range.to);
+      for (const range of missing) await sendPoints(db, hike, range.from, range.to);
       finished = await finish();
     }
     if (!finished.data) throw toApiError(finished.error, finished.response);

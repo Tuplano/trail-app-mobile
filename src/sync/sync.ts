@@ -8,9 +8,9 @@ import { getSettings } from '@/db/settings';
 import type { Db } from '@/db/types';
 import { signedInUserId } from '@/features/auth/auth-store';
 
+import { AccountChangedError, assertSignedInAs, isAccountChange } from './account-guard';
 import { claimHikes } from './claim-hikes';
 import { downloadHikes } from './download-hikes';
-
 import { processOutbox, type UploadHandlers } from './process-outbox';
 import { loadSyncCounts, useSyncStatusStore } from './sync-status-store';
 import { fetchServerStats } from './server-stats';
@@ -71,6 +71,11 @@ const claimedFor = new Set<string>();
 /** Accounts whose past hikes are all on the phone, as far as this app run knows. */
 const downloadedFor = new Set<string>();
 
+/** Logs a step that failed, unless it only stopped because the account changed. */
+function warnUnlessSwitched(message: string, error: unknown, userId: string): void {
+  if (!isAccountChange(error, userId)) console.warn(message, error);
+}
+
 /**
  * Once per account each time the app starts: gives hikes saved before the
  * app recorded owners to this account, if the server says they're its own
@@ -83,7 +88,7 @@ async function claimOldHikes(userId: string): Promise<void> {
     await claimHikes(await getDb(), userId);
     claimedFor.add(userId);
   } catch (error) {
-    console.warn('Could not check older hikes with the server', error);
+    warnUnlessSwitched('Could not check older hikes with the server', error, userId);
   }
 }
 
@@ -92,7 +97,9 @@ async function refreshStatus(): Promise<void> {
   const userId = signedInUserId();
   if (!userId) return;
   try {
-    showStatus(await loadSyncCounts(await getDb(), userId));
+    const counts = await loadSyncCounts(await getDb(), userId);
+    // Don't show one account's counts to the next.
+    if (signedInUserId() === userId) showStatus(counts);
   } catch (error) {
     console.warn('Could not read the sync status', error);
   }
@@ -111,10 +118,11 @@ function clearRetryTimer(): void {
 async function refreshServerStats(userId: string): Promise<boolean> {
   try {
     const { updated, notReady } = await fetchServerStats(await getDb(), userId);
+    assertSignedInAs(userId);
     if (updated > 0) showStatus({ serverStatsAt: Date.now() });
     return notReady > 0;
   } catch (error) {
-    console.warn('Could not fetch final stats from the server', error);
+    warnUnlessSwitched('Could not fetch final stats from the server', error, userId);
     return false;
   }
 }
@@ -156,18 +164,63 @@ async function downloadPastHikes(userId: string): Promise<void> {
   if (downloadedFor.has(userId)) return;
   try {
     const { saved, remaining } = await downloadHikes(await getDb(), userId);
+    assertSignedInAs(userId);
     if (saved > 0) showStatus({ serverStatsAt: Date.now() }); // History re-reads
     if (remaining > 0) runAgain = true;
     else downloadedFor.add(userId);
   } catch (error) {
-    console.warn('Could not download past hikes', error);
+    warnUnlessSwitched('Could not download past hikes', error, userId);
+  }
+}
+
+/**
+ * One run for one account, each request signed as that account. Throws
+ * AccountChangedError as soon as a step ends with someone else (or nobody)
+ * signed in: the rest of the run would be for the wrong person.
+ */
+async function syncAccount(userId: string): Promise<void> {
+  await claimOldHikes(userId);
+  assertSignedInAs(userId);
+  await downloadPastHikes(userId);
+  assertSignedInAs(userId);
+  await refreshStatus(); // show what's about to upload
+  assertSignedInAs(userId);
+  showStatus({ syncing: true });
+  const run = await processOutbox(await getDb(), userId, HANDLERS);
+  if (__DEV__) console.info('Sync run', run);
+  assertSignedInAs(userId);
+  if (run.uploaded > 0) {
+    showStatus({ lastUploadAt: Date.now() });
+    serverStatsChecksLeft = SERVER_STATS_RECHECKS;
+  }
+  const stillProcessing = await refreshServerStats(userId);
+  assertSignedInAs(userId);
+  if (stillProcessing) scheduleServerStatsCheck();
+}
+
+/** One run for whoever is signed in, if the phone is online. Never throws. */
+async function runOnce(): Promise<void> {
+  try {
+    const state = await Network.getNetworkStateAsync();
+    const online = isOnline(state);
+    showStatus({ online, unmetered: online && isUnmetered(state) });
+    if (!online) return;
+    // Only the signed-in account's hikes and posts upload, as that account.
+    const userId = signedInUserId();
+    if (!userId) return;
+    await syncAccount(userId);
+    await scheduleRetry();
+  } catch (error) {
+    // The next account's own run follows; nothing went wrong.
+    if (!(error instanceof AccountChangedError)) console.warn('Sync failed', error);
   }
 }
 
 /**
  * Uploads what's waiting in the outbox, if the phone is online. Safe to call
  * often: while a run is going, calls just ask for one more run afterwards
- * (something may have been queued meanwhile), so only one run is ever active.
+ * (something may have been queued, or another account signed in, meanwhile),
+ * so only one run is ever active.
  */
 export function requestSync(): Promise<void> {
   if (running) {
@@ -175,36 +228,15 @@ export function requestSync(): Promise<void> {
     return running;
   }
   running = (async () => {
-    try {
-      do {
-        runAgain = false;
-        const state = await Network.getNetworkStateAsync();
-        const online = isOnline(state);
-        showStatus({ online, unmetered: online && isUnmetered(state) });
-        if (!online) return;
-        // Only the signed-in account's hikes and posts upload, as that account.
-        const userId = signedInUserId();
-        if (!userId) return;
-        await claimOldHikes(userId);
-        await downloadPastHikes(userId);
-        await refreshStatus(); // show what's about to upload
-        showStatus({ syncing: true });
-        const run = await processOutbox(await getDb(), userId, HANDLERS);
-        if (__DEV__) console.info('Sync run', run);
-        if (run.uploaded > 0) {
-          showStatus({ lastUploadAt: Date.now() });
-          serverStatsChecksLeft = SERVER_STATS_RECHECKS;
-        }
-        if (await refreshServerStats(userId)) scheduleServerStatsCheck();
-      } while (runAgain);
-      await scheduleRetry();
-    } catch (error) {
-      console.warn('Sync failed', error);
-    } finally {
-      running = null;
-      showStatus({ syncing: false });
-      await refreshStatus(); // also when offline, so Home shows what's waiting
-    }
+    // Nothing may wait between the last check of runAgain and clearing
+    // `running`: a sync asked for in between would never happen.
+    do {
+      runAgain = false;
+      await runOnce();
+    } while (runAgain);
+    running = null;
+    showStatus({ syncing: false });
+    await refreshStatus(); // also when offline, so Home shows what's waiting
   })();
   return running;
 }

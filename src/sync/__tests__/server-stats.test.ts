@@ -3,6 +3,7 @@ import { createHike, getHike, setHikeStatus, setSyncStatus } from '@/db/hikes';
 import { prepareDatabase } from '@/db/migrations';
 import { createTestDb } from '@/db/__tests__/test-db';
 import type { Db } from '@/db/types';
+import { useAuthStore } from '@/features/auth/auth-store';
 
 import { fetchServerStats, serverStatsOf } from '../server-stats';
 
@@ -35,7 +36,11 @@ async function freshDb() {
   return db;
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  // Sync only works for the account that is signed in.
+  useAuthStore.setState({ status: 'signedIn', user: { id: USER } as never, session: null });
+});
 
 describe('serverStatsOf', () => {
   it("takes the server's numbers once it has processed the hike", () => {
@@ -62,7 +67,10 @@ describe('fetchServerStats', () => {
     get.mockResolvedValue(answer(200, PROCESSED));
 
     expect(await fetchServerStats(db, USER)).toEqual({ updated: 1, notReady: 0 });
-    expect(get).toHaveBeenCalledWith('/api/v1/hikes/{id}', { params: { path: { id } } });
+    expect(get).toHaveBeenCalledWith('/api/v1/hikes/{id}', {
+      params: { path: { id } },
+      middleware: [expect.anything()], // only as this account
+    });
     expect(await getHike(db, id)).toMatchObject({ distanceM: 5120, statsSource: 'server' });
 
     // Done: it isn't asked about again.

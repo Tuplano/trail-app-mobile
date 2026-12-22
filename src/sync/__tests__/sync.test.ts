@@ -125,9 +125,47 @@ describe('requestSync', () => {
     await requestSync();
     expect(process).toHaveBeenCalledTimes(2);
   });
+
+  it('still does the run asked for during a run that fails', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    process.mockImplementationOnce(async () => {
+      void requestSync();
+      throw new Error('database locked');
+    });
+    await requestSync();
+    expect(process).toHaveBeenCalledTimes(2);
+  });
+
+  it('still does the run asked for while the last one winds down', async () => {
+    jest.mocked(Network.addNetworkStateListener).mockReturnValue({ remove: jest.fn() } as never);
+    jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() } as never);
+    // The last thing a run does is look up when to retry.
+    nextAttempt.mockImplementationOnce(async () => {
+      void requestSync();
+      return null;
+    });
+
+    const stop = startSync();
+    await new Promise((r) => setTimeout(r, 0));
+    stop();
+
+    expect(process).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('sync status', () => {
+  it("doesn't show one account's counts to the next", async () => {
+    netState.mockResolvedValue(offline);
+    waiting.mockImplementation(async () => {
+      useAuthStore.setState({ user: { id: 'user-2' } as never });
+      return { waiting: 5, backingOff: 0 };
+    });
+
+    await requestSync();
+
+    expect(status().waiting).toBe(0);
+  });
+
   it('shows uploading during a run, then the counts left afterwards', async () => {
     let seenDuringRun: unknown;
     process.mockImplementationOnce(async () => {

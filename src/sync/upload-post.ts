@@ -5,6 +5,7 @@ import type { OutboxItem } from '@/db/outbox';
 import { clearPhotoUploadKeys, getPost, setPhotoUploadKey, setPostSyncStatus } from '@/db/posts';
 import type { Db } from '@/db/types';
 
+import { assertSignedInAs, onlyAs } from './account-guard';
 import { deletePhotoFile, uploadPhotoFile } from './photo-files';
 import { GiveUpError, isPermanent, NotYetError } from './retry';
 import { toUpsertBody } from './upload-hike';
@@ -31,6 +32,7 @@ export class HikeNotUploadedError extends Error {
  * Every step is safe to repeat: the post's id is made on the phone, so
  * sending it twice returns the same post. Throws on failure: GiveUpError when
  * retrying can't help (the post is marked 'failed'), anything else to retry.
+ * Every request goes only while the hike's owner is signed in (see onlyAs).
  */
 export async function uploadPost(
   db: Db,
@@ -58,7 +60,12 @@ export async function uploadPost(
   await setPostSyncStatus(db, post.id, 'syncing');
   try {
     const params = { path: { id: hike.id } };
-    const saved = await api.PUT('/api/v1/hikes/{id}', { params, body: toUpsertBody(hike) });
+    const middleware = [onlyAs(hike.userId)];
+    const saved = await api.PUT('/api/v1/hikes/{id}', {
+      params,
+      body: toUpsertBody(hike),
+      middleware,
+    });
     if (!saved.data) throw toApiError(saved.error, saved.response);
 
     const photos: { id: string; key: string }[] = [];
@@ -67,8 +74,11 @@ export async function uploadPost(
       if (!key) {
         const link = await api.POST('/api/v1/uploads/presign', {
           body: { contentType: photo.contentType, sizeBytes: photo.sizeBytes },
+          middleware,
         });
         if (!link.data) throw toApiError(link.error, link.response);
+        // The link needs no token, but don't start a big upload after signing out.
+        assertSignedInAs(hike.userId);
         await uploadPhotoFile(photo.fileUri, link.data.uploadUrl, link.data.headers);
         key = link.data.key;
         await setPhotoUploadKey(db, photo.id, key);
@@ -78,6 +88,7 @@ export async function uploadPost(
 
     const created = await api.POST('/api/v1/posts', {
       body: { id: post.id, hikeId: hike.id, caption: post.caption, photos },
+      middleware,
     });
     if (!created.data) throw toApiError(created.error, created.response);
 

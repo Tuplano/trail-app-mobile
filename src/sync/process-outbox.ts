@@ -1,6 +1,8 @@
 import { getDueItems, markDone, markFailed, type OutboxItem, type OutboxKind } from '@/db/outbox';
 import type { Db } from '@/db/types';
+import { signedInUserId } from '@/features/auth/auth-store';
 
+import { isAccountChange } from './account-guard';
 import { GiveUpError, NotYetError, retryDelayMs } from './retry';
 
 /**
@@ -23,6 +25,9 @@ export type OutboxRun = { uploaded: number; failed: number; gaveUp: number; skip
  * handler for its kind. Success removes it; a failure schedules a retry,
  * waiting longer after each failure (see retryDelayMs); giving up removes it.
  * One failure doesn't stop the rest (a bad item mustn't block good ones).
+ *
+ * Stops as soon as the account is no longer signed in. What's left stays
+ * queued exactly as it was, for when that account signs in again.
  */
 export async function processOutbox(
   db: Db,
@@ -39,6 +44,7 @@ export async function processOutbox(
     if (items.length === 0) return run;
 
     for (const item of items) {
+      if (signedInUserId() !== userId) return run;
       seen.add(item.id);
       const upload = handlers[item.kind];
       if (!upload) {
@@ -58,6 +64,8 @@ export async function processOutbox(
           console.warn(`Gave up uploading ${item.kind} ${item.entityId}`, error.reason);
           await markDone(db, item.id);
           run.gaveUp++;
+        } else if (isAccountChange(error, userId)) {
+          return run; // not a failed try: no attempt counted, no wait
         } else {
           const retryAt = now() + retryDelayMs(item.attempts);
           await markFailed(db, item.id, describe(error), retryAt);

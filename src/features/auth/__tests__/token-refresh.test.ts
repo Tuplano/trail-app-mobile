@@ -189,4 +189,59 @@ describe('token refresh', () => {
     expect(response.status).toBe(401);
     expect(useAuthStore.getState()).toMatchObject({ status: 'signedIn', session: tokens(1) });
   });
+
+  describe('when someone else signs in meanwhile', () => {
+    const other: User = { ...user, id: '0190a3c4-0000-7000-8000-000000000002', username: 'jo' };
+    const signInOther = async () => {
+      await useAuthStore.getState().clear();
+      await useAuthStore.getState().signIn({ ...tokens(7), user: other });
+    };
+    /** Does `action` while the first request to `path` is on its way. */
+    const during = (path: string, action: () => Promise<void>) => {
+      let done = false;
+      globalThis.fetch = (async (request: Request) => {
+        const reply = await fakeFetch(request);
+        if (!done && new URL(request.url).pathname === path) {
+          done = true;
+          await action();
+        }
+        return reply;
+      }) as unknown as typeof fetch;
+    };
+
+    it("doesn't replay the request as them or refresh their session", async () => {
+      validToken = 'access-7'; // only the new account's token works
+      during('/api/v1/me', signInOther);
+
+      const { data, response } = await api.GET('/api/v1/me');
+
+      expect(data).toBeUndefined();
+      expect(response.status).toBe(401);
+      expect(calls).toEqual(['/api/v1/me Bearer access-1']);
+      expect(useAuthStore.getState()).toMatchObject({ user: other, session: tokens(7) });
+    });
+
+    it("doesn't replay the request when the switch is during the refresh", async () => {
+      validToken = 'access-2';
+      during('/api/v1/auth/refresh', signInOther);
+
+      const { response } = await api.GET('/api/v1/me');
+
+      expect(response.status).toBe(401);
+      expect(calls).toEqual(['/api/v1/me Bearer access-1', '/api/v1/auth/refresh -']);
+    });
+
+    it('replays with the new token when the same account signed in again', async () => {
+      validToken = 'access-3';
+      during('/api/v1/me', async () => {
+        await useAuthStore.getState().clear();
+        await useAuthStore.getState().signIn({ ...tokens(3), user });
+      });
+
+      const { data } = await api.GET('/api/v1/me');
+
+      expect(data?.username).toBe('maya');
+      expect(calls).toEqual(['/api/v1/me Bearer access-1', '/api/v1/me Bearer access-3']);
+    });
+  });
 });

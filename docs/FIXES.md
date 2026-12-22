@@ -20,18 +20,19 @@ The findings come from a source review of commit `869ac30` and static checks on 
 
 ## F02 Uploads after an account switch
 
-**P0 · Open.** A sync run keeps going after sign-out. [sync.ts](../src/sync/sync.ts) reads the user ID once and [processOutbox](../src/sync/process-outbox.ts) works through that account's items, but each request takes whatever token the store holds at that moment, see [auth-middleware.ts](../src/features/auth/auth-middleware.ts). Reproduced in a test: user A had two hikes queued, A signed out and B signed in while a request was in flight, and the second hike's create, points and finish all went with B's token.
+**P0 · Fixed in code, 22 Dec 2026. Not checked on a phone.** A sync run kept going after sign-out. [sync.ts](../src/sync/sync.ts) read the user ID once and [processOutbox](../src/sync/process-outbox.ts) worked through that account's items, but each request took whatever token the store held at that moment, see [auth-middleware.ts](../src/features/auth/auth-middleware.ts). Reproduced in a test: user A had two hikes queued, A signed out and B signed in while a request was in flight, and the rest of A's requests went with B's token.
 
-From reading the code, not run:
+From reading the code, not run against the server:
 
 - Hike IDs are made on the phone, so the server would create A's hike in B's account. A hike partly uploaded already would instead get a 404, which marks it Failed.
-- [Downloading past hikes](../src/sync/download-hikes.ts) uses the same captured ID. If the switch lands before the server's list is read, B's hikes could be saved as A's.
+- [Downloading past hikes](../src/sync/download-hikes.ts) used the same captured ID. If the switch landed before the server's list was read, B's hikes could be saved as A's.
+- Any request that got a 401, not only a sync request, was sent again with whatever token was current, so A's could go out as B's.
 
-**Risk.** One person's route ends up in another person's account. The window is narrow.
+**Risk.** One person's route ended up in another person's account. The window was narrow.
 
-**Suggested change.** Tie a run to one session. Stop it when the account changes, and refuse to send a request whose account is not the one the run started for.
+**Change.** Every request in a sync run checks, after it is signed and just before it is sent, that the account it is for is still the one signed in (see [account-guard.ts](../src/sync/account-guard.ts)). If not, the run stops and the queue stays as it was, with no failed try counted. A run asked for by the next account follows. A request that got a 401 is sent again only while the account that sent it is still signed in. A request already on its way when A signs out is not cancelled; it carries A's token. A token refresh that finishes after a switch can still leave the wrong token in the store, see [F03](#f03-late-token-refresh).
 
-**Check.** A test with two queued hikes that switches accounts while the first request is held. It fails if any later request carries the new account's token.
+**Check.** Done: [account-switch.test.ts](../src/sync/__tests__/account-switch.test.ts) switches accounts, or only signs out, during each request of a hike upload, and also during post, GPX import and download requests. It expects no later request, an unchanged queue, and an upload once A is back. [token-refresh.test.ts](../src/features/auth/__tests__/token-refresh.test.ts) covers the 401. Both fail on the old code. Still to do: on a phone, sign out during a long upload, sign in as another test account, and confirm the hike appears only in the first account after signing back in to it.
 
 [Roadmap milestone 1](ROADMAP.md#1-protect-data-and-accounts). Mobile task 51.1.
 

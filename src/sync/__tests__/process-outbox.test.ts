@@ -2,6 +2,7 @@ import { prepareDatabase } from '@/db/migrations';
 import { countPending, enqueue, getDueItems, type OutboxItem } from '@/db/outbox';
 import { createTestDb } from '@/db/__tests__/test-db';
 import type { Db } from '@/db/types';
+import { useAuthStore } from '@/features/auth/auth-store';
 
 import { processOutbox } from '../process-outbox';
 import { GiveUpError, NotYetError, retryDelayMs } from '../retry';
@@ -29,6 +30,11 @@ async function enqueueHike(db: Db, id: string, at: number) {
 
 const clock = (t: number) => () => t;
 const nothing = { uploaded: 0, failed: 0, gaveUp: 0, skipped: 0 };
+
+beforeEach(() => {
+  // Sync only works for the account that is signed in.
+  useAuthStore.setState({ status: 'signedIn', user: { id: USER } as never, session: null });
+});
 
 describe('processOutbox', () => {
   it('uploads due items and removes them from the queue', async () => {

@@ -6,6 +6,7 @@ import { createPost, getPost, listUnsentPosts } from '@/db/posts';
 import { createTestDb } from '@/db/__tests__/test-db';
 import { addTrackPoints, type TrackPoint } from '@/db/track-points';
 import type { Db } from '@/db/types';
+import { useAuthStore } from '@/features/auth/auth-store';
 import { unsentNotInFeed } from '@/features/feed/feed-cache';
 
 import { uploadPhotoFile } from '../photo-files';
@@ -206,6 +207,8 @@ async function expectPostedOnce(db: Db, postId: string, hikeId: string) {
 }
 
 beforeEach(() => {
+  // Sync only works for the account that is signed in.
+  useAuthStore.setState({ status: 'signedIn', user: { id: USER } as never, session: null });
   jest.clearAllMocks();
   clock = Date.UTC(2026, 10, 9, 6, 0, 0);
   links = 0;

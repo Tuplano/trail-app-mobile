@@ -5,6 +5,7 @@ import { countPending, enqueueUnsyncedHikes, getNextAttemptAt, makeAllDue } from
 import { createTestDb } from '@/db/__tests__/test-db';
 import { addTrackPoints, countTrackPoints, getTrackPoints, type TrackPoint } from '@/db/track-points';
 import type { Db } from '@/db/types';
+import { useAuthStore } from '@/features/auth/auth-store';
 
 import { processOutbox } from '../process-outbox';
 import { FIRST_RETRY_MS } from '../retry';
@@ -156,6 +157,8 @@ async function expectServerMatchesPhone(db: Db, hikeId: string) {
 const resent = () => server.sent.filter((seq, i) => server.sent.indexOf(seq) !== i);
 
 beforeEach(() => {
+  // Sync only works for the account that is signed in.
+  useAuthStore.setState({ status: 'signedIn', user: { id: USER } as never, session: null });
   clock = 1_000_000;
   server = {
     hikeExists: false,

@@ -1,6 +1,6 @@
 import type { Middleware } from 'openapi-fetch';
 
-import { useAuthStore } from './auth-store';
+import { signedInUserId, useAuthStore } from './auth-store';
 import { refreshSession } from './refresh-session';
 
 /** Login, register, refresh, and logout don't take an access token. */
@@ -39,26 +39,31 @@ async function errorCode(response: Response): Promise<string | null> {
   }
 }
 
-/** A copy of each sent request (bodies can only be read once) and the token it used. */
-const sent = new Map<string, { retry: Request; token: string }>();
+/**
+ * For each sent request: a copy (bodies can only be read once), and the token
+ * and account it was sent with. Weak, so an entry goes away with its request,
+ * also when that request never gets an answer or is stopped before it's sent.
+ */
+const sent = new WeakMap<Request, { retry: Request; token: string; userId: string | null }>();
 
 /**
  * Adds the access token to every request. On a 401 it refreshes the session
- * once and replays the request with the new token.
+ * once and replays the request with the new token, but only while the account
+ * that sent it is still signed in: one account's request must never go out as
+ * another's.
  */
 export const authMiddleware: Middleware = {
-  onRequest({ request, schemaPath, id }) {
+  onRequest({ request, schemaPath }) {
     const token = useAuthStore.getState().session?.accessToken;
     if (!token || isAuthRoute(schemaPath)) return undefined;
 
     request.headers.set('Authorization', `Bearer ${token}`);
-    sent.set(id, { retry: request.clone(), token });
+    sent.set(request, { retry: request.clone(), token, userId: signedInUserId() });
     return request;
   },
 
-  async onResponse({ response, id }) {
-    const entry = sent.get(id);
-    sent.delete(id);
+  async onResponse({ request, response }) {
+    const entry = sent.get(request);
     if (response.status !== 401 || !entry) return undefined;
 
     // Read once here (expo/fetch bodies can't be read twice), then hand back this copy.
@@ -66,6 +71,10 @@ export const authMiddleware: Middleware = {
     // A wrong password typed to confirm something (deleting the account) is a
     // 401 too, but the session is fine: refreshing would only send it again.
     if (CONFIRM_FAILURES.has((await errorCode(original)) ?? '')) return original;
+
+    // Someone else signed in meanwhile (or nobody): this 401 isn't about their
+    // session, so don't refresh it, and don't send this request as them.
+    if (signedInUserId() !== entry.userId) return original;
 
     // If the token changed while this request was in flight, another request
     // already refreshed, so just retry. Otherwise refresh first.
@@ -76,13 +85,11 @@ export const authMiddleware: Middleware = {
       if (result !== 'refreshed') return original;
     }
 
+    // The account can also change while the refresh is under way.
+    if (signedInUserId() !== entry.userId) return original;
     const newToken = useAuthStore.getState().session?.accessToken;
     if (!newToken) return original;
     entry.retry.headers.set('Authorization', `Bearer ${newToken}`);
     return asResponse(await fetch(entry.retry));
-  },
-
-  onError({ id }) {
-    sent.delete(id);
   },
 };

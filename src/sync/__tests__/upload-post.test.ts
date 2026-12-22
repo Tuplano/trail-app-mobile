@@ -5,6 +5,7 @@ import { prepareDatabase } from '@/db/migrations';
 import type { OutboxItem } from '@/db/outbox';
 import { createPost, getPost } from '@/db/posts';
 import { createTestDb } from '@/db/__tests__/test-db';
+import { useAuthStore } from '@/features/auth/auth-store';
 
 import { deletePhotoFile, uploadPhotoFile } from '../photo-files';
 import { GiveUpError, NotYetError } from '../retry';
@@ -73,6 +74,8 @@ async function sharedHike(hikeSync: 'pending' | 'synced' | 'failed' = 'synced') 
 
 let links = 0;
 beforeEach(() => {
+  // Sync only works for the account that is signed in.
+  useAuthStore.setState({ status: 'signedIn', user: { id: USER } as never, session: null });
   jest.clearAllMocks();
   links = 0;
   put.mockResolvedValue(ok());
@@ -101,6 +104,7 @@ describe('uploadPost', () => {
     expect(put).toHaveBeenCalledWith('/api/v1/hikes/{id}', {
       params: { path: { id: hikeId } },
       body: expect.objectContaining({ visibility: 'public' }),
+      middleware: [expect.anything()], // only as the hike's owner
     });
     expect(presigns()).toEqual([
       ['/api/v1/uploads/presign', { contentType: 'image/jpeg', sizeBytes: 1234 }],

@@ -8,6 +8,7 @@ import { APP_VERSION, APP_VERSION_HEADER, noteUpdateRequired } from '@/features/
 import { useAuthStore } from '@/features/auth/auth-store';
 import { refreshSession } from '@/features/auth/refresh-session';
 
+import { assertSignedInAs } from './account-guard';
 import { GiveUpError, isPermanent } from './retry';
 
 /** Sends an imported hike's GPX file to the API; throws ApiError (or a network error) on failure. */
@@ -57,7 +58,8 @@ export async function uploadImportedHike(
 /**
  * The request itself. It's multipart (a file), which the typed API client
  * doesn't send, so it goes through fetch directly, signed like the client
- * signs requests, with one session refresh on a 401.
+ * signs requests, with one session refresh on a 401. Like the client's
+ * requests, it goes only while the hike's owner is signed in.
  */
 const sendImportFile: SendImport = async (hike) => {
   const file = new File(hike.importFileUri);
@@ -71,6 +73,8 @@ const sendImportFile: SendImport = async (hike) => {
     form.append('file', file as unknown as Blob);
     if (hike.title) form.append('title', hike.title);
     form.append('visibility', hike.visibility);
+    // Checked in the same step that reads the token, so it's the owner's token.
+    assertSignedInAs(hike.userId);
     const token = useAuthStore.getState().session?.accessToken;
     return fetch(`${env.apiUrl}/api/v1/hikes/${hike.id}/import`, {
       method: 'PUT',
@@ -84,8 +88,10 @@ const sendImportFile: SendImport = async (hike) => {
 
   let response = await attempt();
   noteUpdateRequired(response);
-  if (response.status === 401 && (await refreshSession()) === 'refreshed') {
-    response = await attempt();
+  if (response.status === 401) {
+    // Another account's session has nothing to do with this 401: leave it alone.
+    assertSignedInAs(hike.userId);
+    if ((await refreshSession()) === 'refreshed') response = await attempt();
   }
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null);

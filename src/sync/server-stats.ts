@@ -4,6 +4,8 @@ import type { components } from '@/api/schema';
 import { listHikesAwaitingServerStats, saveServerStats, type ServerStats } from '@/db/hikes';
 import type { Db } from '@/db/types';
 
+import { assertSignedInAs, onlyAs } from './account-guard';
+
 type ServerHike = Pick<
   components['schemas']['HikeDto'],
   'status' | 'distanceM' | 'movingTimeS' | 'elevationGainM'
@@ -32,8 +34,8 @@ export function serverStatsOf(hike: ServerHike): ServerStats | null {
  *
  * Returns how many hikes got their final numbers, and how many the server
  * hasn't processed yet (worth asking again shortly). A hike the server
- * doesn't know (deleted there) is skipped. Throws on a network failure; the
- * next sync run asks again.
+ * doesn't know (deleted there) is skipped. Throws on a network failure, or
+ * when `userId` is no longer signed in; the next sync run asks again.
  */
 export async function fetchServerStats(
   db: Db,
@@ -44,6 +46,7 @@ export async function fetchServerStats(
   for (const id of await listHikesAwaitingServerStats(db, userId)) {
     const { data, error, response } = await api.GET('/api/v1/hikes/{id}', {
       params: { path: { id } },
+      middleware: [onlyAs(userId)],
     });
     if (!data) {
       if (response.status === 404) continue;
@@ -51,6 +54,7 @@ export async function fetchServerStats(
     }
     const stats = serverStatsOf(data);
     if (stats) {
+      assertSignedInAs(userId);
       await saveServerStats(db, id, stats);
       updated++;
     } else {

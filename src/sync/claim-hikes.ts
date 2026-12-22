@@ -3,6 +3,8 @@ import { toApiError } from '@/api/errors';
 import { listUnownedHikes, setHikeOwner } from '@/db/hikes';
 import type { Db } from '@/db/types';
 
+import { assertSignedInAs, onlyAs } from './account-guard';
+
 /** What the server said when asked about one hike. */
 export type HikeLookup =
   | { status: 'found'; ownerId: string }
@@ -30,7 +32,8 @@ export function ownerVerdict(lookup: HikeLookup, userId: string): 'yes' | 'no' |
  *
  * Hikes that turn out to be another account's keep no owner here, so that
  * account claims them when it signs in. Returns how many were claimed.
- * Throws on a network failure; the next sync run carries on.
+ * Throws on a network failure, or when `userId` is no longer signed in; the
+ * next sync run carries on.
  */
 export async function claimHikes(db: Db, userId: string): Promise<number> {
   const mine: string[] = [];
@@ -38,6 +41,7 @@ export async function claimHikes(db: Db, userId: string): Promise<number> {
     if (!uploaded) continue;
     const { data, error, response } = await api.GET('/api/v1/hikes/{id}', {
       params: { path: { id } },
+      middleware: [onlyAs(userId)],
     });
     let lookup: HikeLookup;
     if (data) lookup = { status: 'found', ownerId: data.userId };
@@ -45,6 +49,7 @@ export async function claimHikes(db: Db, userId: string): Promise<number> {
     else throw toApiError(error, response);
     if (ownerVerdict(lookup, userId) === 'yes') mine.push(id);
   }
+  assertSignedInAs(userId);
   await setHikeOwner(db, mine, userId);
   return mine.length;
 }

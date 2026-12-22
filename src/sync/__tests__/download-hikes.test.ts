@@ -5,6 +5,7 @@ import { prepareDatabase } from '@/db/migrations';
 import { countPending, enqueueUnsyncedHikes } from '@/db/outbox';
 import { createTestDb } from '@/db/__tests__/test-db';
 import { getTrackPath } from '@/db/track-points';
+import { useAuthStore } from '@/features/auth/auth-store';
 import { toGpx } from '@/features/gpx/gpx';
 
 import { downloadHikes, hikesToDownload, pointsFromGpx, toDownloadedHike } from '../download-hikes';
@@ -80,7 +81,11 @@ async function freshDb() {
   return db;
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  // Sync only works for the account that is signed in.
+  useAuthStore.setState({ status: 'signedIn', user: { id: USER } as never, session: null });
+});
 
 describe('hikesToDownload', () => {
   it("picks finished hikes with a route the phone doesn't have, oldest first", () => {

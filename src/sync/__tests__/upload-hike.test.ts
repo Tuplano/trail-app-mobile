@@ -5,6 +5,7 @@ import { prepareDatabase } from '@/db/migrations';
 import type { OutboxItem } from '@/db/outbox';
 import { createTestDb } from '@/db/__tests__/test-db';
 import { addTrackPoints } from '@/db/track-points';
+import { useAuthStore } from '@/features/auth/auth-store';
 
 import { GiveUpError } from '../retry';
 import { POINTS_PER_CHUNK, toUpsertBody, uploadHike } from '../upload-hike';
@@ -77,6 +78,8 @@ const syncStatus = async (db: Awaited<ReturnType<typeof finishedHike>>['db'], id
   (await getHike(db, id))!.syncStatus;
 
 beforeEach(() => {
+  // Sync only works for the account that is signed in.
+  useAuthStore.setState({ status: 'signedIn', user: { id: USER } as never, session: null });
   jest.clearAllMocks();
   put.mockResolvedValue(ok());
   serverHas(null);
@@ -106,6 +109,7 @@ describe('uploadHike', () => {
     expect(put).toHaveBeenCalledWith('/api/v1/hikes/{id}', {
       params: { path: { id: hike.id } },
       body: expect.objectContaining({ visibility: 'private' }),
+      middleware: [expect.anything()], // only as the hike's owner
     });
     expect(sentRanges()).toEqual([
       [0, POINTS_PER_CHUNK - 1],

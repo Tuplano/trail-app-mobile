@@ -11,6 +11,7 @@ import type { Db } from '@/db/types';
 import { parseGpx, type GpxPoint } from '@/features/gpx/gpx';
 import { computeStats } from '@/tracking/hike-stats';
 
+import { assertSignedInAs, onlyAs } from './account-guard';
 import { serverStatsOf } from './server-stats';
 
 /** A hike as GET /hikes lists it: the hike plus its post's id, if shared. */
@@ -88,13 +89,14 @@ export function toDownloadedHike(
   };
 }
 
-/** Every hike of the signed-in account on the server, following the pages. */
-async function listServerHikes(): Promise<ServerHike[]> {
+/** Every hike of the account on the server, following the pages. */
+async function listServerHikes(userId: string): Promise<ServerHike[]> {
   const all: ServerHike[] = [];
   let cursor: string | undefined;
   do {
     const { data, error, response } = await api.GET('/api/v1/hikes', {
       params: { query: { cursor, limit: PAGE_SIZE } },
+      middleware: [onlyAs(userId)],
     });
     if (!data) throw toApiError(error, response);
     all.push(...data.items);
@@ -111,19 +113,22 @@ async function listServerHikes(): Promise<ServerHike[]> {
  * At most `limit` routes are downloaded per call, so one sync run stays
  * short; `remaining` says how many are left for the next. A hike the server
  * no longer has is skipped. Throws on a network failure; the next run
- * carries on where this one stopped.
+ * carries on where this one stopped. Also throws (AccountChangedError) as
+ * soon as `userId` is no longer signed in, so nobody else's hikes are saved
+ * as theirs.
  */
 export async function downloadHikes(
   db: Db,
   userId: string,
   limit = 10,
 ): Promise<{ saved: number; remaining: number }> {
-  const missing = hikesToDownload(await listServerHikes(), await listHikeIds(db));
+  const missing = hikesToDownload(await listServerHikes(userId), await listHikeIds(db));
   let saved = 0;
   for (const hike of missing.slice(0, limit)) {
     const { data, error, response } = await api.GET('/api/v1/hikes/{id}/gpx', {
       params: { path: { id: hike.id } },
       parseAs: 'text',
+      middleware: [onlyAs(userId)],
     });
     if (data === undefined) {
       if (response.status === 404) continue; // deleted meanwhile
@@ -131,6 +136,9 @@ export async function downloadHikes(
     }
     const points = pointsFromGpx(parseGpx(data).points);
     if (points.length === 0) continue; // nothing to show in History
+    // Signed out while it downloaded: the account's data may just have been
+    // deleted from this phone, so don't put a hike back.
+    assertSignedInAs(userId);
     await saveDownloadedHike(db, toDownloadedHike(hike, points, userId));
     saved++;
   }

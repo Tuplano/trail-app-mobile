@@ -4,6 +4,7 @@ import { prepareDatabase } from '@/db/migrations';
 import { createTestDb } from '@/db/__tests__/test-db';
 import { addTrackPoints } from '@/db/track-points';
 import type { Db } from '@/db/types';
+import { useAuthStore } from '@/features/auth/auth-store';
 
 import { claimHikes, ownerVerdict } from '../claim-hikes';
 
@@ -33,7 +34,11 @@ async function oldHike(db: Db, id: string, syncStatus: 'synced' | 'pending', sta
   await addTrackPoints(db, id, [{ recordedAt: startedAt, lat: 14.6, lng: 121.0 }]);
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  // Sync only works for the account that is signed in.
+  useAuthStore.setState({ status: 'signedIn', user: { id: ME } as never, session: null });
+});
 
 describe('ownerVerdict', () => {
   it("is yes only for the server's own owner", () => {
@@ -75,6 +80,7 @@ describe('claimHikes', () => {
     get.mockResolvedValue(answer(200, { userId: SOMEONE_ELSE }));
 
     expect(await claimHikes(db, ME)).toBe(0);
+    useAuthStore.setState({ user: { id: SOMEONE_ELSE } as never });
     expect(await claimHikes(db, SOMEONE_ELSE)).toBe(1);
     expect((await listFinishedHikes(db, SOMEONE_ELSE)).map((h) => h.id)).toEqual(['theirs']);
   });
