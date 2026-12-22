@@ -29,7 +29,7 @@ async function enqueueHike(db: Db, id: string, at: number) {
 }
 
 const clock = (t: number) => () => t;
-const nothing = { uploaded: 0, deleted: 0, failed: 0, gaveUp: 0, skipped: 0 };
+const nothing = { uploaded: 0, deleted: 0, changed: 0, failed: 0, gaveUp: 0, skipped: 0 };
 
 beforeEach(() => {
   // Sync only works for the account that is signed in.
@@ -60,7 +60,7 @@ describe('processOutbox', () => {
 
     const run = await processOutbox(db, USER, { hike: upload }, clock(2000));
 
-    expect(run).toEqual({ ...nothing, uploaded: 1, deleted: 0, failed: 1 });
+    expect(run).toEqual({ ...nothing, uploaded: 1, deleted: 0, changed: 0, failed: 1 });
     expect(await getDueItems(db, USER, 2000)).toEqual([]); // waiting to retry
     expect(await getDueItems(db, USER, 2000 + retryDelayMs(0))).toEqual([
       expect.objectContaining({ entityId: 'bad', attempts: 1, lastError: 'Server error 500' }),
@@ -131,6 +131,23 @@ describe('processOutbox', () => {
         lastError: null,
       }),
     ]);
+  });
+
+  it('looks again at an item that must wait, once another has left the queue', async () => {
+    const db = await freshDb();
+    await enqueueHike(db, 'waits', 1000);
+    await enqueueHike(db, 'first', 1001);
+    const order: string[] = [];
+    const upload = jest.fn(async (_db: Db, item: OutboxItem) => {
+      if (item.entityId === 'waits' && !order.includes('first')) throw new NotYetError('Wait');
+      order.push(item.entityId);
+    });
+
+    const run = await processOutbox(db, USER, { hike: upload }, clock(2000));
+
+    expect(order).toEqual(['first', 'waits']);
+    expect(run).toEqual({ ...nothing, uploaded: 2 });
+    expect(upload).toHaveBeenCalledTimes(3);
   });
 
   it('skips items that are not due yet', async () => {

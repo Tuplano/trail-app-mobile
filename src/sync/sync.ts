@@ -16,7 +16,9 @@ import { loadSyncCounts, useSyncStatusStore } from './sync-status-store';
 import { fetchServerStats } from './server-stats';
 import { uploadHike } from './upload-hike';
 import { uploadHikeDelete } from './upload-hike-delete';
+import { uploadHikeEdit } from './upload-hike-edit';
 import { uploadPost } from './upload-post';
+import { uploadPostDelete } from './upload-post-delete';
 
 /** What uploads each kind of outbox item. */
 const HANDLERS: UploadHandlers = {
@@ -27,6 +29,8 @@ const HANDLERS: UploadHandlers = {
     ),
   post: (db, item) => uploadPost(db, item, () => photosAllowedNow(db)),
   hike_delete: uploadHikeDelete,
+  post_delete: uploadPostDelete,
+  hike_edit: uploadHikeEdit,
 };
 
 /**
@@ -148,8 +152,8 @@ async function scheduleRetry(): Promise<void> {
   clearRetryTimer();
   const userId = signedInUserId();
   if (!started || !userId) return;
-  const next = await getNextAttemptAt(await getDb(), userId);
-  // Nothing waiting, or only items no handler can upload yet (already due).
+  // Items due already but not sent are waiting for something else, not for a time.
+  const next = await getNextAttemptAt(await getDb(), userId, Date.now());
   if (next == null || next <= Date.now()) return;
   retryTimer = setTimeout(() => {
     retryTimer = null;
@@ -196,6 +200,7 @@ async function syncAccount(userId: string): Promise<void> {
     serverStatsChecksLeft = SERVER_STATS_RECHECKS;
   }
   if (run.deleted > 0) showStatus({ lastDeleteAt: Date.now() });
+  if (run.changed > 0) showStatus({ lastChangeAt: Date.now() });
   const stillProcessing = await refreshServerStats(userId);
   assertSignedInAs(userId);
   if (stillProcessing) scheduleServerStatsCheck();

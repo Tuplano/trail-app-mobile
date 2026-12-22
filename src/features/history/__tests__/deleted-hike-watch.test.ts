@@ -41,6 +41,18 @@ it('reloads posts at once, and XP and badges after the server had time to redo t
   expect(outdated(REWARDS)).toEqual([true, true, true]);
 });
 
+it('reloads only posts after a post was deleted or a hike edited there', () => {
+  update({ lastChangeAt: 1 });
+  expect(outdated(POSTS)).toEqual([true, true, true]);
+  jest.advanceTimersByTime(60_000);
+  expect(outdated(REWARDS)).toEqual([false, false, false]);
+
+  load();
+  update({ lastUploadAt: 5 }); // something else changed
+  update(INITIAL_SYNC_SNAPSHOT);
+  expect(outdated(POSTS)).toEqual([false, false, false]);
+});
+
 it('does nothing after an upload, when the session ends, or once stopped', () => {
   update({ lastUploadAt: 1 });
   update({ lastDeleteAt: 1 });

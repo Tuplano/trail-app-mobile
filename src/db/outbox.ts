@@ -5,9 +5,11 @@ import type { Db, Tx } from './types';
  * finish (see the API's /hikes endpoints). 'post' = a shared hike: its
  * visibility, its photos, then the post (see sync/upload-post.ts).
  * 'hike_delete' = a hike deleted on the phone, to delete on the server too
- * (see sync/upload-hike-delete.ts).
+ * (see sync/upload-hike-delete.ts). 'post_delete' = the same for a post whose
+ * hike stays (see sync/upload-post-delete.ts). 'hike_edit' = a new name for a
+ * hike or who can see it (see sync/upload-hike-edit.ts).
  */
-export type OutboxKind = 'hike' | 'post' | 'hike_delete';
+export type OutboxKind = 'hike' | 'post' | 'hike_delete' | 'post_delete' | 'hike_edit';
 
 /** One thing waiting to be uploaded. Times are epoch milliseconds. */
 export type OutboxItem = {
@@ -47,17 +49,20 @@ function toItem(row: OutboxRow): OutboxItem {
 
 /**
  * "This outbox row belongs to the account given as the next `?` parameter":
- * a 'hike' item's hike, or a 'post' item's post's hike, has that owner. The
- * owner lives on the hike only, so it can't disagree between tables; once the
- * hike is deleted, on its hike_deletions row. Other accounts' items stay
+ * a 'hike' or 'hike_edit' item's hike, or a 'post' item's post's hike, has that
+ * owner. The owner lives on the hike only, so it can't disagree between tables;
+ * for a deleted hike or post, on its hike_deletions or post_deletions row. Other accounts' items stay
  * queued, untouched, until their owner signs in again.
  */
 export const OWNED_BY = `? = CASE outbox.kind
   WHEN 'hike' THEN (SELECT h.user_id FROM hikes h WHERE h.id = outbox.entity_id)
+  WHEN 'hike_edit' THEN (SELECT h.user_id FROM hikes h WHERE h.id = outbox.entity_id)
   WHEN 'post' THEN (SELECT h.user_id FROM posts p JOIN hikes h ON h.id = p.hike_id
                     WHERE p.id = outbox.entity_id)
   WHEN 'hike_delete' THEN (SELECT d.user_id FROM hike_deletions d
                            WHERE d.hike_id = outbox.entity_id)
+  WHEN 'post_delete' THEN (SELECT d.user_id FROM post_deletions d
+                           WHERE d.post_id = outbox.entity_id)
 END`;
 
 /**
@@ -125,11 +130,20 @@ export async function getDueItems(
   return rows.map(toItem);
 }
 
-/** When the account's soonest waiting item is next due, or null if it has none. */
-export async function getNextAttemptAt(db: Db, userId: string): Promise<number | null> {
+/**
+ * When the account's soonest waiting item is next due, or null if it has
+ * none. With `after`, only items due later than that count: one that is due
+ * already but must wait for another (an edit for its hike's upload) would
+ * otherwise hide when that other one is due.
+ */
+export async function getNextAttemptAt(
+  db: Db,
+  userId: string,
+  after = -1,
+): Promise<number | null> {
   const row = await db.getFirstAsync<{ next: number | null }>(
-    `SELECT MIN(next_attempt_at) AS next FROM outbox WHERE ${OWNED_BY}`,
-    [userId],
+    `SELECT MIN(next_attempt_at) AS next FROM outbox WHERE next_attempt_at > ? AND ${OWNED_BY}`,
+    [after, userId],
   );
   return row?.next ?? null;
 }

@@ -1,10 +1,15 @@
 import {
+  canDeleteComment,
   feedPosts,
   type FeedPost,
+  hasComment,
   hasProcessingPhotos,
   unsentNotInFeed,
+  withHikeEdit,
   withLike,
+  withOneCommentLess,
   withOneMoreComment,
+  withoutComment,
   withoutHike,
 } from '../feed-cache';
 
@@ -48,6 +53,50 @@ describe('withLike', () => {
 describe('withOneMoreComment', () => {
   it('adds one to the post’s comment count', () => {
     expect(feedPosts(withOneMoreComment(feed([post('a')]), 'a'))[0].commentCount).toBe(2);
+  });
+});
+
+describe('withOneCommentLess', () => {
+  it('takes one off the post’s comment count, never below 0', () => {
+    const once = withOneCommentLess(feed([post('a'), post('b')]), 'a');
+    expect(feedPosts(once).map((p) => p.commentCount)).toEqual([0, 1]);
+    expect(feedPosts(withOneCommentLess(once, 'a'))[0].commentCount).toBe(0);
+  });
+});
+
+describe('withoutComment', () => {
+  it('drops only that comment and leaves other pages as they were', () => {
+    const page = (...ids: string[]) => ({ items: ids.map((id) => ({ id })), nextCursor: null });
+    const before = { pages: [page('a'), page('b', 'c')], pageParams: [null, 'x'] } as never;
+    const after = withoutComment(before, 'b');
+    expect(after.pages.map((p) => p.items.map((c) => c.id))).toEqual([['a'], ['c']]);
+    expect(hasComment(before, 'b')).toBe(true);
+    expect(hasComment(after, 'b')).toBe(false);
+    expect(hasComment(undefined, 'b')).toBe(false);
+  });
+});
+
+describe('canDeleteComment', () => {
+  const by = (id: string) => ({ author: { id } }) as never;
+  it('is for your own comments, and for all of them under your own post', () => {
+    expect(canDeleteComment(by('me'), 'someone', 'me')).toBe(true);
+    expect(canDeleteComment(by('someone'), 'me', 'me')).toBe(true);
+    expect(canDeleteComment(by('someone'), 'another', 'me')).toBe(false);
+    expect(canDeleteComment(by('someone'), 'another', undefined)).toBe(false);
+  });
+});
+
+describe('withHikeEdit', () => {
+  it("changes the hike on its post and nothing else", () => {
+    const of = (id: string, hikeId: string) =>
+      ({ ...post(id), hike: { id: hikeId, title: 'Old', distanceM: 5 } }) as FeedPost;
+    const before = feed([of('a', 'h1')], [of('b', 'h2')]);
+    const after = withHikeEdit(before, 'h2', { title: null, visibility: 'private' });
+    expect(after.pages[0]).toBe(before.pages[0]);
+    expect(after.pages[1].items[0]).toEqual({
+      ...of('b', 'h2'),
+      hike: { id: 'h2', title: null, visibility: 'private', distanceM: 5 },
+    });
   });
 });
 

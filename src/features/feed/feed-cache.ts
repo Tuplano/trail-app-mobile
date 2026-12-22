@@ -40,7 +40,67 @@ export function withOneMoreComment(feed: Feed, postId: string): Feed {
   return updatePost(feed, postId, (post) => ({ ...post, commentCount: post.commentCount + 1 }));
 }
 
-/** The feed without the post of a hike that was deleted. */
+/** The feed after a comment on a post was deleted: one less in its count. */
+export function withOneCommentLess(feed: Feed, postId: string): Feed {
+  return updatePost(feed, postId, (post) => ({
+    ...post,
+    commentCount: Math.max(0, post.commentCount - 1),
+  }));
+}
+
+type Comments = InfiniteData<CommentPage, string | null>;
+
+/** Whether a post's loaded comments still have this one. */
+export function hasComment(comments: Comments | undefined, commentId: string): boolean {
+  return !!comments?.pages.some((page) => page.items.some((comment) => comment.id === commentId));
+}
+
+/** A post's comments without the one that was deleted. */
+export function withoutComment(comments: Comments, commentId: string): Comments {
+  return {
+    ...comments,
+    pages: comments.pages.map((page) =>
+      page.items.some((comment) => comment.id === commentId)
+        ? { ...page, items: page.items.filter((comment) => comment.id !== commentId) }
+        : page,
+    ),
+  };
+}
+
+/**
+ * Whether you may delete a comment, as the API decides it: your own, and
+ * anyone's under your own post.
+ */
+export function canDeleteComment(
+  comment: Pick<FeedComment, 'author'>,
+  postAuthorId: string,
+  myId: string | undefined,
+): boolean {
+  return myId !== undefined && (comment.author.id === myId || postAuthorId === myId);
+}
+
+/** The feed after a hike got a new name or audience, for the hike on its post. */
+export function withHikeEdit(
+  feed: Feed,
+  hikeId: string,
+  edit: Pick<FeedPost['hike'], 'title' | 'visibility'>,
+): Feed {
+  return {
+    ...feed,
+    pages: feed.pages.map((page) =>
+      page.items.some((post) => post.hike.id === hikeId)
+        ? {
+            ...page,
+            items: page.items.map((post) =>
+              post.hike.id === hikeId ? { ...post, hike: { ...post.hike, ...edit } } : post,
+            ),
+          }
+        : page,
+    ),
+  };
+}
+
+/** The feed without the post of a hike that was deleted, or whose post was. */
 export function withoutHike(feed: Feed, hikeId: string): Feed {
   return {
     ...feed,

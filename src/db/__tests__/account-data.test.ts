@@ -1,4 +1,6 @@
 import { countNotUploaded, wipeAccountData } from '../account-data';
+import { editHike } from '../hike-edits';
+import { deletePostEverywhere } from '../post-deletions';
 import { deleteHikeEverywhere } from '../hike-deletions';
 import { createHike, setHikeStatus, setSyncStatus } from '../hikes';
 import { prepareDatabase } from '../migrations';
@@ -90,6 +92,27 @@ describe('wipeAccountData', () => {
     ]);
     expect(await db.getAllAsync('SELECT kind FROM outbox')).toEqual([{ kind: 'hike_delete' }]);
     expect(await countPending(db, 'user-2')).toBe(1);
+  });
+
+  it("removes the account's waiting post deletions and edits, not another account's", async () => {
+    const db = await usedPhone();
+    for (const user of [USER, 'user-2']) {
+      const hike = await createHike(db, user, 40_000);
+      await setHikeStatus(db, hike.id, 'finished', 41_000);
+      await editHike(db, user, hike.id, { title: 'New name', visibility: 'private' });
+      await deletePostEverywhere(db, user, { hikeId: hike.id, postId: `post-${user}` });
+    }
+
+    await wipeAccountData(db, USER);
+
+    expect(await db.getAllAsync('SELECT user_id FROM post_deletions')).toEqual([
+      { user_id: 'user-2' },
+    ]);
+    expect(await db.getAllAsync('SELECT kind FROM outbox ORDER BY id')).toEqual([
+      { kind: 'hike_edit' },
+      { kind: 'post_delete' },
+    ]);
+    expect(await countPending(db, 'user-2')).toBe(2);
   });
 
   it("keeps another account's hikes, posts and queue", async () => {

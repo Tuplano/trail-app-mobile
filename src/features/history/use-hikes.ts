@@ -13,14 +13,16 @@ import { isHikeShared } from './hike-summary';
 
 /**
  * True when an upload run started or ended, the counts moved (hikes' badges
- * may have changed), or the server's final numbers arrived for a hike.
+ * may have changed), the server's final numbers arrived for a hike, or a hike
+ * or post was changed on this phone.
  */
 function uploadsChanged(now: SyncSnapshot, before: SyncSnapshot): boolean {
   return (
     now.syncing !== before.syncing ||
     now.waiting !== before.waiting ||
     now.failed !== before.failed ||
-    now.serverStatsAt !== before.serverStatsAt
+    now.serverStatsAt !== before.serverStatsAt ||
+    now.localChanges !== before.localChanges
   );
 }
 

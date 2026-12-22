@@ -11,14 +11,14 @@ import { useRecorderStore } from '@/tracking/recorder-store';
 /**
  * The signed-in part of the app: the bottom tabs (see AppTabs), plus jobs on
  * launch: picking an unfinished hike back up, starting the upload sync,
- * watching for deleted hikes, and push notifications (see
+ * watching for deleted hikes and posts, and push notifications (see
  * usePushNotifications). Settings are read in the root layout, before any
  * screen shows.
  */
 export default function AppLayout() {
   usePushNotifications();
 
-  // Reload what showed a hike once the server has deleted it.
+  // Reload what showed a hike or post once the server has deleted or changed it.
   useEffect(() => watchForDeletedHikes(), []);
 
   useEffect(() => {

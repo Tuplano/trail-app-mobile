@@ -41,7 +41,7 @@ export async function deleteHikeEverywhere(
     // The queue first: finding the post's item needs the post row.
     await tx.runAsync(
       `DELETE FROM outbox
-       WHERE (kind = 'hike' AND entity_id = ?)
+       WHERE (kind IN ('hike', 'hike_edit') AND entity_id = ?)
           OR (kind = 'post' AND entity_id IN (SELECT id FROM posts WHERE hike_id = ?))`,
       [hikeId, hikeId],
     );

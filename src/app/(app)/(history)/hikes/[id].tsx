@@ -2,23 +2,28 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/ui/button';
+import { Trash } from '@/components/ui/icons';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { HikeRewards } from '@/features/achievements/hike-rewards';
 import { DeleteHikeButton } from '@/features/history/delete-hike-button';
+import { EditHikeButton } from '@/features/history/edit-hike-button';
 import { ElevationChart } from '@/features/history/elevation-chart';
 import { HikeStatsGrid } from '@/features/history/hike-stats-grid';
 import { ExportGpxButton } from '@/features/gpx/export-button';
 import { formatHikeDate, hikeTitle, statsNote } from '@/features/history/hike-summary';
 import { useHikeDetail } from '@/features/history/use-hikes';
+import { confirmDeletePost } from '@/features/posts/delete-post';
 import { ShareButton } from '@/features/posts/share-button';
 import { LiveTrackMap } from '@/features/record/live-track-map';
 import { useColors } from '@/theme/use-colors';
 
 /**
  * One finished hike: its route, stats and elevation, read from the phone,
- * and buttons to share it to the feed, export it as a GPX file or delete it. Its numbers
- * are the server's final ones once sync has saved them (see sync/server-stats).
+ * and buttons to share it to the feed, export it as a GPX file, edit its name
+ * and who can see it, and delete its post or all of it. Its numbers are the
+ * server's final ones once sync has saved them (see sync/server-stats).
  */
 export default function HikeDetailScreen() {
   const colors = useColors();
@@ -99,15 +104,32 @@ export default function HikeDetailScreen() {
         />
         <ExportGpxButton hike={hike} style={styles.gpx} />
       </View>
-      {/* Not in the design, which has no way to delete a hike: like Delete account's button. */}
+      {/* Not in the design, which has no way to edit a hike or delete anything:
+          the app's own buttons, the red ones like Delete account's. */}
       {hike.status === 'finished' && (
-        <DeleteHikeButton
-          key={hike.id}
-          hike={hike}
-          shared={shared}
-          postOnServer={postOnServer}
-          onDeleted={() => setDeleted(true)}
-        />
+        <>
+          <EditHikeButton key={`edit-${hike.id}`} hike={hike} shared={shared} />
+          {shared && (
+            <Button
+              label="Delete post"
+              variant="danger"
+              icon={<Trash size={18} color={colors.err} />}
+              onPress={() =>
+                confirmDeletePost(
+                  { hikeId: hike.id },
+                  { onServer: postOnServer, visibility: hike.visibility },
+                )
+              }
+            />
+          )}
+          <DeleteHikeButton
+            key={hike.id}
+            hike={hike}
+            shared={shared}
+            postOnServer={postOnServer}
+            onDeleted={() => setDeleted(true)}
+          />
+        </>
       )}
     </Screen>
   );

@@ -21,9 +21,10 @@ function refreshRewards(): void {
 }
 
 /**
- * After the server has deleted a hike, reloads what showed it. XP and badges
- * are worked out again a little later there, like after an upload, so those
- * are asked for a few times. Returns a function that stops watching.
+ * After the server has deleted a hike or a post, or changed a hike's name or
+ * who can see it, reloads what showed it. After a deleted hike, XP and
+ * badges are worked out again a little later there, like after an upload, so
+ * those are asked for a few times. Returns a function that stops watching.
  */
 export function watchForDeletedHikes(): () => void {
   let timers: ReturnType<typeof setTimeout>[] = [];
@@ -32,6 +33,7 @@ export function watchForDeletedHikes(): () => void {
     timers = [];
   };
   const unsubscribe = useSyncStatusStore.subscribe((now, before) => {
+    if (now.lastChangeAt !== null && now.lastChangeAt !== before.lastChangeAt) refreshPosts();
     if (now.lastDeleteAt === null || now.lastDeleteAt === before.lastDeleteAt) return;
     refreshPosts();
     clear(); // counted from the last deletion

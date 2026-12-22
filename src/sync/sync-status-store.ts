@@ -35,6 +35,17 @@ export type SyncSnapshot = {
    */
   lastDeleteAt: number | null;
   /**
+   * When a sync run last deleted a post or changed a hike's name or
+   * visibility on the server (epoch ms); null until one does. Loaded posts
+   * are out of date then.
+   */
+  lastChangeAt: number | null;
+  /**
+   * Goes up each time a hike is edited or a post deleted on this phone, so
+   * the screens showing it read it again, offline too.
+   */
+  localChanges: number;
+  /**
    * When the app last saved something from the server: a hike's final
    * numbers, or past hikes downloaded into History (epoch ms); null until it
    * does. The history and hike screens re-read then.
@@ -44,6 +55,8 @@ export type SyncSnapshot = {
 
 type SyncStatusState = SyncSnapshot & {
   update: (patch: Partial<SyncSnapshot>) => void;
+  /** A hike or post was just changed on this phone. */
+  noteLocalChange: () => void;
 };
 
 export const INITIAL_SYNC_SNAPSHOT: SyncSnapshot = {
@@ -56,6 +69,8 @@ export const INITIAL_SYNC_SNAPSHOT: SyncSnapshot = {
   uploadProgress: null,
   lastUploadAt: null,
   lastDeleteAt: null,
+  lastChangeAt: null,
+  localChanges: 0,
   serverStatsAt: null,
 };
 
@@ -67,6 +82,7 @@ export const INITIAL_SYNC_SNAPSHOT: SyncSnapshot = {
 export const useSyncStatusStore = create<SyncStatusState>()((set) => ({
   ...INITIAL_SYNC_SNAPSHOT,
   update: (patch) => set(patch),
+  noteLocalChange: () => set((s) => ({ localChanges: s.localChanges + 1 })),
 }));
 
 /** Reads the account's hike upload counts from the database. */

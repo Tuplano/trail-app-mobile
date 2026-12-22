@@ -1,6 +1,7 @@
 import { useAuthStore } from '@/features/auth/auth-store';
 import { hikeTitle } from '@/features/history/hike-summary';
 import { openProfile } from '@/features/people/open-profile';
+import { confirmDeletePost } from '@/features/posts/delete-post';
 import { useUnits } from '@/features/settings/settings-store';
 
 import type { CommentsFor } from './comments-sheet';
@@ -12,7 +13,8 @@ import { PostCard } from './post-card';
 /**
  * A post from the server as a card: in the feed and on someone's profile.
  * The heart likes it, the speech bubble opens its comments, and the
- * author's name opens their profile (yours opens the Profile tab).
+ * author's name opens their profile (yours opens the Profile tab). Your own
+ * posts have a "⋯" to delete them.
  */
 export function FeedPostCard({
   post,
@@ -61,12 +63,22 @@ export function FeedPostCard({
         onPress: () =>
           onOpenComments({
             postId: post.id,
+            authorId: post.author.id,
             count: post.commentCount,
             author: post.author.displayName,
             hike: title,
           }),
       }}
       onAuthorPress={linkAuthor ? () => openProfile(post.author.id, myId) : undefined}
+      onDelete={
+        myId !== undefined && post.author.id === myId
+          ? () =>
+              confirmDeletePost(
+                { postId: post.id, hikeId: post.hike.id },
+                { onServer: true, visibility: post.hike.visibility },
+              )
+          : undefined
+      }
     />
   );
 }

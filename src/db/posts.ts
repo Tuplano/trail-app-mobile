@@ -58,7 +58,8 @@ export type NewPost = {
  * Saves a post and queues it for upload, all at once: it works offline, and
  * a crash can't leave a post that never uploads. Who can see it is set on
  * the hike (as in the API), which counts as an edit, so client_updated_at
- * moves and the server takes the new visibility. Returns the post's id.
+ * moves (always forward, see editHike) and the server takes the new
+ * visibility. Returns the post's id.
  */
 export async function createPost(db: Db, post: NewPost, now: number = Date.now()): Promise<string> {
   const id = uuidv7(now);
@@ -77,7 +78,7 @@ export async function createPost(db: Db, post: NewPost, now: number = Date.now()
       );
     }
     const hike = await tx.runAsync(
-      'UPDATE hikes SET visibility = ?, client_updated_at = ? WHERE id = ?',
+      'UPDATE hikes SET visibility = ?, client_updated_at = MAX(?, client_updated_at + 1) WHERE id = ?',
       [post.visibility, now, post.hikeId],
     );
     if (hike.changes === 0) throw new Error(`Hike ${post.hikeId} not found`);
@@ -148,12 +149,14 @@ export async function clearPhotoUploadKeys(db: Db, postId: string): Promise<void
 /** A post saved on the phone but not on the server yet, for the feed's "Queued" cards. */
 export type UnsentPost = {
   id: string;
+  hikeId: string;
   caption: string | null;
   createdAt: number;
   /** 'failed' when the server turned it down. */
   syncStatus: Exclude<SyncStatus, 'synced'>;
   hike: {
     title: string | null;
+    visibility: HikeVisibility;
     startedAt: number;
     distanceM: number;
     elevationGainM: number;
@@ -175,6 +178,7 @@ export async function listUnsentPosts(db: Db, userId: string): Promise<UnsentPos
   const rows = await db.getAllAsync<
     PostRow & {
       title: string | null;
+      visibility: HikeVisibility;
       started_at: number;
       distance_m: number;
       elevation_gain_m: number;
@@ -182,7 +186,7 @@ export async function listUnsentPosts(db: Db, userId: string): Promise<UnsentPos
       failed_tries: number | null;
     }
   >(
-    `SELECT p.*, h.title, h.started_at, h.distance_m, h.elevation_gain_m, h.moving_time_s,
+    `SELECT p.*, h.title, h.visibility, h.started_at, h.distance_m, h.elevation_gain_m, h.moving_time_s,
        o.attempts AS failed_tries
      FROM posts p JOIN hikes h ON h.id = p.hike_id
      LEFT JOIN outbox o ON o.kind = 'post' AND o.entity_id = p.id
@@ -201,11 +205,13 @@ export async function listUnsentPosts(db: Db, userId: string): Promise<UnsentPos
   );
   return rows.map((row) => ({
     id: row.id,
+    hikeId: row.hike_id,
     caption: row.caption,
     createdAt: row.created_at,
     syncStatus: row.sync_status as UnsentPost['syncStatus'],
     hike: {
       title: row.title,
+      visibility: row.visibility,
       startedAt: row.started_at,
       distanceM: row.distance_m,
       elevationGainM: row.elevation_gain_m,

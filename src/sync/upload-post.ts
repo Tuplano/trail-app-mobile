@@ -1,8 +1,9 @@
 import { api } from '@/api/client';
 import { ApiError, toApiError } from '@/api/errors';
-import { getHike } from '@/db/hikes';
+import { getHike, type Hike } from '@/db/hikes';
 import type { OutboxItem } from '@/db/outbox';
 import { clearPhotoUploadKeys, getPost, setPhotoUploadKey, setPostSyncStatus } from '@/db/posts';
+import { hasWaitingPostDeletion } from '@/db/post-deletions';
 import type { Db } from '@/db/types';
 
 import { assertSignedInAs, onlyAs } from './account-guard';
@@ -23,17 +24,20 @@ export class HikeNotUploadedError extends Error {
  *
  * 1. Waits for the hike itself to be uploaded (the outbox retries later),
  *    and, if photos still need uploading, for a connection they may use
- *    (`photosAllowed`: Wi-Fi, unless the hiker allows mobile data).
+ *    (`photosAllowed`: Wi-Fi, unless the hiker allows mobile data). If the
+ *    hike was shared before, also waits until the server has deleted that
+ *    post: it refuses a second one, which would mark this one 'failed'.
  * 2. PUT /hikes/{id}: sends the hike again, so the server has who can see it.
  * 3. Each photo not uploaded yet: POST /uploads/presign for a link, PUT the
  *    file there, and remember its key so a retry skips it.
- * 4. POST /posts with the caption and the photos' keys.
+ * 4. POST /posts with the caption and the photos' keys. If the hike was edited
+ *    while the photos went up, step 2 is repeated first: it may be "Only me" now.
  *
  * Every step is safe to repeat: the post's id is made on the phone, so
  * sending it twice returns the same post. Throws on failure: GiveUpError when
  * retrying can't help (the post is marked 'failed'), anything else to retry.
  * Every request goes only while the hike's owner is signed in (see onlyAs).
- * If the hike is deleted on the phone meanwhile, it stops without an error:
+ * If the hike or the post is deleted on the phone meanwhile, it stops without an error:
  * the deletion on the server is queued and follows.
  */
 export async function uploadPost(
@@ -54,6 +58,9 @@ export async function uploadPost(
   }
   // Usually the hike is uploaded first anyway: it was queued first.
   if (hike.syncStatus !== 'synced') throw new HikeNotUploadedError();
+  if (await hasWaitingPostDeletion(db, hike.id)) {
+    throw new NotYetError("Waiting for the hike's earlier post to be deleted");
+  }
   // The post can't be created before its photos are uploaded, so it waits too.
   if (post.photos.some((photo) => !photo.uploadKey) && !(await photosAllowed())) {
     throw new NotYetError('Waiting for Wi-Fi to upload the photos');
@@ -63,12 +70,12 @@ export async function uploadPost(
   try {
     const params = { path: { id: hike.id } };
     const middleware = [onlyAs(hike.userId)];
-    const saved = await api.PUT('/api/v1/hikes/{id}', {
-      params,
-      body: toUpsertBody(hike),
-      middleware,
-    });
-    if (!saved.data) throw toApiError(saved.error, saved.response);
+    const sendHike = async (version: Hike) => {
+      const body = toUpsertBody(version);
+      const saved = await api.PUT('/api/v1/hikes/{id}', { params, body, middleware });
+      if (!saved.data) throw toApiError(saved.error, saved.response);
+    };
+    await sendHike(hike);
 
     const photos: { id: string; key: string }[] = [];
     for (const photo of post.photos) {
@@ -89,6 +96,8 @@ export async function uploadPost(
       photos.push({ id: photo.id, key });
     }
 
+    const latest = await getHike(db, hike.id);
+    if (latest && latest.clientUpdatedAt !== hike.clientUpdatedAt) await sendHike(latest);
     // Deleted meanwhile: don't show others a post that is about to go.
     if (!(await getPost(db, post.id))) return;
     const created = await api.POST('/api/v1/posts', {

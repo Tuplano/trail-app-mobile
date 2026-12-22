@@ -31,6 +31,8 @@ export { XIcon as X } from 'phosphor-react-native/src/icons/X';
 export { WifiHighIcon as WifiHigh } from 'phosphor-react-native/src/icons/WifiHigh';
 export { BatteryChargingIcon as BatteryCharging } from 'phosphor-react-native/src/icons/BatteryCharging';
 export { SignOutIcon as SignOut } from 'phosphor-react-native/src/icons/SignOut';
+export { PencilSimpleIcon as PencilSimple } from 'phosphor-react-native/src/icons/PencilSimple';
+export { DotsThreeIcon as DotsThree } from 'phosphor-react-native/src/icons/DotsThree';
 export { TrashIcon as Trash } from 'phosphor-react-native/src/icons/Trash';
 export { GearSixIcon as GearSix } from 'phosphor-react-native/src/icons/GearSix';
 export { HeartIcon as Heart } from 'phosphor-react-native/src/icons/Heart';

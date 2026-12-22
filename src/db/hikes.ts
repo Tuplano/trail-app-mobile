@@ -216,6 +216,9 @@ export type DownloadedHikeInput = {
  * before a reinstall) so History shows it, offline too. It's saved as
  * uploaded, so nothing sends it back. One transaction, like an import: a
  * half-saved hike would show a broken route.
+ *
+ * A post deleted here that the server still lists doesn't count as its post:
+ * the hike would look shared again.
  */
 export async function saveDownloadedHike(db: Db, input: DownloadedHikeInput): Promise<void> {
   await db.withTransactionAsync(async (tx) => {
@@ -224,7 +227,8 @@ export async function saveDownloadedHike(db: Db, input: DownloadedHikeInput): Pr
          (id, user_id, title, status, started_at, ended_at, client_updated_at, sync_status,
           visibility, source, distance_m, elevation_gain_m, moving_time_s, stats_source,
           server_post_id)
-       VALUES (?, ?, ?, 'finished', ?, ?, ?, 'synced', ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, 'finished', ?, ?, ?, 'synced', ?, ?, ?, ?, ?, ?,
+         NULLIF(?, (SELECT post_id FROM post_deletions WHERE post_id = ?)))`,
       [
         input.id,
         input.userId,
@@ -238,6 +242,7 @@ export async function saveDownloadedHike(db: Db, input: DownloadedHikeInput): Pr
         input.stats.elevationGainM,
         input.stats.movingTimeS,
         input.statsSource,
+        input.serverPostId,
         input.serverPostId,
       ],
     );
@@ -397,7 +402,8 @@ export async function setHikeStats(
 
 /**
  * Names the hike (null for no name). It's an edit by the hiker, so
- * client_updated_at moves too: the server keeps the newer of two versions.
+ * client_updated_at moves too, and always forward, even if the phone's clock
+ * is behind: the server keeps the newer of two versions.
  */
 export async function setHikeTitle(
   db: Db,
@@ -406,7 +412,7 @@ export async function setHikeTitle(
   now: number = Date.now(),
 ): Promise<void> {
   const result = await db.runAsync(
-    'UPDATE hikes SET title = ?, client_updated_at = ? WHERE id = ?',
+    'UPDATE hikes SET title = ?, client_updated_at = MAX(?, client_updated_at + 1) WHERE id = ?',
     [title, now, id],
   );
   if (result.changes === 0) throw new Error(`Hike ${id} not found`);

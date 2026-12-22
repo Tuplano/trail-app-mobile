@@ -25,6 +25,7 @@ import { type FeedTab, FeedTabs } from '@/features/feed/feed-tabs';
 import { PostCard } from '@/features/feed/post-card';
 import { useUnsentPosts } from '@/features/feed/use-unsent-posts';
 import { hikeTitle } from '@/features/history/hike-summary';
+import { confirmDeletePost } from '@/features/posts/delete-post';
 import { useSettingsStore, useUnits } from '@/features/settings/settings-store';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
 import { useColors } from '@/theme/use-colors';
@@ -82,6 +83,12 @@ export default function FeedScreen() {
           photos={post.photoUris.map((uri) => ({ key: uri, uri }))}
           stats={feedStats(post.hike, units)}
           caption={post.caption}
+          onDelete={() =>
+            confirmDeletePost(
+              { postId: post.id, hikeId: post.hikeId },
+              { onServer: false, visibility: post.hike.visibility },
+            )
+          }
         />
       );
     }

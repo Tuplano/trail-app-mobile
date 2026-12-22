@@ -87,13 +87,26 @@ Working on it turned up a related problem, reproduced in a test: Discard on the 
 
 ## F06 Undoing a share
 
-**P1 · Open.** In the app there is no way to delete a post or a comment, rename a hike after saving it, or change who can see it after sharing. The API has `DELETE` for posts and comments, and `PUT /hikes/{id}` takes a title and a visibility. [New post](../src/app/new-post/%5BhikeId%5D.tsx) preselects Public.
+**P1 · Fixed in code, 22 Dec 2026. Not checked on a phone.** In the app there was no way to delete a post or a comment, rename a hike after saving it, or change who can see it after sharing. The API already had `DELETE` for posts and comments, and `PUT /hikes/{id}` takes a title and a visibility. [New post](../src/app/new-post/%5BhikeId%5D.tsx) preselected Public.
 
-**Risk.** A hike shared by mistake stays visible.
+Working on it turned up a related problem, found by reading the API: the name field after Finish allowed 120 characters, but the API takes 100 and refuses a longer name for good, so such a hike was marked Failed. The field now stops at 100.
 
-**Suggested change.** Add delete for your own posts and comments, and edit for a hike's title and visibility. Reconsider the Public default.
+**Risk.** A hike shared by mistake stayed visible.
 
-**Check.** Share a test hike, then take it back. It fails if a second account can still see it.
+**Change.**
+
+- **Edit a hike.** "Edit hike" on the [hike screen](../src/app/%28app%29/%28history%29/hikes/%5Bid%5D.tsx) opens a sheet with the name and Public, Followers or Only me. The change is [saved and queued](../src/db/hike-edits.ts) in one step, also offline, and always counts as newer than the version it replaces, even if the phone's clock is behind. [Sending it](../src/sync/upload-hike-edit.ts) waits until the hike itself is uploaded, sends again if the hike was edited meanwhile, and is never given up on. If the hike was edited later on another phone, that version is shown here instead. "Only me" also hides the post, and is sent before a post whose photos were still uploading.
+- **Delete a post.** The "⋯" on your own posts in the feed, and "Delete post" on the hike screen, ask once and then remove the post from the phone, also offline. The hike stays. The deletion is [noted and queued](../src/db/post-deletions.ts) like a hike's, see [F05](#f05-deleting-a-hike). Sharing the hike again makes a new post, which [waits](../src/sync/upload-post.ts) until the server has deleted the old one, because it allows one post per hike.
+- **Delete a comment.** Your own comments, and all comments under your own post, have a bin in the [comments sheet](../src/features/feed/comments-sheet.tsx). Like adding one, it needs signal.
+- **Default.** New post starts on Followers, not on the design's Public. A hike shows where someone walked, so Public should be a deliberate tap.
+
+**Check.** Done: [undo-share.test.ts](../src/sync/__tests__/undo-share.test.ts) edits a hike and deletes a post offline, across a restart, during each request of an upload, after errors and lost answers, and with two accounts. It also shares a hike again while the deletion waits. The main guards behind these cases were each removed once to see their tests fail. [hike-edits.test.ts](../src/db/__tests__/hike-edits.test.ts) and [post-deletions.test.ts](../src/db/__tests__/post-deletions.test.ts) cover the transactions, and [delete-comment.test.ts](../src/features/feed/__tests__/delete-comment.test.ts) the comments. The server in these tests is a stand-in. Still to do: on a phone, share a test hike, then set it to Only me, and separately delete its post, both in airplane mode. Reconnect, and confirm with a second account that it can no longer see either.
+
+**Known limits.**
+
+- Deleting a post does not change who can see the hike. A public hike can still be opened through the API's public hike address by someone who has its ID, although the app shows it nowhere. Set it to Only me as well to close that.
+- An edit sends the name and the visibility together. A phone that has not heard of a change made on another phone, see [F19](#f19-server-changes-after-sync), can undo it by editing something else later.
+- If the server cannot delete a post at once, reloading the feed shows it again until a later try works. The same goes for a deleted hike's post.
 
 [Roadmap milestone 2](ROADMAP.md#2-let-people-undo-things). Mobile task 51.4.
 

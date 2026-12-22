@@ -33,7 +33,8 @@
 - Uploads when the phone is back online, then shows the server's final distance, moving time and climb.
 - Keeps a history with a route map, an elevation chart and the XP each hike earned.
 - Imports and exports GPX files.
-- Deletes a hike with its post, also without signal. The server is told once the phone is online.
+- Deletes a hike with its post, or only the post, also without signal. The server is told once the phone is online.
+- Renames a hike and changes who can see it after sharing, also without signal.
 - Downloads map areas for use without signal.
 - Shares a hike with photos and a caption, as Public, Followers or Only me. Follow people, like and comment.
 - Hides your route inside privacy zones from other people.
@@ -50,6 +51,7 @@
 | An interrupted upload continues from what the server has, without gaps or duplicates. | [upload-hike.ts](src/sync/upload-hike.ts) | [upload-hike.test.ts](src/sync/__tests__/upload-hike.test.ts), [offline-upload.test.ts](src/sync/__tests__/offline-upload.test.ts) |
 | A failed upload is tried again, waiting longer each time, up to an hour. | [retry.ts](src/sync/retry.ts), [process-outbox.ts](src/sync/process-outbox.ts) | [retry.test.ts](src/sync/__tests__/retry.test.ts), [process-outbox.test.ts](src/sync/__tests__/process-outbox.test.ts) |
 | A deleted hike does not come back, and its deletion is tried until the server confirms it. | [hike-deletions.ts](src/db/hike-deletions.ts), [upload-hike-delete.ts](src/sync/upload-hike-delete.ts) | [delete-hike.test.ts](src/sync/__tests__/delete-hike.test.ts) |
+| Hiding or renaming a hike, or deleting its post, is tried until the server confirms it, also when done during an upload. | [hike-edits.ts](src/db/hike-edits.ts), [post-deletions.ts](src/db/post-deletions.ts), [upload-hike-edit.ts](src/sync/upload-hike-edit.ts), [upload-post-delete.ts](src/sync/upload-post-delete.ts) | [undo-share.test.ts](src/sync/__tests__/undo-share.test.ts) |
 | The phone and the server count distance and climb by the same rules. | [tracking/geo](src/tracking/geo/), [sync-geo.js](scripts/sync-geo.js) | [hike-stats.test.ts](src/tracking/__tests__/hike-stats.test.ts) |
 
 The tests run the app's own database code and migrations on Node's SQLite, not on a phone. They do not cover the screens. The last rule's comparison with the API is skipped in [CI](.github/workflows/ci.yml), which has no copy of the API.

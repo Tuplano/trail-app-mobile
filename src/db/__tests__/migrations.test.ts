@@ -1,5 +1,6 @@
 import { MIGRATIONS, migrate, prepareDatabase, SCHEMA_VERSION } from '../migrations';
 import { getDueItems } from '../outbox';
+import { deletePostEverywhere } from '../post-deletions';
 import { createTestDb } from './test-db';
 import type { Db } from '../types';
 
@@ -37,6 +38,7 @@ describe('migrate', () => {
       'hike_deletions',
       'hikes',
       'outbox',
+      'post_deletions',
       'post_photos',
       'posts',
       'settings',
@@ -87,6 +89,43 @@ describe('migrate', () => {
     expect(await db.getAllAsync('SELECT * FROM hike_deletions')).toEqual([]);
     // The queue still knows whose items these are.
     expect((await getDueItems(db, 'user-1')).map((i) => i.kind)).toEqual(['hike', 'post']);
+  });
+
+  it('upgrades a version 9 database, keeping its hikes, posts, queue and deletions', async () => {
+    const db = createTestDb();
+    await db.execAsync('PRAGMA foreign_keys = ON;');
+    await db.withTransactionAsync(async (tx) => {
+      for (const migration of MIGRATIONS.slice(0, 9)) await tx.execAsync(migration);
+      await tx.execAsync('PRAGMA user_version = 9');
+      await tx.execAsync(`
+        INSERT INTO hikes (id, user_id, status, started_at, client_updated_at, server_post_id)
+          VALUES ('h1', 'user-1', 'finished', 1, 1, NULL), ('h2', 'user-1', 'finished', 2, 2, 'p2');
+        INSERT INTO track_points (hike_id, seq, recorded_at, lat, lng) VALUES ('h1', 0, 1, 14, 121);
+        INSERT INTO posts (id, hike_id, created_at) VALUES ('p1', 'h1', 1);
+        INSERT INTO post_photos (id, post_id, position, file_uri, content_type, size_bytes)
+          VALUES ('ph1', 'p1', 0, 'file:///p.jpg', 'image/jpeg', 1);
+        INSERT INTO hike_deletions (hike_id, user_id, deleted_at) VALUES ('h0', 'user-1', 1);
+        INSERT INTO outbox (kind, entity_id, next_attempt_at, created_at)
+          VALUES ('hike', 'h1', 0, 0), ('post', 'p1', 0, 0), ('hike_delete', 'h0', 0, 0);
+      `);
+    });
+    const tables = ['hikes', 'track_points', 'posts', 'post_photos', 'outbox', 'hike_deletions'];
+    const read = () => Promise.all(tables.map((t) => db.getAllAsync(`SELECT * FROM ${t}`)));
+    const before = await read();
+
+    await migrate(db);
+
+    expect(await version(db)).toBe(SCHEMA_VERSION);
+    expect(await read()).toEqual(before);
+    expect(await db.getAllAsync('SELECT * FROM post_deletions')).toEqual([]);
+    expect((await getDueItems(db, 'user-1')).map((i) => i.kind)).toEqual([
+      'hike',
+      'post',
+      'hike_delete',
+    ]);
+    // And the new table works on it.
+    expect(await deletePostEverywhere(db, 'user-1', { hikeId: 'h1' })).toEqual(['file:///p.jpg']);
+    expect(await deletePostEverywhere(db, 'user-1', { hikeId: 'h2' })).toEqual([]);
   });
 
   it('does nothing when already up to date', async () => {

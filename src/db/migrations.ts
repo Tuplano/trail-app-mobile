@@ -140,6 +140,18 @@ export const MIGRATIONS: readonly string[] = [
     deleted_at INTEGER NOT NULL
   );
   `,
+
+  // 10: posts deleted on this phone that the server hasn't deleted yet (F06),
+  // like hike_deletions. The hike's id is kept because the server allows one
+  // post per hike: sharing it again has to wait for the deletion.
+  `
+  CREATE TABLE post_deletions (
+    post_id    TEXT PRIMARY KEY NOT NULL,
+    hike_id    TEXT NOT NULL,             -- its hike may not be on this phone
+    user_id    TEXT NOT NULL,
+    deleted_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 /** The schema version this build of the app expects. */

@@ -9,9 +9,13 @@ import {
   type CommentPage,
   type FeedComment,
   type FeedPage,
+  hasComment,
   hasProcessingPhotos,
+  withHikeEdit,
   withLike,
+  withOneCommentLess,
   withOneMoreComment,
+  withoutComment,
   withoutHike,
 } from './feed-cache';
 
@@ -28,12 +32,22 @@ const commentsKey = (postId: string) => ['comments', postId] as const;
 type Feed = Parameters<typeof withLike>[0];
 
 /**
- * Takes a deleted hike's post out of every list in memory, so it doesn't
+ * Takes a hike's post, deleted with it or by itself, out of every list in memory, so it doesn't
  * linger offline. The lists reload once the server has deleted it.
  */
 export function dropHikeFromPostLists(hikeId: string): void {
   queryClient.setQueriesData<Feed>(POST_LISTS, (feed) =>
     feed ? withoutHike(feed, hikeId) : feed,
+  );
+}
+
+/** Shows a hike's new name and audience on its post in every list in memory. */
+export function showHikeEditInPostLists(
+  hikeId: string,
+  edit: Parameters<typeof withHikeEdit>[2],
+): void {
+  queryClient.setQueriesData<Feed>(POST_LISTS, (feed) =>
+    feed ? withHikeEdit(feed, hikeId, edit) : feed,
   );
 }
 
@@ -138,4 +152,61 @@ export function useAddComment(postId: string | null) {
       await queryClient.invalidateQueries({ queryKey: commentsKey(postId) });
     },
   });
+}
+
+/**
+ * Deletes a comment on the server. False when it was already gone
+ * (COMMENT_NOT_FOUND), which is just as good.
+ */
+async function deleteComment(commentId: string): Promise<boolean> {
+  const { error, response } = await api.DELETE('/api/v1/comments/{id}', {
+    params: { path: { id: commentId } },
+  });
+  if (response.ok) return true;
+  const problem = toApiError(error, response);
+  if (problem.code === 'COMMENT_NOT_FOUND') return false;
+  throw problem;
+}
+
+/**
+ * Takes a deleted comment out of the loaded list and off the post's count.
+ * Only a comment that is still in the list lowers the count, so hearing twice
+ * that it's gone doesn't count twice.
+ */
+function dropComment(postId: string, commentId: string): void {
+  const key = commentsKey(postId);
+  const loaded = queryClient.getQueryData<Parameters<typeof withoutComment>[0]>(key);
+  if (!loaded || !hasComment(loaded, commentId)) return;
+  queryClient.setQueryData(key, withoutComment(loaded, commentId));
+  queryClient.setQueriesData<Feed>(POST_LISTS, (feed) =>
+    feed ? withOneCommentLess(feed, postId) : feed,
+  );
+}
+
+/**
+ * Deletes a comment, then takes it off the screen. Unless the person signed
+ * out meanwhile: the lists are the next account's then.
+ */
+export function useDeleteComment(postId: string) {
+  return useMutation(deleteCommentMutation(postId));
+}
+
+/** Apart from the hook, so tests can run it without a screen. */
+export function deleteCommentMutation(postId: string) {
+  return {
+    mutationFn: deleteComment,
+    onMutate: () => ({ account: signedInUserId() }),
+    onSuccess: async (
+      deletedNow: boolean,
+      commentId: string,
+      { account }: { account: string | null },
+    ) => {
+      if (account !== signedInUserId()) return;
+      dropComment(postId, commentId);
+      // A list still on its way from before would bring the comment back.
+      await queryClient.invalidateQueries({ queryKey: commentsKey(postId) });
+      // Gone earlier: the count may have been right already, so ask for it.
+      if (!deletedNow) await queryClient.invalidateQueries(POST_LISTS);
+    },
+  };
 }

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
 import { Path, Timer, TrendUp } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
+import { MAX_TITLE_LENGTH } from '@/db/hike-edits';
 import { formatHikeDuration } from '@/features/history/hike-summary';
 import { useUnits } from '@/features/settings/settings-store';
 import type { HikeStats } from '@/tracking/hike-stats';
@@ -53,7 +54,7 @@ export function FinishPanel({
         placeholderTextColor={colors.faint}
         selectionColor={colors.accent}
         returnKeyType="done"
-        maxLength={120}
+        maxLength={MAX_TITLE_LENGTH}
         style={[
           styles.input,
           { borderColor: colors.line, backgroundColor: colors.surface, color: colors.text },

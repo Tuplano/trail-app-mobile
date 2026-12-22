@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -13,27 +14,38 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage } from '@/api/errors';
-import { PaperPlaneRight, X } from '@/components/ui/icons';
+import { PaperPlaneRight, Trash, X } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
 import { uuidv7 } from '@/db/ids';
+import { useAuthStore } from '@/features/auth/auth-store';
 import { initials } from '@/features/profile/validation';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
 import { fonts } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
-import { useAddComment, useComments } from './feed-api';
+import { useAddComment, useComments, useDeleteComment } from './feed-api';
+import { canDeleteComment, type FeedComment } from './feed-cache';
 import { formatTimeAgo } from './feed-format';
 
 /** The API's limit on a comment. */
 const MAX_COMMENT_LENGTH = 1000;
+const NO_SIGNAL = "No signal. Try again when you're back online.";
 
 /** The post whose comments are open: for the sheet's title, "Comments · 3" / "Jonas Berg · Eagle Point". */
-export type CommentsFor = { postId: string; count: number; author: string; hike: string };
+export type CommentsFor = {
+  postId: string;
+  /** The post's author, who may delete anyone's comments on it. */
+  authorId: string;
+  count: number;
+  author: string;
+  hike: string;
+};
 
 /**
  * A post's comments in a sheet from the bottom, as in the design: the list
- * (oldest first, more load on scrolling), and a field to add one. Needs
- * signal: offline it says so instead of sending.
+ * (oldest first, more load on scrolling), and a field to add one. Your own
+ * comments, and all of them under your own post, have a bin to delete them
+ * (not in the design). Both need signal: offline it says so instead.
  */
 export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: () => void }) {
   const colors = useColors();
@@ -41,6 +53,12 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
   const online = useSyncStatusStore((s) => s.online) !== false;
   const comments = useComments(post.postId);
   const add = useAddComment(post.postId);
+  const del = useDeleteComment(post.postId);
+  const myId = useAuthStore((s) => s.user?.id);
+  // The count was noted when the sheet opened, so deleted ones come off here.
+  const [deletedCount, setDeletedCount] = useState(0);
+  // A ref, because a second quick tap comes before the screen shows it's busy.
+  const deleting = useRef(false);
   const [draft, setDraft] = useState('');
   // Kept until the comment is sent, so a retry of the same text reuses it.
   const [commentId, setCommentId] = useState<string | null>(null);
@@ -55,7 +73,7 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
     const body = draft.trim();
     if (!body || add.isPending) return;
     if (!online) {
-      setError("No signal. Try again when you're back online.");
+      setError(NO_SIGNAL);
       return;
     }
     setError(null);
@@ -73,6 +91,32 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
     );
   };
 
+  const remove = (comment: FeedComment) => {
+    if (deleting.current) return;
+    if (!online) {
+      setError(NO_SIGNAL);
+      return;
+    }
+    setError(null);
+    deleting.current = true;
+    del.mutate(comment.id, {
+      onSuccess: () => setDeletedCount((n) => n + 1),
+      onError: (e) => setError(errorMessage(e)),
+      onSettled: () => {
+        deleting.current = false;
+      },
+    });
+  };
+
+  const confirmRemove = (comment: FeedComment) => {
+    const whose =
+      comment.author.id === myId ? 'Your comment' : `The comment by ${comment.author.displayName}`;
+    Alert.alert('Delete this comment?', `${whose} is deleted for everyone and can't be brought back.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => remove(comment) },
+    ]);
+  };
+
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       {/* The dim layer is behind everything, so no gap shows the screen undimmed. */}
@@ -85,7 +129,7 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
           <View style={[styles.grabber, { backgroundColor: colors.line3 }]} />
           <View style={[styles.header, { borderBottomColor: colors.line2 }]}>
             <View style={styles.headerText}>
-              <Text variant="subheading">Comments · {Math.max(post.count, items.length)}</Text>
+              <Text variant="subheading">Comments · {Math.max(post.count - deletedCount, items.length)}</Text>
               <Text variant="label" color="muted2" numberOfLines={1}>
                 {post.author} · {post.hike}
               </Text>
@@ -140,6 +184,22 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
                     {item.body}
                   </Text>
                 </View>
+                {canDeleteComment(item, post.authorId, myId) && (
+                  <Pressable
+                    onPress={() => confirmRemove(item)}
+                    disabled={del.isPending}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete comment by ${item.author.displayName}`}
+                    accessibilityState={{ disabled: del.isPending }}
+                    hitSlop={4}
+                    style={styles.delete}>
+                    {del.isPending && del.variables === item.id ? (
+                      <ActivityIndicator size="small" color={colors.muted2} />
+                    ) : (
+                      <Trash size={16} color={colors.muted2} />
+                    )}
+                  </Pressable>
+                )}
               </View>
             )}
           />
@@ -266,6 +326,13 @@ const styles = StyleSheet.create({
   commentText: {
     flex: 1,
     gap: 3,
+  },
+  delete: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -10, // the bin lines up with the edge, not its touch area
   },
   commentMeta: {
     flexDirection: 'row',

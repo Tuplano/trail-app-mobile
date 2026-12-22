@@ -5,6 +5,7 @@ import { Avatar } from '@/components/ui/avatar';
 import {
   ChatCircle,
   Clock,
+  DotsThree,
   Heart,
   type IconProps,
   Path,
@@ -33,6 +34,8 @@ export type PostCardProps = {
   comments?: { count: number; onPress: () => void } | null;
   /** Opens the author's profile when their name or picture is tapped. */
   onAuthorPress?: () => void;
+  /** Your own post only: asks whether to delete it. */
+  onDelete?: () => void;
 };
 
 /**
@@ -51,6 +54,7 @@ export function PostCard({
   likes = null,
   comments = null,
   onAuthorPress,
+  onDelete,
 }: PostCardProps) {
   const colors = useColors();
 
@@ -95,6 +99,20 @@ export function PostCard({
               {status === 'failed' ? 'Not posted' : 'Queued'}
             </Text>
           </View>
+        )}
+        {/* Not in the design, which has no way to delete a post. */}
+        {onDelete && (
+          <Pressable
+            onPress={onDelete}
+            accessibilityRole="button"
+            accessibilityLabel="Delete post"
+            hitSlop={4}
+            style={({ pressed }) => [
+              styles.more,
+              { backgroundColor: pressed ? colors.hover : 'transparent' },
+            ]}>
+            <DotsThree size={22} weight="bold" color={colors.text2} />
+          </Pressable>
         )}
       </View>
 
@@ -190,6 +208,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 12,
+  },
+  more: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -8, // the dots line up with the edge, not the round touch area
   },
   chipLabel: {
     fontFamily: fonts.sans[400],

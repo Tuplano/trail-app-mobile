@@ -174,6 +174,9 @@ describe('getNextAttemptAt', () => {
     await enqueueHike(db, 'a', 5000);
     await enqueueHike(db, 'b', 3000);
     expect(await getNextAttemptAt(db, USER)).toBe(3000);
+    // Skipping what is due already but waits for something else.
+    expect(await getNextAttemptAt(db, USER, 3000)).toBe(5000);
+    expect(await getNextAttemptAt(db, USER, 5000)).toBeNull();
   });
 });
 

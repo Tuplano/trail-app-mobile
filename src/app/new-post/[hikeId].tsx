@@ -32,7 +32,9 @@ export default function NewPostScreen() {
   const photosOnWifiOnly = useSettingsStore((s) => s.settings.photosOnWifiOnly);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [caption, setCaption] = useState('');
-  const [visibility, setVisibility] = useState<HikeVisibility>('public');
+  // The design starts on Public. A hike shows where someone walked, so showing
+  // it to everyone should be a deliberate tap.
+  const [visibility, setVisibility] = useState<HikeVisibility>('followers');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
