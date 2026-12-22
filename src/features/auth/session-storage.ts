@@ -39,13 +39,26 @@ export function saveSession(session: Session): Promise<void> {
   return SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session), options);
 }
 
+/**
+ * Saves a new sign-in. The old one is removed first and the tokens go in last:
+ * if a write fails or the app is killed halfway, the next launch finds no
+ * tokens (signed out), never this user with someone else's.
+ */
+export async function saveSignIn(session: Session, user: User): Promise<void> {
+  await clearSession();
+  await saveUser(user);
+  await saveSession(session);
+}
+
 export function saveUser(user: User): Promise<void> {
   return SecureStore.setItemAsync(USER_KEY, JSON.stringify(user), options);
 }
 
+/**
+ * One delete after the other, not both at once: a failed one would otherwise
+ * return while the other is still going, and that could hit the next sign-in.
+ */
 export async function clearSession(): Promise<void> {
-  await Promise.all([
-    SecureStore.deleteItemAsync(SESSION_KEY, options),
-    SecureStore.deleteItemAsync(USER_KEY, options),
-  ]);
+  await SecureStore.deleteItemAsync(SESSION_KEY, options);
+  await SecureStore.deleteItemAsync(USER_KEY, options);
 }

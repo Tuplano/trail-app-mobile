@@ -1,6 +1,7 @@
 import { GoogleOneTapSignIn } from 'react-native-nitro-google-signin';
 
 import { api } from '@/api/client';
+import { queryClient } from '@/api/query-client';
 import { createTestDb } from '@/db/__tests__/test-db';
 import { createHike } from '@/db/hikes';
 import { prepareDatabase } from '@/db/migrations';
@@ -25,11 +26,17 @@ jest.mock('expo-crypto', () => ({
 }));
 jest.mock('expo-device', () => ({ modelName: 'Pixel 9' }));
 jest.mock('expo-file-system', () => ({ File: jest.fn() }));
+// An in-memory stand-in for the phone's keychain/keystore.
+const mockKeychain = new Map<string, string>();
 jest.mock('expo-secure-store', () => ({
   AFTER_FIRST_UNLOCK: 0,
-  getItemAsync: jest.fn(async () => null),
-  setItemAsync: jest.fn(async () => {}),
-  deleteItemAsync: jest.fn(async () => {}),
+  getItemAsync: jest.fn(async (key: string) => mockKeychain.get(key) ?? null),
+  setItemAsync: jest.fn(async (key: string, value: string) => {
+    mockKeychain.set(key, value);
+  }),
+  deleteItemAsync: jest.fn(async (key: string) => {
+    mockKeychain.delete(key);
+  }),
 }));
 jest.mock('@/api/client', () => ({ api: { DELETE: jest.fn() } }));
 
@@ -125,6 +132,53 @@ describe('an account with a password', () => {
     expect(sheet).not.toHaveBeenCalled();
     expect(useAuthStore.getState().status).toBe('signedOut');
     expect(await hikeOwners()).toEqual(['other']);
+  });
+
+  describe('that signs out while the server deletes it', () => {
+    /** Signs out, and `next` in, before the server answers. */
+    const switchTo = (next: string | null) =>
+      del.mockImplementation((async () => {
+        await useAuthStore.getState().clear();
+        if (next) {
+          await useAuthStore
+            .getState()
+            .signIn({ accessToken: 'access-2', refreshToken: 'refresh-2', user: { id: next } } as never);
+          queryClient.setQueryData(['feed'], 'theirs');
+        }
+        return { response: new Response(null, { status: 204 }) };
+      }) as never);
+
+    beforeEach(() => mockKeychain.clear());
+    afterEach(() => queryClient.clear());
+
+    it('is wiped from the phone, and whoever signed in meanwhile stays signed in', async () => {
+      switchTo('other');
+
+      await deleteAccount({ password: 'secret-123' });
+
+      const other = {
+        status: 'signedIn',
+        user: { id: 'other' },
+        session: { accessToken: 'access-2', refreshToken: 'refresh-2' },
+      };
+      expect(await hikeOwners()).toEqual(['other']);
+      expect(queryClient.getQueryData(['feed'])).toBe('theirs');
+      expect(useAuthStore.getState()).toMatchObject(other);
+      // The same after closing and reopening the app.
+      useAuthStore.setState({ status: 'loading', user: null, session: null });
+      await useAuthStore.getState().hydrate();
+      expect(useAuthStore.getState()).toMatchObject(other);
+    });
+
+    it('is wiped from the phone when nobody signed in after', async () => {
+      switchTo(null);
+
+      await deleteAccount({ password: 'secret-123' });
+
+      expect(await hikeOwners()).toEqual(['other']);
+      expect(useAuthStore.getState().status).toBe('signedOut');
+      expect(mockKeychain.size).toBe(0);
+    });
   });
 
   it('stays as it was when the password is wrong', async () => {

@@ -52,6 +52,8 @@ export async function signOut(): Promise<void> {
   await clear();
   queryClient.clear();
   if (session) {
+    // Fine if a refresh traded this token in meanwhile: the API ends the whole
+    // sign-in it belongs to, newer tokens included.
     api
       .POST('/api/v1/auth/logout', { body: { refreshToken: session.refreshToken } })
       .catch(() => {});

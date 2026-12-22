@@ -8,7 +8,7 @@ The feature work of the first plan is built: recording, sync, social, achievemen
 
 - [x] Let a Google-only account be deleted. See [F01](FIXES.md#f01-google-account-deletion). Evidence: [delete-account.test.ts](../src/features/account/__tests__/delete-account.test.ts). Not checked on a phone yet.
 - [x] Stop a sync run when the account changes. See [F02](FIXES.md#f02-uploads-after-an-account-switch). Evidence: [account-switch.test.ts](../src/sync/__tests__/account-switch.test.ts). Not checked on a phone yet.
-- [ ] Ignore a token refresh that belongs to an earlier session. See [F03](FIXES.md#f03-late-token-refresh).
+- [x] Ignore a token refresh that belongs to an earlier session. See [F03](FIXES.md#f03-late-token-refresh). Evidence: [token-refresh.test.ts](../src/features/auth/__tests__/token-refresh.test.ts) and [auth-store.test.ts](../src/features/auth/__tests__/auth-store.test.ts). Not checked on a phone yet.
 - [ ] Keep GPS points out of other transactions. See [F04](FIXES.md#f04-points-rolled-back).
 - [ ] Clear the finished hike from Record when the account changes. See [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
 

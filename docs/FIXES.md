@@ -30,7 +30,7 @@ From reading the code, not run against the server:
 
 **Risk.** One person's route ended up in another person's account. The window was narrow.
 
-**Change.** Every request in a sync run checks, after it is signed and just before it is sent, that the account it is for is still the one signed in (see [account-guard.ts](../src/sync/account-guard.ts)). If not, the run stops and the queue stays as it was, with no failed try counted. A run asked for by the next account follows. A request that got a 401 is sent again only while the account that sent it is still signed in. A request already on its way when A signs out is not cancelled; it carries A's token. A token refresh that finishes after a switch can still leave the wrong token in the store, see [F03](#f03-late-token-refresh).
+**Change.** Every request in a sync run checks, after it is signed and just before it is sent, that the account it is for is still the one signed in (see [account-guard.ts](../src/sync/account-guard.ts)). If not, the run stops and the queue stays as it was, with no failed try counted. A run asked for by the next account follows. A request that got a 401 is sent again only while the account that sent it is still signed in. A request already on its way when A signs out is not cancelled; it carries A's token. A token refresh that finishes after a switch no longer changes the next session, see [F03](#f03-late-token-refresh).
 
 **Check.** Done: [account-switch.test.ts](../src/sync/__tests__/account-switch.test.ts) switches accounts, or only signs out, during each request of a hike upload, and also during post, GPX import and download requests. It expects no later request, an unchanged queue, and an upload once A is back. [token-refresh.test.ts](../src/features/auth/__tests__/token-refresh.test.ts) covers the 401. Both fail on the old code. Still to do: on a phone, sign out during a long upload, sign in as another test account, and confirm the hike appears only in the first account after signing back in to it.
 
@@ -38,13 +38,20 @@ From reading the code, not run against the server:
 
 ## F03 Late token refresh
 
-**P0 · Open.** [refreshSession](../src/features/auth/refresh-session.ts) saves the returned tokens without checking that the session is still the one it started from. Reproduced in a test: a refresh for A was in flight, A signed out, B signed in, then A's reply arrived. The store and SecureStore then held user B with A's tokens. From reading the code, not run: if the reply is a 401 instead, the same function signs B out.
+**P0 · Fixed in code, 22 Dec 2026. Not checked on a phone.** [refreshSession](../src/features/auth/refresh-session.ts) saved the returned tokens without checking that the session was still the one it started from. Reproduced in a test: a refresh for A was in flight, A signed out, B signed in, then A's reply arrived. The store and SecureStore then held user B with A's tokens. If the reply was a 401 instead, B was signed out.
 
-**Risk.** B's screen shows B while requests act as A.
+Working on the fix turned up more ways for a late reply or a slow save to change the next session. Each was reproduced in a test:
 
-**Suggested change.** Note which refresh token the request used. Save or clear only if the current session still holds it.
+- A request of B's that needed a refresh while A's was still in flight waited for A's and took its outcome.
+- A late reply to reading or [editing the profile](../src/features/profile/profile-api.ts), or to [connecting Google](../src/features/auth/google-sign-in.ts), put user A over B, with B's tokens. That also defeated the check added for [F02](#f02-uploads-after-an-account-switch), which trusts the stored user ID.
+- An [account deletion](../src/features/account/delete-account.ts) that finished after B signed in signed B out.
+- Saves to SecureStore were not ordered, so an older, slower one could finish after a newer sign-in or sign-out.
 
-**Check.** Hold the refresh reply, sign out, sign in as another user and release it. It fails if the stored tokens or the signed-in state change.
+**Risk.** B's screen showed B while requests acted as A, or the other way around.
+
+**Change.** The [auth store](../src/features/auth/auth-store.ts) changes the session one step at a time, in the order asked for, and checks right before saving that the change is still for the current session. New tokens are saved only if the session still holds the refresh token they were traded for, and a rejected refresh ends only that session. User details are saved only for the signed-in user. Each session has its own refresh request. A deletion that finishes late still wipes A's rows and files but leaves B signed in.
+
+**Check.** Done: [token-refresh.test.ts](../src/features/auth/__tests__/token-refresh.test.ts) holds the refresh reply while someone else signs in, the same person signs in again, or they only sign out, and then answers with tokens or a 401. [auth-store.test.ts](../src/features/auth/__tests__/auth-store.test.ts) covers slow and failing saves, and [profile-api.test.ts](../src/features/profile/__tests__/profile-api.test.ts), [google-sign-in.test.ts](../src/features/auth/__tests__/google-sign-in.test.ts) and [delete-account.test.ts](../src/features/account/__tests__/delete-account.test.ts) the late replies. They check memory and a stand-in for SecureStore, also after a simulated restart, and the cases for every problem above fail on the old code. Still to do: on a phone with a slow connection, switch accounts while a request is under way, then restart the app and confirm the second account is still signed in and sees its own data.
 
 [Roadmap milestone 1](ROADMAP.md#1-protect-data-and-accounts). Mobile task 51.2.
 

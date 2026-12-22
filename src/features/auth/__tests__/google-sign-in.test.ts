@@ -20,11 +20,17 @@ jest.mock('react-native-nitro-google-signin', () => ({
   isCancelledResponse: (r: { type: string }) => r.type === 'cancelled',
 }));
 jest.mock('expo-device', () => ({ modelName: 'Pixel 9' }));
+// An in-memory stand-in for the phone's keychain/keystore.
+const mockKeychain = new Map<string, string>();
 jest.mock('expo-secure-store', () => ({
   AFTER_FIRST_UNLOCK: 0,
-  getItemAsync: jest.fn(async () => null),
-  setItemAsync: jest.fn(async () => {}),
-  deleteItemAsync: jest.fn(async () => {}),
+  getItemAsync: jest.fn(async (key: string) => mockKeychain.get(key) ?? null),
+  setItemAsync: jest.fn(async (key: string, value: string) => {
+    mockKeychain.set(key, value);
+  }),
+  deleteItemAsync: jest.fn(async (key: string) => {
+    mockKeychain.delete(key);
+  }),
 }));
 jest.mock('@/api/client', () => ({ api: { POST: jest.fn() } }));
 
@@ -138,6 +144,25 @@ describe('connectGoogle', () => {
 
     await expect(connectGoogle()).resolves.toBe(false);
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it("doesn't touch whoever signed in while the reply was on its way", async () => {
+    google.presentExplicitSignIn.mockResolvedValue(success as never);
+    const { isNewUser: _isNewUser, user: _user, ...session } = apiResult;
+    const other = { ...me, id: '0190a3c4-0000-7000-8000-000000000002', username: 'jo' };
+    post.mockImplementation((async () => {
+      await useAuthStore.getState().clear();
+      await useAuthStore.getState().signIn({ ...session, user: other });
+      return { data: { ...me, googleConnected: true }, response: new Response() };
+    }) as never);
+
+    await connectGoogle();
+
+    expect(useAuthStore.getState()).toMatchObject({ status: 'signedIn', user: other, session });
+    // The same after closing and reopening the app.
+    useAuthStore.setState({ status: 'loading', user: null, session: null });
+    await useAuthStore.getState().hydrate();
+    expect(useAuthStore.getState()).toMatchObject({ status: 'signedIn', user: other, session });
   });
 
   it("keeps the account as it was when the API refuses (another email's Google account)", async () => {

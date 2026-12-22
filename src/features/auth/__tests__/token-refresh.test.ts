@@ -1,6 +1,7 @@
 import { api } from '@/api/client';
 
 import { useAuthStore } from '../auth-store';
+import { refreshSession } from '../refresh-session';
 import type { Session, User } from '../session-storage';
 
 // An in-memory stand-in for the phone's keychain/keystore.
@@ -244,4 +245,111 @@ describe('token refresh', () => {
       expect(calls).toEqual(['/api/v1/me Bearer access-1', '/api/v1/me Bearer access-3']);
     });
   });
+});
+
+describe('a refresh reply that arrives after its session ended', () => {
+  const other: User = { ...user, id: '0190a3c4-0000-7000-8000-000000000002', username: 'jo' };
+  const signIn = (n: number, who: User) =>
+    useAuthStore.getState().signIn({ ...tokens(n), user: who });
+  const signOut = () => useAuthStore.getState().clear();
+
+  /** The refresh token of each refresh request, with how to answer it. */
+  let refreshes: { refreshToken: string; reply: (response: Response) => void }[];
+  /** Lets the requests that were just made reach the fake server. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+  beforeEach(() => {
+    refreshes = [];
+    globalThis.fetch = (async (request: Request) => {
+      if (!request.url.endsWith('/api/v1/auth/refresh')) return fakeFetch(request);
+      const { refreshToken } = (await request.json()) as { refreshToken: string };
+      return new Promise<Response>((reply) => refreshes.push({ refreshToken, reply }));
+    }) as unknown as typeof fetch;
+  });
+
+  /** In memory, in the keychain, and after the app is closed and reopened. */
+  async function expectSession(expected: { user: User; session: Session } | null) {
+    const state = expected
+      ? { status: 'signedIn', ...expected }
+      : { status: 'signedOut', user: null, session: null };
+    expect(useAuthStore.getState()).toMatchObject(state);
+    expect(Object.fromEntries(mockKeychain)).toEqual(
+      expected
+        ? {
+            'auth.session': JSON.stringify(expected.session),
+            'auth.user': JSON.stringify(expected.user),
+          }
+        : {},
+    );
+    useAuthStore.setState(initialState, true);
+    await useAuthStore.getState().hydrate();
+    expect(useAuthStore.getState()).toMatchObject(state);
+  }
+
+  const replies = [
+    { reply: 'new tokens', respond: () => json(200, tokens(2)) },
+    { reply: 'a 401', respond: unauthorized },
+  ];
+  const switches = [
+    {
+      what: 'someone else signed in',
+      change: async () => {
+        await signOut();
+        await signIn(7, other);
+      },
+      expected: { user: other, session: tokens(7) },
+    },
+    {
+      what: 'the same person signed in again',
+      change: async () => {
+        await signOut();
+        await signIn(3, user);
+      },
+      expected: { user, session: tokens(3) },
+    },
+    { what: 'they only signed out', change: signOut, expected: null },
+  ];
+
+  it.each(switches.flatMap((s) => replies.map((r) => ({ ...s, ...r }))))(
+    'changes nothing when $what and the reply is $reply',
+    async ({ change, expected, respond }) => {
+      const late = refreshSession();
+      await settle();
+      await change();
+      refreshes[0].reply(respond());
+
+      const result = await late;
+
+      await expectSession(expected);
+      expect(result).toBe('signedOut');
+    },
+  );
+
+  it.each(['first', 'last'])(
+    "gives the new account its own refresh when the old one's reply comes %s",
+    async (oldReply) => {
+      const late = refreshSession();
+      await settle();
+      await signOut();
+      await signIn(7, other);
+      const own = refreshSession();
+      await settle();
+      expect(refreshes.map((r) => r.refreshToken)).toEqual(['refresh-1', 'refresh-7']);
+
+      const answerOld = async () => {
+        refreshes[0].reply(json(200, tokens(2)));
+        await late;
+      };
+      if (oldReply === 'first') await answerOld();
+      // Still shared, also once the old account's refresh is over.
+      const shared = refreshSession();
+      await settle();
+      expect(refreshes).toHaveLength(2);
+      refreshes[1].reply(json(200, tokens(8)));
+      await expect(Promise.all([own, shared])).resolves.toEqual(['refreshed', 'refreshed']);
+      if (oldReply === 'last') await answerOld();
+
+      await expectSession({ user: other, session: tokens(8) });
+    },
+  );
 });

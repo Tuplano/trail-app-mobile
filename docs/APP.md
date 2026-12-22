@@ -127,11 +127,12 @@ The map draws without signal only where you downloaded a region or recently view
 Each hike carries its owner's ID. History, counts and the outbox show and upload only the signed-in account's rows, and posts follow their hike. Hikes saved before owners were recorded are [claimed](../src/sync/claim-hikes.ts) only when the server confirms they are yours.
 
 - A sync run stops when its account signs out. What is left stays queued and uploads when that account signs in again. This is covered by tests but not checked on a phone, see [F02](FIXES.md#f02-uploads-after-an-account-switch).
+- A reply that arrives after its account signed out, such as refreshed tokens or profile details, changes nothing for whoever is signed in by then. This is covered by tests but not checked on a phone, see [F03](FIXES.md#f03-late-token-refresh).
 - Sign out keeps the data on the phone. It is blocked while a hike is recording or paused. It is not blocked while a finished hike waits for Save or Discard, and the recorder is not reset on sign-out, see [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
 - Deleting the account removes it on the server first, then that account's rows and files on the phone. You confirm with your password, or with Google if the account has no password.
 - Settings and offline regions belong to the phone and are shared.
 
-This separation has known gaps: [F03](FIXES.md#f03-late-token-refresh) and [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
+This separation has a known gap: [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
 
 ## Outside services
 

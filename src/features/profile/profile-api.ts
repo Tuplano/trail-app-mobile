@@ -12,13 +12,14 @@ type UpdateMeBody = components['schemas']['UpdateMeDto'];
 export const ME_QUERY_KEY = ['me'] as const;
 
 /**
- * Saves the latest user to the device, unless the person signed out while the
- * request was in flight (that would write their details back after sign-out).
+ * GET /me, saved to the device. A late reply for someone who signed out
+ * meanwhile isn't saved: setUser() only takes the signed-in user's details.
  */
-async function keepUser(user: User): Promise<User> {
-  const { status, setUser } = useAuthStore.getState();
-  if (status === 'signedIn') await setUser(user);
-  return user;
+export async function refreshMe(): Promise<User> {
+  const { data, error, response } = await api.GET('/api/v1/me');
+  if (!data) throw toApiError(error, response);
+  await useAuthStore.getState().setUser(data);
+  return data;
 }
 
 /**
@@ -26,28 +27,22 @@ async function keepUser(user: User): Promise<User> {
  * auth store, which works offline; this query only keeps that copy current.
  */
 export function useRefreshMe() {
-  return useQuery({
-    queryKey: ME_QUERY_KEY,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/api/v1/me');
-      if (!data) throw toApiError(error, response);
-      return keepUser(data);
-    },
-  });
+  return useQuery({ queryKey: ME_QUERY_KEY, queryFn: refreshMe });
 }
 
 /** PATCH /me with only the fields that changed. */
+export async function updateMe(body: UpdateMeBody): Promise<User> {
+  const { data, error, response } = await api.PATCH('/api/v1/me', { body });
+  if (!data) throw toApiError(error, response);
+  // Someone else may have signed in meanwhile: the cache is theirs then.
+  if (await useAuthStore.getState().setUser(data)) {
+    queryClient.setQueryData(ME_QUERY_KEY, data);
+    // Your public profile (with the counts) shows the new name too.
+    void queryClient.invalidateQueries({ queryKey: ['profile', data.id] });
+  }
+  return data;
+}
+
 export function useUpdateMe() {
-  return useMutation({
-    mutationFn: async (body: UpdateMeBody) => {
-      const { data, error, response } = await api.PATCH('/api/v1/me', { body });
-      if (!data) throw toApiError(error, response);
-      return keepUser(data);
-    },
-    onSuccess: (user) => {
-      queryClient.setQueryData(ME_QUERY_KEY, user);
-      // Your public profile (with the counts) shows the new name too.
-      void queryClient.invalidateQueries({ queryKey: ['profile', user.id] });
-    },
-  });
+  return useMutation({ mutationFn: updateMe });
 }

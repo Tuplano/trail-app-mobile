@@ -4,6 +4,7 @@ import {
   clearSession,
   loadSession,
   saveSession,
+  saveSignIn,
   saveUser,
   type Session,
   type User,
@@ -18,41 +19,89 @@ type AuthState = {
   /** Reads the saved session on launch. Never touches the network. */
   hydrate: () => Promise<void>;
   signIn: (result: Session & { user: User }) => Promise<void>;
-  setTokens: (session: Session) => Promise<void>;
-  setUser: (user: User) => Promise<void>;
-  /** Forgets the session on this device only (see logout() for the API call). */
+  /**
+   * Saves refreshed tokens, but only if the session still holds
+   * `tradedRefreshToken`, the one they were given for. Resolves false (and
+   * changes nothing) when that session is gone.
+   */
+  setTokens: (tradedRefreshToken: string, session: Session) => Promise<boolean>;
+  /**
+   * Saves the signed-in user's new details. Resolves false (and changes
+   * nothing) when `user` isn't the one signed in: a late reply for someone
+   * who signed out must not replace the person using the app now.
+   */
+  setUser: (user: User) => Promise<boolean>;
+  /** Forgets the session on this device only (see signOut() for the API call). */
   clear: () => Promise<void>;
+  /**
+   * Like clear(), but only if `isTheOne` says the current session is the one
+   * to end. For replies that may arrive after someone else signed in.
+   * Resolves whether it ended.
+   */
+  clearIf: (isTheOne: (current: SignedIn) => boolean) => Promise<boolean>;
 };
 
-export const useAuthStore = create<AuthState>()((set) => ({
+type SignedIn = Pick<AuthState, 'user' | 'session'>;
+
+let lastTurn: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs changes to the session one at a time, in the order they were asked
+ * for. Saving takes a moment, so without this a slow, older save could finish
+ * after a newer sign-in or sign-out and undo it. Whether a change still
+ * applies has to be checked inside `change`, once the ones before it are done.
+ */
+function inTurn<T>(change: () => Promise<T>): Promise<T> {
+  const turn = lastTurn.then(change);
+  // A failure is for whoever asked; the next change still gets its turn.
+  lastTurn = turn.catch(() => {});
+  return turn;
+}
+
+export const useAuthStore = create<AuthState>()((set, get) => ({
   status: 'loading',
   user: null,
   session: null,
 
-  hydrate: async () => {
-    const saved = await loadSession().catch(() => null);
-    set(saved ? { status: 'signedIn', ...saved } : { status: 'signedOut' });
-  },
+  hydrate: () =>
+    inTurn(async () => {
+      const saved = await loadSession().catch(() => null);
+      set(saved ? { status: 'signedIn', ...saved } : { status: 'signedOut' });
+    }),
 
-  signIn: async ({ user, ...session }) => {
-    await Promise.all([saveSession(session), saveUser(user)]);
-    set({ status: 'signedIn', user, session });
-  },
+  signIn: ({ user, ...session }) =>
+    inTurn(async () => {
+      await saveSignIn(session, user);
+      set({ status: 'signedIn', user, session });
+    }),
 
-  setTokens: async (session) => {
-    await saveSession(session);
-    set({ session });
-  },
+  setTokens: (tradedRefreshToken, session) =>
+    inTurn(async () => {
+      if (get().session?.refreshToken !== tradedRefreshToken) return false;
+      await saveSession(session);
+      set({ session });
+      return true;
+    }),
 
-  setUser: async (user) => {
-    await saveUser(user);
-    set({ user });
-  },
+  setUser: (user) =>
+    inTurn(async () => {
+      if (get().user?.id !== user.id) return false;
+      await saveUser(user);
+      set({ user });
+      return true;
+    }),
 
   clear: async () => {
-    await clearSession();
-    set({ status: 'signedOut', user: null, session: null });
+    await get().clearIf(() => true);
   },
+
+  clearIf: (isTheOne) =>
+    inTurn(async () => {
+      if (!isTheOne(get())) return false;
+      await clearSession();
+      set({ status: 'signedOut', user: null, session: null });
+      return true;
+    }),
 }));
 
 /**

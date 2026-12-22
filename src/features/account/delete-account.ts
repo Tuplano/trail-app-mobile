@@ -48,7 +48,8 @@ export async function deleteAccountWithGoogle(): Promise<boolean> {
  * imported GPX), the cached server data and the session. Other accounts' data
  * on this phone stays, and so do the phone's settings and offline maps
  * (nothing about the person). A step that fails is logged and the rest still
- * run, so the person always ends up signed out.
+ * run, so the person always ends up signed out. If someone else signed in
+ * while the request was on its way, their session and cache are left alone.
  */
 async function forgetAccountOnPhone(userId: string | null): Promise<void> {
   let files: string[] = [];
@@ -67,6 +68,6 @@ async function forgetAccountOnPhone(userId: string | null): Promise<void> {
   }
 
   // The server already ended every sign-in, so there's no logout call to make.
-  await useAuthStore.getState().clear();
-  queryClient.clear();
+  const ended = await useAuthStore.getState().clearIf(({ user }) => user?.id === userId);
+  if (ended) queryClient.clear();
 }

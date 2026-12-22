@@ -13,32 +13,42 @@ const authClient = createClient<paths>({
 
 /**
  * refreshed:   new tokens are saved
- * signedOut:   the server rejected the refresh token, so the session is gone
+ * signedOut:   the session this was for is gone: the server rejected its refresh
+ *              token, or the person signed out meanwhile. Someone may be signed
+ *              in again by now, so don't resend the request that needed this.
  * unavailable: offline or the server is struggling; keep the session and try later
  */
 export type RefreshResult = 'refreshed' | 'signedOut' | 'unavailable';
 
-let inFlight: Promise<RefreshResult> | null = null;
+/** The refreshes under way, by the refresh token each one is trading in. */
+const inFlight = new Map<string, Promise<RefreshResult>>();
 
 /**
  * Trades the refresh token for new tokens. Refresh tokens work once, so
- * concurrent callers share one request instead of racing each other.
+ * concurrent callers share one request instead of racing each other. Only
+ * callers for the same session, though: after an account switch, the new
+ * account gets its own request and not the outcome of the old one's.
  */
 export function refreshSession(): Promise<RefreshResult> {
-  inFlight ??= runRefresh().finally(() => {
-    inFlight = null;
-  });
-  return inFlight;
+  const { session } = useAuthStore.getState();
+  if (!session) return Promise.resolve('signedOut');
+
+  const { refreshToken } = session;
+  let refresh = inFlight.get(refreshToken);
+  if (!refresh) {
+    refresh = runRefresh(refreshToken).finally(() => inFlight.delete(refreshToken));
+    inFlight.set(refreshToken, refresh);
+  }
+  return refresh;
 }
 
-async function runRefresh(): Promise<RefreshResult> {
-  const { session, setTokens, clear } = useAuthStore.getState();
-  if (!session) return 'signedOut';
+async function runRefresh(refreshToken: string): Promise<RefreshResult> {
+  const { setTokens, clearIf } = useAuthStore.getState();
 
   let result;
   try {
     result = await authClient.POST('/api/v1/auth/refresh', {
-      body: { refreshToken: session.refreshToken },
+      body: { refreshToken },
     });
   } catch {
     // No connection. Staying signed in while offline is the whole point.
@@ -46,11 +56,10 @@ async function runRefresh(): Promise<RefreshResult> {
   }
 
   if (result.data) {
-    await setTokens(result.data);
-    return 'refreshed';
+    return (await setTokens(refreshToken, result.data)) ? 'refreshed' : 'signedOut';
   }
   if (result.response.status === 401) {
-    await clear();
+    await clearIf(({ session }) => session?.refreshToken === refreshToken);
     return 'signedOut';
   }
   return 'unavailable';

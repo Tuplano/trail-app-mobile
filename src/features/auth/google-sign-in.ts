@@ -79,8 +79,8 @@ export async function connectGoogle(): Promise<boolean> {
 
   const { data, error, response } = await api.POST('/api/v1/me/google', { body: { idToken } });
   if (!data) throw toApiError(error, response);
-  const { status, setUser } = useAuthStore.getState();
-  if (status === 'signedIn') await setUser(data); // not if they signed out meanwhile
+  // Changes nothing if this account signed out meanwhile.
+  await useAuthStore.getState().setUser(data);
   return true;
 }
 
