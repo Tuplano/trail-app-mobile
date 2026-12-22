@@ -1,21 +1,67 @@
 import { ApiError, NETWORK_ERROR_MESSAGE, errorMessage, isNetworkError } from '@/api/errors';
+import { googleSignInMessage } from '@/features/auth/google-messages';
+import type { User } from '@/features/auth/session-storage';
 import type { RecorderStatus } from '@/tracking/recorder-store';
+
+/** How the person shows it's really them before the account is deleted. */
+export type DeleteConfirmation = 'password' | 'google';
+
+/**
+ * Which one the API asks for: the password if the account has one (even with
+ * Google connected too), Google only if it doesn't. A user saved by an older
+ * app version has no `hasPassword` at all. That isn't a "no", so it counts as
+ * a password account until GET /me says otherwise.
+ */
+export function deleteConfirmation(user: Partial<Pick<User, 'hasPassword'>> | null): DeleteConfirmation {
+  return user?.hasPassword === false ? 'google' : 'password';
+}
+
+const TOO_MANY_TRIES = 'Too many tries. Wait a minute, then try again.';
 
 /** Where to show why deleting didn't work: under the password, or above the button. */
 export type DeleteProblem = { field: string | null; form: string | null };
 
-/** Turns a failed DELETE /me into words for the delete screen. */
-export function describeDeleteError(error: unknown): DeleteProblem {
+/** Turns a failed deletion into words for the delete screen. */
+export function describeDeleteError(
+  error: unknown,
+  confirmation: DeleteConfirmation = 'password',
+): DeleteProblem {
+  // With Google there is no password field to put anything under.
+  if (confirmation === 'google') return { field: null, form: googleDeleteMessage(error) };
   if (error instanceof ApiError) {
     if (error.code === 'INVALID_CREDENTIALS') return { field: 'Wrong password.', form: null };
     if (error.code === 'VALIDATION_FAILED') return { field: 'Enter your password.', form: null };
     if (error.status === 429) {
-      return { field: null, form: 'Too many tries. Wait a minute, then try again.' };
+      return { field: null, form: TOO_MANY_TRIES };
     }
     return { field: null, form: error.message };
   }
   if (isNetworkError(error)) return { field: null, form: NETWORK_ERROR_MESSAGE };
   return { field: null, form: errorMessage(error) };
+}
+
+/**
+ * The same failures when confirming with Google. Sign-in's words are reused
+ * where they fit; the ones here would otherwise tell someone without a
+ * password to use it, or leave them with no answer after tapping Delete.
+ */
+function googleDeleteMessage(error: unknown): string | null {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
+  switch (code) {
+    case 'INVALID_GOOGLE_TOKEN':
+      return "Google didn't confirm it's you. Choose the Google account you sign in to Bakas with.";
+    case 'VALIDATION_FAILED':
+      return "Bakas couldn't confirm it's you. Please try again.";
+    case 'GOOGLE_SIGN_IN_DISABLED':
+      return "Google sign-in isn't available right now, so your account can't be deleted yet. Please try again later.";
+    case 'DEVELOPER_ERROR':
+      return "Google sign-in isn't set up for this version of the app, so your account can't be deleted here.";
+    case 'IN_PROGRESS':
+      return 'Google sign-in is already open. Finish or close it, then try again.';
+  }
+  if (error instanceof ApiError && error.status === 429) return TOO_MANY_TRIES;
+  return googleSignInMessage(error);
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

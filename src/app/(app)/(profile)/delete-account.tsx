@@ -4,19 +4,21 @@ import { Alert, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
-import { Trash, Warning } from '@/components/ui/icons';
+import { GoogleLogo, Trash, Warning } from '@/components/ui/icons';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
 import { countNotUploaded } from '@/db/account-data';
 import { getDb } from '@/db/database';
-import { signedInUserId } from '@/features/auth/auth-store';
-import { deleteAccount } from '@/features/account/delete-account';
+import { signedInUserId, useAuthStore } from '@/features/auth/auth-store';
+import { deleteAccount, deleteAccountWithGoogle } from '@/features/account/delete-account';
 import {
   deleteBlocker,
+  deleteConfirmation,
   describeDeleteError,
   notUploadedWarning,
 } from '@/features/account/delete-account-rules';
+import { useRefreshMe } from '@/features/profile/profile-api';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
 import { useRecorderStore } from '@/tracking/recorder-store';
 import { radius } from '@/theme/tokens';
@@ -26,6 +28,8 @@ import { useColors } from '@/theme/use-colors';
  * Settings → Delete account. The design has the red row but no screen, so
  * this one is laid out like Settings: what goes, a warning about hikes only
  * this phone has, the password to confirm, and a red button with a last
+ * "are you sure". An account that only signs in with Google has no password:
+ * a line says Google will ask instead, and Google's sheet opens after the
  * "are you sure". Once the server has deleted the account, the phone's copy
  * is wiped and the app goes back to sign-in.
  */
@@ -39,6 +43,9 @@ export default function DeleteAccountScreen() {
   const recorder = useRecorderStore((s) => s.status);
   const online = useSyncStatusStore((s) => s.online) !== false;
   const blocker = deleteBlocker({ recorder, online });
+  // The saved user may predate hasPassword, so it's refreshed when this opens.
+  useRefreshMe();
+  const confirmation = useAuthStore((s) => deleteConfirmation(s.user));
 
   // Re-counted each time the screen shows: an upload may have finished meanwhile.
   useFocusEffect(
@@ -58,27 +65,30 @@ export default function DeleteAccountScreen() {
     }, []),
   );
 
-  const remove = () => {
+  const remove = async () => {
     setBusy(true);
-    deleteAccount(password).catch((error: unknown) => {
-      const problem = describeDeleteError(error);
+    try {
+      if (confirmation === 'password') await deleteAccount({ password });
+      else if (!(await deleteAccountWithGoogle())) setBusy(false); // closed Google's sheet
+      // Once deleted, the app is signed out and leaves this screen by itself.
+    } catch (error) {
+      const problem = describeDeleteError(error, confirmation);
       setFieldError(problem.field);
       setFormError(problem.form);
       setBusy(false);
-    });
-    // On success the app is signed out and leaves this screen by itself.
+    }
   };
 
   const confirm = () => {
     setFieldError(null);
     setFormError(null);
-    if (!password) {
+    if (confirmation === 'password' && !password) {
       setFieldError('Enter your password.');
       return;
     }
     Alert.alert('Delete your account?', 'Everything in it is deleted for good.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: remove },
+      { text: 'Delete', style: 'destructive', onPress: () => void remove() },
     ]);
   };
 
@@ -97,28 +107,37 @@ export default function DeleteAccountScreen() {
       {warning ? (
         <View style={[styles.warning, { backgroundColor: colors.errBg }]}>
           <Warning size={18} color={colors.err} />
-          <Text variant="small" color="err" style={styles.warningText}>
+          <Text variant="small" color="err" style={styles.rowText}>
             {warning}
           </Text>
         </View>
       ) : null}
 
-      <TextField
-        label="Password"
-        value={password}
-        onChangeText={(value) => {
-          setPassword(value);
-          setFieldError(null);
-        }}
-        error={fieldError ?? undefined}
-        secureTextEntry
-        autoCapitalize="none"
-        autoComplete="current-password"
-        textContentType="password"
-        returnKeyType="done"
-        onSubmitEditing={confirm}
-        editable={!busy}
-      />
+      {confirmation === 'google' ? (
+        <View style={styles.google}>
+          <GoogleLogo size={18} color={colors.muted} weight="bold" />
+          <Text variant="small" color="muted" style={styles.rowText}>
+            You sign in with Google, so Google will ask you to confirm it&apos;s you.
+          </Text>
+        </View>
+      ) : (
+        <TextField
+          label="Password"
+          value={password}
+          onChangeText={(value) => {
+            setPassword(value);
+            setFieldError(null);
+          }}
+          error={fieldError ?? undefined}
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete="current-password"
+          textContentType="password"
+          returnKeyType="done"
+          onSubmitEditing={confirm}
+          editable={!busy}
+        />
+      )}
 
       <FormError message={formError ?? blocker} />
 
@@ -150,7 +169,12 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: radius.card,
   },
-  warningText: {
+  google: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  rowText: {
     flex: 1,
   },
 });

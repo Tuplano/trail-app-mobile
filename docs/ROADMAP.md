@@ -6,7 +6,7 @@ The feature work of the first plan is built: recording, sync, social, achievemen
 
 ## 1. Protect data and accounts
 
-- [ ] Let a Google-only account be deleted. See [F01](FIXES.md#f01-google-account-deletion).
+- [x] Let a Google-only account be deleted. See [F01](FIXES.md#f01-google-account-deletion). Evidence: [delete-account.test.ts](../src/features/account/__tests__/delete-account.test.ts). Not checked on a phone yet.
 - [ ] Stop a sync run when the account changes. See [F02](FIXES.md#f02-uploads-after-an-account-switch).
 - [ ] Ignore a token refresh that belongs to an earlier session. See [F03](FIXES.md#f03-late-token-refresh).
 - [ ] Keep GPS points out of other transactions. See [F04](FIXES.md#f04-points-rolled-back).

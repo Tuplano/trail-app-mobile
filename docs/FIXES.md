@@ -8,13 +8,13 @@ The findings come from a source review of commit `869ac30` and static checks on 
 
 ## F01 Google account deletion
 
-**P0 · Open.** An account that only signs in with Google cannot be deleted. The [delete screen](../src/app/%28app%29/%28profile%29/delete-account.tsx) always asks for a password, and [deleteAccount](../src/features/account/delete-account.ts) sends only `{ password }`. `DELETE /me` already accepts a Google ID token for such an account (see [schema.d.ts](../src/api/schema.d.ts) and `src/users/users.controller.ts` in the API). The user object already says `hasPassword` and `googleConnected`. Typing anything into the field gets "Enter your password." back. Found by reading the code, not run.
+**P0 · Fixed in code, 22 Dec 2026. Not checked on a phone.** An account that only signs in with Google could not be deleted. The [delete screen](../src/app/%28app%29/%28profile%29/delete-account.tsx) always asked for a password, and [deleteAccount](../src/features/account/delete-account.ts) sent only `{ password }`. `DELETE /me` already accepted a Google ID token for such an account (see [schema.d.ts](../src/api/schema.d.ts) and `src/users/users.controller.ts` in the API). The user object already says `hasPassword` and `googleConnected`. Typing anything into the field got "Enter your password." back. Found by reading the code, not run.
 
-**Risk.** A person cannot remove their account and location history from the app.
+**Risk.** A person could not remove their account and location history from the app.
 
-**Suggested change.** When `hasPassword` is false, replace the password field with a Google confirmation and send `googleIdToken`.
+**Change.** When `hasPassword` is false, the screen has no password field. After "are you sure", Google's account chooser opens and the app sends only `googleIdToken`. Closing the chooser or a refusal from the server leaves the account and the phone as they were. Accounts with a password still confirm with it.
 
-**Check.** A test that deletes a user with `hasPassword: false` and expects the request to carry `googleIdToken`. Then delete a Google-only test account on a phone and confirm it can no longer sign in to the old data.
+**Check.** Done: [delete-account.test.ts](../src/features/account/__tests__/delete-account.test.ts) deletes a Google-only account and expects the request to carry only `googleIdToken`. It fails when the old `{ password }` body is sent. Still to do: delete a Google-only test account on a phone and confirm it can no longer sign in to the old data.
 
 [Roadmap milestone 1](ROADMAP.md#1-protect-data-and-accounts). Mobile task 48 (reopened).
 

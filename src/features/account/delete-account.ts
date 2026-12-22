@@ -6,18 +6,40 @@ import { queryClient } from '@/api/query-client';
 import { wipeAccountData } from '@/db/account-data';
 import { getDb } from '@/db/database';
 import { signedInUserId, useAuthStore } from '@/features/auth/auth-store';
+import { getGoogleIdToken } from '@/features/auth/google-sign-in';
+
+/** What proves it's them: the password, or a new Google ID token if there is none. */
+type DeleteProof = { password: string } | { googleIdToken: string };
 
 /**
- * Deletes the account on the server (DELETE /me, confirmed with the
- * password), then everything of it on this phone, and signs out. The server
- * goes first: if it refuses (wrong password, no signal), nothing on the
- * phone is touched. Throws ApiError or a network error on failure.
+ * Deletes the account on the server (DELETE /me, confirmed with the proof),
+ * then everything of it on this phone, and signs out. The server goes first:
+ * if it refuses (wrong password, another Google account, no signal), nothing
+ * on the phone is touched. Throws ApiError or a network error on failure.
  */
-export async function deleteAccount(password: string): Promise<void> {
+export async function deleteAccount(proof: DeleteProof): Promise<void> {
   const userId = signedInUserId();
-  const { error, response } = await api.DELETE('/api/v1/me', { body: { password } });
+  const { error, response } = await api.DELETE('/api/v1/me', { body: proof });
   if (!response.ok) throw toApiError(error, response);
   await forgetAccountOnPhone(userId);
+}
+
+/**
+ * Deletes an account that only signs in with Google: Google asks who they
+ * are, and its ID token is the proof. Resolves false when nothing was sent
+ * (they closed Google's sheet), true once deleted. Google's own failures are
+ * thrown too, with a `code`.
+ */
+export async function deleteAccountWithGoogle(): Promise<boolean> {
+  const userId = signedInUserId();
+  const googleIdToken = await getGoogleIdToken();
+  if (!googleIdToken) return false;
+  // The session can end while the sheet is open. "Delete" was said for the
+  // account that was signed in then, never for another one.
+  if (!userId || signedInUserId() !== userId) return false;
+
+  await deleteAccount({ googleIdToken });
+  return true;
 }
 
 /**

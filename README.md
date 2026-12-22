@@ -119,7 +119,8 @@ Version 1.0.0, not released.
 - Android comes first. iOS is not set up.
 - There is no public API host yet, so the app only works where it can reach a developer's copy of the API.
 - Recording has not been proven on a long real hike.
-- Five P0 findings are open: [Google-only account deletion](docs/FIXES.md#f01-google-account-deletion), [uploads after an account switch](docs/FIXES.md#f02-uploads-after-an-account-switch), [a late token refresh](docs/FIXES.md#f03-late-token-refresh), [points rolled back](docs/FIXES.md#f04-points-rolled-back) and [an unsaved hike shown to the next account](docs/FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
+- Four P0 findings are open: [uploads after an account switch](docs/FIXES.md#f02-uploads-after-an-account-switch), [a late token refresh](docs/FIXES.md#f03-late-token-refresh), [points rolled back](docs/FIXES.md#f04-points-rolled-back) and [an unsaved hike shown to the next account](docs/FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
+- [Deleting a Google-only account](docs/FIXES.md#f01-google-account-deletion) is fixed in code but has not been tried on a phone.
 - The name has not been through a trademark or store review.
 - It was called Trail App, then Trailing, until December 2026.
 

@@ -1,6 +1,23 @@
 import { ApiError, NETWORK_ERROR_MESSAGE } from '@/api/errors';
 
-import { deleteBlocker, describeDeleteError, notUploadedWarning } from '../delete-account-rules';
+import {
+  deleteBlocker,
+  deleteConfirmation,
+  describeDeleteError,
+  notUploadedWarning,
+} from '../delete-account-rules';
+
+describe('deleteConfirmation', () => {
+  it('asks Google only when the account has no password', () => {
+    expect(deleteConfirmation({ hasPassword: false })).toBe('google');
+    expect(deleteConfirmation({ hasPassword: true })).toBe('password');
+  });
+
+  it('asks for the password when the saved user is too old to say', () => {
+    expect(deleteConfirmation({})).toBe('password');
+    expect(deleteConfirmation(null)).toBe('password');
+  });
+});
 
 describe('describeDeleteError', () => {
   it('puts password problems under the password', () => {
@@ -19,6 +36,42 @@ describe('describeDeleteError', () => {
       /Wait a minute/,
     );
     expect(describeDeleteError(new TypeError('Network request failed')).form).toBe(NETWORK_ERROR_MESSAGE);
+  });
+});
+
+describe('describeDeleteError when confirming with Google', () => {
+  const describeGoogle = (error: unknown) => describeDeleteError(error, 'google');
+
+  it('says which Google account to choose', () => {
+    expect(describeGoogle(new ApiError('Failed', 401, 'INVALID_GOOGLE_TOKEN'))).toEqual({
+      field: null,
+      form: "Google didn't confirm it's you. Choose the Google account you sign in to Bakas with.",
+    });
+  });
+
+  it('always has something to say, and never about a password', () => {
+    const errors = [
+      new ApiError('Missing', 400, 'VALIDATION_FAILED'),
+      new ApiError('Off', 503, 'GOOGLE_SIGN_IN_DISABLED'),
+      { code: 'DEVELOPER_ERROR' },
+      { code: 'IN_PROGRESS' },
+      { code: 'PLAY_SERVICES_NOT_AVAILABLE' },
+      { code: 'ONE_TAP_START_FAILED' },
+      new Error('odd'),
+    ];
+    for (const error of errors) {
+      const { field, form } = describeGoogle(error);
+      expect(field).toBeNull();
+      expect(form).toBeTruthy();
+      expect(form).not.toMatch(/password/i);
+    }
+  });
+
+  it('keeps the usual words for too many tries and no connection', () => {
+    expect(describeGoogle(new ApiError('Slow down', 429, 'TOO_MANY_REQUESTS')).form).toMatch(
+      /Wait a minute/,
+    );
+    expect(describeGoogle(new TypeError('Network request failed')).form).toBe(NETWORK_ERROR_MESSAGE);
   });
 });
 
