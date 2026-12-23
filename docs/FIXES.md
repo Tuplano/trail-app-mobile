@@ -113,13 +113,27 @@ Working on it turned up a related problem, found by reading the API: the name fi
 
 ## F07 Password reset
 
-**P1 · Open.** Neither the app nor the API can reset a password. [Sign in](../src/app/sign-in.tsx) has no such link, and [the API's routes](../src/api/schema.d.ts) have none.
+**P1 · Fixed in code, 23 Dec 2026. Not checked on a phone.** Neither the app nor the API could reset a password. [Sign in](../src/app/sign-in.tsx) had no such link, and the API had no route for it.
 
-**Risk.** A forgotten password loses the account.
+**No real email is sent yet.** Until the API has an SMTP service configured (`MAIL_PROVIDER`, `SMTP_URL` and `MAIL_FROM`), it only writes the email to its log, and in production not even that.
 
-**Suggested change.** Add an emailed reset link in the API and a "Forgot password" link in the app.
+**Risk.** A forgotten password lost the account.
 
-**Check.** Reset a test account's password and sign in with the new one. It fails if the old password still works.
+**Change.** "Forgot password?" on sign-in opens two screens. [The first](../src/app/forgot-password.tsx) asks for the email. [The second](../src/app/reset-password.tsx) takes the 6-digit code from that email and a new password, and signs in the way sign-in does. The suggestion here was a link in the email. A code was chosen because it needs no website and also works when the email is read on another device.
+
+- The answer is the same whether or not the email has an account. An account that only uses Google gets an email that says so, without a code.
+- A code works for 15 minutes and once, allows 5 tries, and is replaced by a newer one. An account gets at most 3 emails per hour. "Send again" waits 60 seconds.
+- Setting the password signs out every other phone and sends a second email that says it was changed. Hikes waiting on those phones stay there and upload after the next sign-in.
+- The email is kept [in memory only](../src/features/auth/password-reset-store.ts), and the code and password never leave the second screen except in the request.
+
+**Check.** Done: [password-reset.test.ts](../src/features/auth/__tests__/password-reset.test.ts) covers the requests, double taps, refusals and the session, [password-reset-store.test.ts](../src/features/auth/__tests__/password-reset-store.test.ts) the waiting time and [validation.test.ts](../src/features/auth/__tests__/validation.test.ts) the code field and messages. [account-switch.test.ts](../src/sync/__tests__/account-switch.test.ts) ends a session like a reset on another phone does, and checks that the waiting hikes upload after a reset here. The server in these tests is a stand-in. The API has its own tests, and one pass over HTTP against a local copy worked: the old password was refused, the new one accepted. Still to do: with a real mail service, reset a test account's password on a phone, switching to the mail app and back for the code, and confirm that a second phone is signed out and keeps a hike it has not uploaded.
+
+**Known limits.**
+
+- Another signed-in phone can go on reading and writing for up to 15 minutes, until its access token runs out.
+- If Android closes the app while you read the email, the screens start over. "I already have a code" on the first one goes on without a new email.
+- Someone who knows your email can use up your 3 emails or your 5 tries, which holds up a reset for up to an hour. They get nothing from it.
+- Emails are not verified at sign-up. An account made with a mistyped address can only be reset by whoever reads that address.
 
 [Roadmap milestone 4](ROADMAP.md#4-get-ready-for-other-people). Mobile task 51.5.
 

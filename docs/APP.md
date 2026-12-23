@@ -44,7 +44,7 @@ Put these in `.env.local`, which Git ignores. See [.env.example](../.env.example
 | `EXPO_PUBLIC_SENTRY_DSN` | Turns on error reports. Unset by default. It is not listed in `.env.example`. |
 | `TRAIL_API_DIR` | Where `sync:geo` looks for the API, if it is not beside this repository. |
 
-Google sign-in also needs two things outside this repository: the API must accept the web client ID in [google.ts](../src/config/google.ts), and Google Cloud must know the package name and signing key of your build. Photo uploads need a storage address the phone can reach, see `S3_PUBLIC_ENDPOINT` in the API's `.env.example`.
+Google sign-in also needs two things outside this repository: the API must accept the web client ID in [google.ts](../src/config/google.ts), and Google Cloud must know the package name and signing key of your build. Photo uploads need a storage address the phone can reach, see `S3_PUBLIC_ENDPOINT` in the API's `.env.example`. A password reset code arrives by email only if the API has `MAIL_PROVIDER=smtp`, `SMTP_URL` and `MAIL_FROM` set. Without them, read the code in the API's log.
 
 [eas.json](../eas.json) has `development`, `preview` and `production` build profiles.
 
@@ -55,6 +55,7 @@ The four tabs are Record, History, Feed and Profile.
 | Screen | What it does |
 | --- | --- |
 | [Sign in](../src/app/sign-in.tsx) and [sign up](../src/app/sign-up.tsx) | Email and password, or Google. |
+| [Forgot password](../src/app/forgot-password.tsx) and [new password](../src/app/reset-password.tsx) | Get a 6-digit code by email, then choose a new password with it. |
 | [Record](../src/app/%28app%29/record.tsx) | Start, pause, finish and save a hike, with a live map and numbers. |
 | [History](../src/app/%28app%29/%28history%29/index.tsx) | Finished hikes on this phone with their upload state. Import a GPX file. |
 | [Hike](../src/app/%28app%29/%28history%29/hikes/%5Bid%5D.tsx) | Route, numbers, elevation chart, XP earned, share, GPX export, edit, and delete the post or the hike. |
@@ -144,6 +145,7 @@ Each hike carries its owner's ID. History, counts and the outbox show and upload
 - Sign out keeps the data on the phone. It is blocked while a hike is recording or paused, or finished but not saved or discarded yet. So is deleting the account.
 - When a session ends, for any reason, everything of that account [in memory is cleared](../src/features/auth/session-end.ts): the hike on Record, loaded data, upload counts and badge news. This and the next point are covered by tests but not checked on a phone, see [F23](FIXES.md#f23-unsaved-hike-shown-to-the-next-account).
 - If the login ends by itself during a hike, recording goes on, and the hike is picked up when the same person signs in again. If someone else signs in, it is paused first and waits for its owner. A finished hike that was not saved yet is in its owner's History when they are back, without a name.
+- Resetting a forgotten password signs you in on this phone and out on all others, within 15 minutes. For those phones the session ends by itself, as above, and their hikes wait for the next sign-in. This is covered by tests but not checked on a phone, see [F07](FIXES.md#f07-password-reset).
 - Deleting the account removes it on the server first, then that account's rows and files on the phone. You confirm with your password, or with Google if the account has no password.
 - Settings and offline regions belong to the phone and are shared.
 

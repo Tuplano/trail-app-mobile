@@ -1,6 +1,14 @@
 import { ApiError } from '@/api/errors';
 
-import { describeAuthError, validateSignIn, validateSignUp } from '../validation';
+import {
+  cleanResetCode,
+  describeAuthError,
+  describeResetError,
+  validateEmail,
+  validateReset,
+  validateSignIn,
+  validateSignUp,
+} from '../validation';
 
 const validSignUp = {
   displayName: 'Maya Okafor',
@@ -62,6 +70,91 @@ describe('validateSignUp', () => {
         "Passwords don't match.",
       );
     }
+  });
+});
+
+describe('cleanResetCode', () => {
+  it.each([
+    ['123456', '123456'],
+    ['004217', '004217'],
+    ['123 456', '123456'],
+    [' 123-456\n', '123456'],
+    ['Your code: 004217', '004217'],
+    ['1234567', '123456'],
+    ['12', '12'],
+    ['abc', ''],
+  ])('turns %j into %j', (typed, code) => {
+    expect(cleanResetCode(typed)).toBe(code);
+  });
+});
+
+describe('validateReset', () => {
+  const valid = { code: '004217', password: 'trail-mix-42', confirmPassword: 'trail-mix-42' };
+
+  it('accepts a code that starts with 0 and a good password', () => {
+    expect(validateReset(valid)).toEqual({});
+  });
+
+  it('needs all six digits', () => {
+    for (const code of ['', '12345']) {
+      expect(validateReset({ ...valid, code })).toEqual({
+        code: 'Enter the 6 digits from the email.',
+      });
+    }
+  });
+
+  it.each([
+    ['short', 'short'],
+    ['x'.repeat(129), 'x'.repeat(129)],
+    ['trail-mix-42', ''],
+    ['trail-mix-42', 'trail-mix-43'],
+  ])('has the same password rules as sign-up', (password, confirmPassword) => {
+    const errors = validateReset({ ...valid, password, confirmPassword });
+    expect(Object.keys(errors)).toHaveLength(1);
+    expect(errors).toEqual(validateSignUp({ ...validSignUp, password, confirmPassword }));
+  });
+});
+
+describe('validateEmail', () => {
+  it('ignores spaces around it and flags anything else', () => {
+    expect(validateEmail(' maya@example.com ')).toEqual({});
+    expect(validateEmail('maya')).toEqual({ email: 'Enter a valid email.' });
+  });
+});
+
+describe('describeResetError', () => {
+  const offline = new TypeError('Network request failed');
+
+  it('returns nothing when there is no error', () => {
+    expect(describeResetError(null, 'confirm')).toEqual({ fields: {}, form: null });
+  });
+
+  it('puts a refused code under the code field and says what to do', () => {
+    const error = new ApiError('This code is wrong.', 400, 'INVALID_RESET_CODE');
+    const { fields, form } = describeResetError(error, 'confirm');
+    expect(fields.code).toMatch(/wrong or no longer works.*send a new code/);
+    expect(form).toBeNull();
+  });
+
+  it('explains too many tries', () => {
+    const error = new ApiError('ThrottlerException', 429, 'TOO_MANY_REQUESTS');
+    expect(describeResetError(error, 'request').form).toMatch(/Wait a minute/);
+  });
+
+  it('explains a missing connection when asking for a code', () => {
+    expect(describeResetError(offline, 'request')).toEqual(describeAuthError(offline));
+  });
+
+  it('says the new password may already work when the answer got lost', () => {
+    for (const error of [offline, new Error('Keystore unavailable')]) {
+      expect(describeResetError(error, 'confirm').form).toMatch(/try signing in with it/);
+    }
+    expect(describeResetError(offline, 'confirm').form).toMatch(/Check your connection/);
+  });
+
+  it("shows the API's own messages otherwise", () => {
+    const error = new ApiError('Invalid request', 400, 'VALIDATION_FAILED', { password: 'Too small' });
+    expect(describeResetError(error, 'confirm').fields).toEqual({ password: 'Too small' });
   });
 });
 

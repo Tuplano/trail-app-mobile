@@ -152,6 +152,8 @@ function RootLayout() {
             <Stack.Protected guard={!signedIn}>
               <Stack.Screen name="sign-in" />
               <Stack.Screen name="sign-up" />
+              <Stack.Screen name="forgot-password" />
+              <Stack.Screen name="reset-password" />
             </Stack.Protected>
           </Stack>
           {/* Badge unlock banner and pop-up, over every signed-in screen. */}

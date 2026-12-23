@@ -1,4 +1,4 @@
-import { ApiError, errorMessage } from '@/api/errors';
+import { ApiError, errorMessage, isNetworkError, NETWORK_ERROR_MESSAGE } from '@/api/errors';
 
 export type FieldErrors = Record<string, string>;
 
@@ -14,9 +14,26 @@ export type SignUpForm = SignInForm & {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME = /^[a-zA-Z0-9_]+$/;
 
-export function validateSignIn(form: SignInForm): FieldErrors {
+/** A new password and the second time it was typed. */
+type NewPassword = Pick<SignUpForm, 'password' | 'confirmPassword'>;
+
+export function validateEmail(email: string): FieldErrors {
+  return EMAIL.test(email.trim()) ? {} : { email: 'Enter a valid email.' };
+}
+
+/** The API's password rule (shared by sign-up and the password reset). */
+function validateNewPassword({ password, confirmPassword }: NewPassword): FieldErrors {
   const errors: FieldErrors = {};
-  if (!EMAIL.test(form.email.trim())) errors.email = 'Enter a valid email.';
+  if (password.length < 8) errors.password = 'Use at least 8 characters.';
+  else if (password.length > 128) errors.password = 'Use 128 characters or fewer.';
+
+  if (!confirmPassword) errors.confirmPassword = 'Type your password again.';
+  else if (confirmPassword !== password) errors.confirmPassword = "Passwords don't match.";
+  return errors;
+}
+
+export function validateSignIn(form: SignInForm): FieldErrors {
+  const errors = validateEmail(form.email);
   if (!form.password) errors.password = 'Enter your password.';
   return errors;
 }
@@ -36,20 +53,28 @@ export function displayNameError(displayName: string): string | null {
 }
 
 export function validateSignUp(form: SignUpForm): FieldErrors {
-  const errors: FieldErrors = {};
-  if (!EMAIL.test(form.email.trim())) errors.email = 'Enter a valid email.';
+  const errors = { ...validateEmail(form.email), ...validateNewPassword(form) };
 
   const username = usernameError(form.username.trim());
   if (username) errors.username = username;
 
   const displayName = displayNameError(form.displayName.trim());
   if (displayName) errors.displayName = displayName;
+  return errors;
+}
 
-  if (form.password.length < 8) errors.password = 'Use at least 8 characters.';
-  else if (form.password.length > 128) errors.password = 'Use 128 characters or fewer.';
+/**
+ * The digits of what was typed or pasted into the code field, at most six:
+ * "123 456" and "Your code: 123456" both work. Text, not a number, because a
+ * code can start with 0.
+ */
+export function cleanResetCode(typed: string): string {
+  return typed.replace(/[^0-9]/g, '').slice(0, 6);
+}
 
-  if (!form.confirmPassword) errors.confirmPassword = 'Type your password again.';
-  else if (form.confirmPassword !== form.password) errors.confirmPassword = "Passwords don't match.";
+export function validateReset(form: NewPassword & { code: string }): FieldErrors {
+  const errors = validateNewPassword(form);
+  if (form.code.length !== 6) errors.code = 'Enter the 6 digits from the email.';
   return errors;
 }
 
@@ -71,4 +96,39 @@ export function describeAuthError(error: unknown): { fields: FieldErrors; form: 
   if (field) return { fields: { [field]: error.message }, form: null };
   if (Object.keys(error.fieldErrors).length > 0) return { fields: error.fieldErrors, form: null };
   return { fields: {}, form: error.message };
+}
+
+/**
+ * Like describeAuthError, for the two password reset screens. `step` is what
+ * failed: asking for a code, or setting the new password with it.
+ */
+export function describeResetError(
+  error: unknown,
+  step: 'request' | 'confirm',
+): { fields: FieldErrors; form: string | null } {
+  if (error instanceof ApiError) {
+    if (error.code === 'INVALID_RESET_CODE') {
+      return {
+        fields: {
+          code: 'This code is wrong or no longer works. Use the newest email, or send a new code.',
+        },
+        form: null,
+      };
+    }
+    if (error.status === 429) {
+      return { fields: {}, form: 'Too many tries. Wait a minute, then try again.' };
+    }
+    return describeAuthError(error);
+  }
+  // The answer can get lost after the server saved the new password, or the
+  // phone can fail to save the sign-in. The code is used up by then.
+  if (error && step === 'confirm') {
+    return {
+      fields: {},
+      form: isNetworkError(error)
+        ? `${NETWORK_ERROR_MESSAGE} If the code stops working, your new password may already be saved: try signing in with it.`
+        : 'Something went wrong. Your new password may already be saved: try signing in with it.',
+    };
+  }
+  return describeAuthError(error);
 }

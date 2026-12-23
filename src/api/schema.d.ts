@@ -115,6 +115,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password-reset/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a code to reset a forgotten password
+         * @description Always the same answer, whether or not the email has an account. An account gets at most 3 emails an hour. The code works for 15 minutes, once, and a newer one replaces it. An account that only uses Google gets an email saying so, without a code.
+         */
+        post: operations["AuthController_requestReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password with the emailed code, and sign in
+         * @description Signs out every other device. Each code allows 5 tries. Every failure gets the same INVALID_RESET_CODE.
+         */
+        post: operations["AuthController_confirmReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -420,7 +460,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a hike
-         * @description Soft delete: the hike disappears from the API. Deleting it again also returns 204.
+         * @description The hike and its post disappear from the API at once. After 30 days their content (route, points, photos, likes and comments) is erased for good; only an empty record stays, so the id cannot be used again. Deleting it again also returns 204.
          */
         delete: operations["HikesController_remove"];
         options?: never;
@@ -641,7 +681,7 @@ export interface paths {
         post?: never;
         /**
          * Delete your post
-         * @description Soft delete, and the hike can be posted again. Deleting it again also returns 204.
+         * @description The post disappears from the API at once, and the hike can be posted again with a new post id. After 30 days its caption, photos, likes and comments are erased for good; the hike is not touched. Deleting it again also returns 204.
          */
         delete: operations["PostsController_remove"];
         options?: never;
@@ -1006,6 +1046,20 @@ export interface components {
         };
         LogoutDto: {
             refreshToken: string;
+        };
+        RequestResetDto: {
+            /** @description Stored lowercased */
+            email: string;
+        };
+        ConfirmResetDto: {
+            /** @description Stored lowercased */
+            email: string;
+            /** @description The 6 digits from the email, as text: it can start with 0 */
+            code: string;
+            /** @description The new password */
+            password: string;
+            /** @description Shown in a future "signed-in devices" list, e.g. "Pixel 9" */
+            deviceName?: string;
         };
         UserDto: {
             /** Format: uuid */
@@ -2374,6 +2428,98 @@ export interface operations {
         responses: {
             /** @description Signed out */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TOO_MANY_REQUESTS: wait for the Retry-After header (seconds) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error, in the standard error shape */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AuthController_requestReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestResetDto"];
+            };
+        };
+        responses: {
+            /** @description If the email has an account, an email is on its way */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TOO_MANY_REQUESTS: wait for the Retry-After header (seconds) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error, in the standard error shape */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AuthController_confirmReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmResetDto"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponseDto"];
+                };
+            };
+            /** @description VALIDATION_FAILED, or INVALID_RESET_CODE: wrong, expired, used, replaced or tried too often */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

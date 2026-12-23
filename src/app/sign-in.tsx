@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, type TextInputInstance, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
 import { useSignIn } from '@/features/auth/auth-api';
 import { ContinueWithGoogle } from '@/features/auth/continue-with-google';
+import { usePasswordResetStore } from '@/features/auth/password-reset-store';
 import { describeAuthError, type FieldErrors, validateSignIn } from '@/features/auth/validation';
 
 export default function SignInScreen() {
@@ -29,6 +30,11 @@ export default function SignInScreen() {
     signIn.mutate({ email: email.trim(), password });
     // On success the auth store flips to signedIn and the root layout
     // switches to the app on its own; there's no navigate() call here.
+  };
+
+  const forgotPassword = () => {
+    usePasswordResetStore.getState().setEmail(email.trim());
+    router.push('/forgot-password');
   };
 
   return (
@@ -67,6 +73,15 @@ export default function SignInScreen() {
           returnKeyType="go"
           onSubmitEditing={submit}
         />
+        <Text
+          variant="small"
+          color="accentHi"
+          accessibilityRole="link"
+          suppressHighlighting
+          onPress={forgotPassword}
+          style={styles.forgot}>
+          Forgot password?
+        </Text>
         <Button label="Sign in" onPress={submit} loading={signIn.isPending} style={styles.submit} />
         <ContinueWithGoogle disabled={signIn.isPending} />
         <Text variant="small" color="muted2" style={styles.switch}>
@@ -96,6 +111,14 @@ const styles = StyleSheet.create({
     gap: 14,
     marginTop: 'auto',
     paddingTop: 32,
+  },
+  // Padding for a finger-sized target; the margin takes it out of the gap.
+  forgot: {
+    alignSelf: 'flex-end',
+    paddingVertical: 10,
+    paddingLeft: 16,
+    marginVertical: -8,
+    fontSize: 14,
   },
   submit: {
     marginTop: 6,

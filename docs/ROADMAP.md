@@ -32,7 +32,8 @@ The feature work of the first plan is built: recording, sync, social, achievemen
 
 ## 4. Get ready for other people
 
-- [ ] Add password reset. See [F07](FIXES.md#f07-password-reset).
+- [x] Add password reset. See [F07](FIXES.md#f07-password-reset). Evidence: [password-reset.test.ts](../src/features/auth/__tests__/password-reset.test.ts), [password-reset-store.test.ts](../src/features/auth/__tests__/password-reset-store.test.ts) and [account-switch.test.ts](../src/sync/__tests__/account-switch.test.ts). Not checked on a phone yet.
+- [ ] Give the API a mail service, so reset codes really arrive. See [F07](FIXES.md#f07-password-reset).
 - [ ] Add report and block. See [F08](FIXES.md#f08-report-and-block).
 - [ ] Report handled failures and upload source maps. See [F09](FIXES.md#f09-unreported-failures).
 - [ ] Make push notifications arrive. See [F12](FIXES.md#f12-push-notifications).

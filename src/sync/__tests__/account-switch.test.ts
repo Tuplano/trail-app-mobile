@@ -8,6 +8,7 @@ import { createPost, getPost } from '@/db/posts';
 import { createTestDb } from '@/db/__tests__/test-db';
 import { addTrackPoints } from '@/db/track-points';
 import type { Db } from '@/db/types';
+import { confirmPasswordReset } from '@/features/auth/auth-api';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { toGpx } from '@/features/gpx/gpx';
 
@@ -42,6 +43,8 @@ jest.mock('expo-secure-store', () => ({
   setItemAsync: jest.fn(async () => {}),
   deleteItemAsync: jest.fn(async () => {}),
 }));
+jest.mock('expo-device', () => ({ modelName: 'Pixel 9' }));
+jest.mock('@/features/notifications/push-token', () => ({ forgetPushToken: async () => {} }));
 jest.mock('expo-file-system', () => ({
   File: class {
     exists = true;
@@ -234,6 +237,33 @@ describe('hike uploads', () => {
     expect(await run(db)).toMatchObject({ uploaded: 2, failed: 0 });
     expect(log.slice(1).every((line) => line.endsWith('as access-A-again'))).toBe(true);
     expect(await queue(db)).toEqual([]);
+  });
+
+  it('wait when a password reset elsewhere ends the session, and go after a reset here', async () => {
+    const { db, first, second } = await twoQueuedHikes();
+    const before = await queue(db);
+    const reset = 'POST /auth/password-reset/confirm';
+    during = async (request) => {
+      // The other phone's reset revoked every session of A.
+      if (request === 'POST /auth/refresh') return json({}, 401);
+      if (request === reset) return json({ ...tokens('A-reset'), user: { id: 'A' } });
+      return log.at(-1)!.endsWith('as access-A') ? json({}, 401) : undefined;
+    };
+
+    await run(db);
+    expect(useAuthStore.getState().status).toBe('signedOut');
+    expect(await queue(db)).toEqual(before);
+    expect(await getHike(db, first)).not.toBeNull();
+
+    log = [];
+    await confirmPasswordReset({ email: 'a@example.com', code: '004217', password: 'new-pass-1' });
+    expect(await run(db)).toMatchObject({ uploaded: 2, failed: 0 });
+    expect(log).toEqual([
+      `${reset} as nobody`,
+      ...[...HIKE_REQUESTS, ...HIKE_REQUESTS].map((request) => `${request} as access-A-reset`),
+    ]);
+    expect(await syncStatus(db, first)).toBe('synced');
+    expect(await syncStatus(db, second)).toBe('synced');
   });
 
   it("carry on when A's token is refreshed on the way", async () => {

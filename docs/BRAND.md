@@ -21,7 +21,7 @@ The mark is mountains with a trail cut through them, and a sun. It is drawn by [
 - A sun sits in the saddle between the two main peaks, partly hidden.
 - The sun uses the `sun` color and the mountains use `accentHi`.
 
-[brand-mark.tsx](../src/components/ui/brand-mark.tsx) puts the mark beside the wordmark "Bakas" in Baloo 2 on the sign-in and sign-up screens.
+[brand-mark.tsx](../src/components/ui/brand-mark.tsx) puts the mark beside the wordmark "Bakas" in Baloo 2 on the sign-in, sign-up and password reset screens.
 
 ## Files
 
