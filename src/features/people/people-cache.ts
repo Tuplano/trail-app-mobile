@@ -1,3 +1,5 @@
+import type { InfiniteData } from '@tanstack/react-query';
+
 import type { components } from '@/api/schema';
 
 export type Profile = components['schemas']['ProfileDto'];
@@ -12,6 +14,21 @@ export function withFollowing<T extends { id: string; isFollowing: boolean }>(
   return people.map((person) =>
     person.id === userId ? { ...person, isFollowing: following } : person,
   );
+}
+
+/** A list of people as the app keeps it: search results, or pages of a list. */
+export type PeopleData<T extends { id: string } = Person> =
+  | T[]
+  | InfiniteData<{ items: T[]; nextCursor: string | null }, unknown>;
+
+/** A people list without one person, after blocking (or unblocking) them. */
+export function withoutPerson<T extends { id: string }>(
+  data: PeopleData<T>,
+  userId: string,
+): PeopleData<T> {
+  const others = (people: T[]) => people.filter((person) => person.id !== userId);
+  if (Array.isArray(data)) return others(data);
+  return { ...data, pages: data.pages.map((page) => ({ ...page, items: others(page.items) })) };
 }
 
 /**

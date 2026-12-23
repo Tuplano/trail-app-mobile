@@ -1,6 +1,5 @@
 import {
   keepPreviousData,
-  type InfiniteData,
   type QueryFilters,
   useInfiniteQuery,
   useMutation,
@@ -15,17 +14,17 @@ import { signedInUserId } from '@/features/auth/auth-store';
 import { FEED_QUERY_KEY, userPostsKey } from '@/features/feed/feed-api';
 import type { FeedPage } from '@/features/feed/feed-cache';
 
-import { type Person, type Profile, withFollowing, withProfileFollow } from './people-cache';
+import { type PeopleData, type Person, type Profile, withFollowing, withProfileFollow } from './people-cache';
 
 type FollowPage = components['schemas']['FollowListDto'];
 export type FollowListKind = 'followers' | 'following';
 
-const profileKey = (userId: string) => ['profile', userId] as const;
+export const profileKey = (userId: string) => ['profile', userId] as const;
 const followListKey = (userId: string, kind: FollowListKind) => ['follows', kind, userId] as const;
 const searchKey = (q: string) => ['user-search', q] as const;
 
 /** Lists of people with a follow button: search results, followers, following. */
-const PEOPLE_LISTS: QueryFilters = {
+export const PEOPLE_LISTS: QueryFilters = {
   predicate: (query) => query.queryKey[0] === 'follows' || query.queryKey[0] === 'user-search',
 };
 
@@ -103,8 +102,6 @@ export function useUserSearch(q: string) {
     },
   });
 }
-
-type PeopleData = Person[] | InfiniteData<FollowPage, unknown>;
 
 /** A people list (search results or a follow list) with one person's follow state changed. */
 function peopleWithFollowing(data: PeopleData, userId: string, following: boolean): PeopleData {

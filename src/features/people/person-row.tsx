@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Avatar } from '@/components/ui/avatar';
@@ -13,16 +14,20 @@ import type { Person } from './people-cache';
 /**
  * One person in a list (search, followers, following): picture, name and
  * @username like a post's author line, and their follow button. Tapping the
- * row opens their profile. You get no button on yourself.
+ * row opens their profile. You get no button on yourself. With `action` (the
+ * list of blocked people) that takes the follow button's place, and the row
+ * itself opens nothing.
  */
 export function PersonRow({
   person,
   first = false,
   last = false,
+  action,
 }: {
-  person: Person;
+  person: Omit<Person, 'isFollowing'> & { isFollowing?: boolean };
   first?: boolean;
   last?: boolean;
+  action?: ReactNode;
 }) {
   const colors = useColors();
   const myId = useAuthStore((s) => s.user?.id);
@@ -40,7 +45,10 @@ export function PersonRow({
       ]}>
       <Pressable
         onPress={() => openProfile(person.id, myId)}
-        accessibilityRole="link"
+        disabled={!!action}
+        // Not one element for screen readers then, so they can reach the button in it.
+        accessible={!action}
+        accessibilityRole={action ? undefined : 'link'}
         accessibilityLabel={`${person.displayName}, @${person.username}`}
         style={({ pressed }) => [
           styles.row,
@@ -57,11 +65,12 @@ export function PersonRow({
             {isMe ? ' · You' : ''}
           </Text>
         </View>
-        {!isMe && (
+        {action}
+        {!action && !isMe && (
           <FollowButton
             userId={person.id}
             name={person.displayName}
-            following={person.isFollowing}
+            following={person.isFollowing === true}
           />
         )}
       </Pressable>

@@ -25,6 +25,8 @@ import { type FeedTab, FeedTabs } from '@/features/feed/feed-tabs';
 import { PostCard } from '@/features/feed/post-card';
 import { useUnsentPosts } from '@/features/feed/use-unsent-posts';
 import { hikeTitle } from '@/features/history/hike-summary';
+import type { ModerationTarget } from '@/features/moderation/moderation-rules';
+import { ModerationSheet } from '@/features/moderation/moderation-sheet';
 import { confirmDeletePost } from '@/features/posts/delete-post';
 import { useSettingsStore, useUnits } from '@/features/settings/settings-store';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
@@ -43,6 +45,7 @@ export default function FeedScreen() {
   const colors = useColors();
   const [tab, setTab] = useState<FeedTab>('following');
   const [commentsFor, setCommentsFor] = useState<CommentsFor | null>(null);
+  const [moderating, setModerating] = useState<ModerationTarget | null>(null);
   const feed = useFeed();
   const unsent = useUnsentPosts();
   const me = useAuthStore((s) => s.user);
@@ -97,6 +100,7 @@ export default function FeedScreen() {
         post={item.post}
         loadedAt={feed.dataUpdatedAt}
         onOpenComments={setCommentsFor}
+        onMore={setModerating}
       />
     );
   };
@@ -179,6 +183,13 @@ export default function FeedScreen() {
         />
       )}
       {commentsFor && <CommentsSheet post={commentsFor} onClose={() => setCommentsFor(null)} />}
+      {moderating && (
+        <ModerationSheet
+          target={moderating}
+          onClose={() => setModerating(null)}
+          onBlocked={() => setModerating(null)}
+        />
+      )}
     </SafeAreaView>
   );
 }

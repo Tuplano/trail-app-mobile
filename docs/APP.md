@@ -60,13 +60,14 @@ The four tabs are Record, History, Feed and Profile.
 | [History](../src/app/%28app%29/%28history%29/index.tsx) | Finished hikes on this phone with their upload state. Import a GPX file. |
 | [Hike](../src/app/%28app%29/%28history%29/hikes/%5Bid%5D.tsx) | Route, numbers, elevation chart, XP earned, share, GPX export, edit, and delete the post or the hike. |
 | [New post](../src/app/new-post/%5BhikeId%5D.tsx) | Photos, caption and who can see it. |
-| [Feed](../src/app/%28app%29/feed.tsx) | Posts from you and people you follow, likes and comments. Delete your own posts and comments, and any comment under your post. The Nearby tab says coming soon. |
-| [Find people](../src/app/search.tsx), [their profile](../src/app/users/%5Bid%5D/index.tsx), [followers](../src/app/users/%5Bid%5D/followers.tsx), [following](../src/app/users/%5Bid%5D/following.tsx) | Search, follow and browse. |
+| [Feed](../src/app/%28app%29/feed.tsx) | Posts from you and people you follow, likes and comments. Delete your own posts and comments, and any comment under your post. Report or block from the "⋯" on someone else's post or comment. The Nearby tab says coming soon. |
+| [Find people](../src/app/search.tsx), [their profile](../src/app/users/%5Bid%5D/index.tsx), [followers](../src/app/users/%5Bid%5D/followers.tsx), [following](../src/app/users/%5Bid%5D/following.tsx) | Search, follow and browse. Report or block someone from their profile. |
 | [Profile](../src/app/%28app%29/%28profile%29/profile.tsx) and [edit profile](../src/app/%28app%29/%28profile%29/edit-profile.tsx) | Level, totals, ranks, badges, name and username. |
 | [Achievements](../src/app/%28app%29/%28profile%29/achievements/index.tsx) and [one track](../src/app/%28app%29/%28profile%29/achievements/%5Btrack%5D.tsx) | Ranks, badges and recent unlocks. |
 | [Offline maps](../src/app/%28app%29/%28profile%29/offline-maps.tsx) and [new region](../src/app/%28app%29/%28profile%29/offline-map-new.tsx) | Download map areas and delete them. |
 | [Privacy zones](../src/app/privacy-zones.tsx) | Circles where your route is hidden from others. |
 | [Settings](../src/app/%28app%29/%28profile%29/settings.tsx) and [delete account](../src/app/%28app%29/%28profile%29/delete-account.tsx) | Units, theme, photos on Wi-Fi, battery, Google, sign out, deletion. |
+| [Blocked people](../src/app/%28app%29/%28profile%29/blocked-people.tsx) | Who you blocked, and unblocking them. |
 
 ## Follow one hike
 
@@ -97,6 +98,10 @@ A hike can also come from a [GPX file](../src/features/gpx/import-gpx.ts): up to
 
 Both work without signal. The [edit](../src/db/hike-edits.ts) or the [deletion](../src/db/post-deletions.ts) is saved and queued in one step, and until the server hears of it others may still see the hike as it was. An edit waits for its hike's upload, and a new post waits until the old one is deleted. Deleting a comment needs signal. This is covered by tests but not checked on a phone, see [F06](FIXES.md#f06-undoing-a-share) for that and for the known limits.
 
+### Report or block someone
+
+The "⋯" on someone else's post, comment or profile opens a sheet with both. A report has a reason and maybe a note, and goes to the developer. A block hides the two of you from each other everywhere in the app and ends any follow between you. Settings lists who you blocked. The person is not told of either. Both need signal. This is covered by tests but not checked on a phone, see [F08](FIXES.md#f08-report-and-block) for that and for the known limits.
+
 ## Where data lives
 
 | Place | What is there |
@@ -105,7 +110,7 @@ Both work without signal. The [edit](../src/db/hike-edits.ts) or the [deletion](
 | SecureStore | The [session and a copy of your user](../src/features/auth/session-storage.ts), and the ID of the push token. |
 | App files | Photos waiting to upload (`post-photos`) and imported GPX files waiting to upload (`gpx-imports`). Both are deleted once the server has them, or with their hike or post. GPX exports go to the cache. |
 | MapLibre storage | Downloaded regions and the cache of map tiles you have viewed. |
-| Server | Accounts, hikes and their points, posts, photos, comments, likes, follows, privacy zones and achievements. |
+| Server | Accounts, hikes and their points, posts, photos, comments, likes, follows, blocks, reports, privacy zones and achievements. A report keeps a copy of the reported words for up to a year. |
 
 Feed, profile numbers, badges and privacy zones are held in memory only. They are fetched again after a restart.
 
@@ -115,7 +120,7 @@ Feed, profile numbers, badges and privacy zones are held in memory only. They ar
 | --- | --- |
 | Opening the app once signed in | Signing in and signing up |
 | Recording, pausing, finishing and saving | The first upload and final numbers |
-| History and hike screens, for hikes on this phone | Loading the feed, comments, likes, follows and search |
+| History and hike screens, for hikes on this phone | Loading the feed, comments, likes, follows and search, reporting, blocking |
 | Deleting a hike or a post, and editing a hike (the server is told later) | Taking a deleted or hidden hike away from others, deleting a comment |
 | Writing a post (it is queued) | Achievements and privacy zones after a restart |
 | GPX import and export | Downloading a map region, place search |
@@ -153,7 +158,7 @@ Each hike carries its owner's ID. History, counts and the outbox show and upload
 
 | Service | When | What it receives |
 | --- | --- | --- |
-| Your own API | Signed in | Account details, hikes with their points, posts, comments, privacy zones, the phone's model name, the app version and a push token if there is one. |
+| Your own API | Signed in | Account details, hikes with their points, posts, comments, privacy zones, who you block, what you report and why, the phone's model name, the app version and a push token if there is one. |
 | The API's photo storage | Posting photos | The photo files, sent straight to a link the API hands out. |
 | [OpenFreeMap](../src/config/map.ts) | Showing or downloading a map, and when Profile or Offline maps checks the map version | Requests for the tiles of the area shown, which shows roughly where you are looking. |
 | [Photon](../src/features/map-search/place-search.ts) | Only when you search for a place | What you typed and the map's center, rounded to four decimals. |
@@ -190,6 +195,7 @@ The intent is that each layer uses only the layers below it, so recording and up
 | How a hike is deleted | [hike-deletions.ts](../src/db/hike-deletions.ts) and [upload-hike-delete.ts](../src/sync/upload-hike-delete.ts) |
 | How a hike is edited | [hike-edits.ts](../src/db/hike-edits.ts) and [upload-hike-edit.ts](../src/sync/upload-hike-edit.ts) |
 | How a post is deleted | [post-deletions.ts](../src/db/post-deletions.ts) and [upload-post-delete.ts](../src/sync/upload-post-delete.ts) |
+| Reporting and blocking | [features/moderation](../src/features/moderation/) |
 | A table or query | [src/db](../src/db/). Schema changes are new entries in `MIGRATIONS`. |
 | Number and date formats | [format.ts](../src/features/record/format.ts) and [hike-summary.ts](../src/features/history/hike-summary.ts) |
 

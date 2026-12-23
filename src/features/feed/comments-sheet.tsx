@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -13,23 +14,23 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { errorMessage } from '@/api/errors';
-import { PaperPlaneRight, Trash, X } from '@/components/ui/icons';
+import { errorMessage, goneMessage, NO_SIGNAL_MESSAGE } from '@/api/errors';
+import { DotsThree, PaperPlaneRight, Trash, X } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
 import { uuidv7 } from '@/db/ids';
 import { useAuthStore } from '@/features/auth/auth-store';
+import { ModerationPanel } from '@/features/moderation/moderation-sheet';
 import { initials } from '@/features/profile/validation';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
 import { fonts } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
 import { useAddComment, useComments, useDeleteComment } from './feed-api';
-import { canDeleteComment, type FeedComment } from './feed-cache';
+import { canDeleteComment, commentButton, countCommentsBy, type FeedComment } from './feed-cache';
 import { formatTimeAgo } from './feed-format';
 
 /** The API's limit on a comment. */
 const MAX_COMMENT_LENGTH = 1000;
-const NO_SIGNAL = "No signal. Try again when you're back online.";
 
 /** The post whose comments are open: for the sheet's title, "Comments · 3" / "Jonas Berg · Eagle Point". */
 export type CommentsFor = {
@@ -44,10 +45,20 @@ export type CommentsFor = {
 /**
  * A post's comments in a sheet from the bottom, as in the design: the list
  * (oldest first, more load on scrolling), and a field to add one. Your own
- * comments, and all of them under your own post, have a bin to delete them
- * (not in the design). Both need signal: offline it says so instead.
+ * comments have a bin, and other people's a "⋯" to report them or block who
+ * wrote them, or to delete them under your own post (not in the design). All
+ * of it needs signal: offline it says so instead.
  */
-export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: () => void }) {
+export function CommentsSheet({
+  post,
+  onClose,
+  onBlocked,
+}: {
+  post: CommentsFor;
+  onClose: () => void;
+  /** After blocking someone from here, with their comments gone. */
+  onBlocked?: (userId: string) => void;
+}) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const online = useSyncStatusStore((s) => s.online) !== false;
@@ -55,10 +66,13 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
   const add = useAddComment(post.postId);
   const del = useDeleteComment(post.postId);
   const myId = useAuthStore((s) => s.user?.id);
-  // The count was noted when the sheet opened, so deleted ones come off here.
+  // The count was noted when the sheet opened, so ones that went away come off here.
   const [deletedCount, setDeletedCount] = useState(0);
   // A ref, because a second quick tap comes before the screen shows it's busy.
   const deleting = useRef(false);
+  // The comment whose "⋯" is open, and whether that is sending something.
+  const [moderating, setModerating] = useState<FeedComment | null>(null);
+  const [moderatingBusy, setModeratingBusy] = useState(false);
   const [draft, setDraft] = useState('');
   // Kept until the comment is sent, so a retry of the same text reuses it.
   const [commentId, setCommentId] = useState<string | null>(null);
@@ -73,7 +87,7 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
     const body = draft.trim();
     if (!body || add.isPending) return;
     if (!online) {
-      setError(NO_SIGNAL);
+      setError(NO_SIGNAL_MESSAGE);
       return;
     }
     setError(null);
@@ -86,7 +100,7 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
           setDraft('');
           setCommentId(null);
         },
-        onError: (e) => setError(errorMessage(e)),
+        onError: (e) => setError(goneMessage(e) ?? errorMessage(e)),
       },
     );
   };
@@ -94,7 +108,7 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
   const remove = (comment: FeedComment) => {
     if (deleting.current) return;
     if (!online) {
-      setError(NO_SIGNAL);
+      setError(NO_SIGNAL_MESSAGE);
       return;
     }
     setError(null);
@@ -117,10 +131,32 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
     ]);
   };
 
+  const openMenu = (comment: FeedComment) => {
+    Keyboard.dismiss();
+    setModerating(comment);
+  };
+
+  const afterBlock = (userId: string, theirComments: number) => {
+    setModerating(null);
+    setDeletedCount((n) => n + theirComments);
+    // The post is theirs, so it's gone from the screen behind this too.
+    if (userId === post.authorId) onClose();
+    onBlocked?.(userId);
+  };
+
+  // The back button closes what's on top.
+  const goBack = () => {
+    if (!moderating) onClose();
+    else if (!moderatingBusy) setModerating(null);
+  };
+
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible transparent animationType="slide" onRequestClose={goBack} statusBarTranslucent>
       {/* The dim layer is behind everything, so no gap shows the screen undimmed. */}
       <KeyboardAvoidingView
+        // Screen readers skip the comments while the "⋯" sheet lies over them.
+        accessibilityElementsHidden={moderating !== null}
+        importantForAccessibility={moderating ? 'no-hide-descendants' : 'auto'}
         style={[styles.flex, { backgroundColor: colors.scrim }]}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <Pressable style={styles.flex} onPress={onClose} accessibilityLabel="Close comments" />
@@ -155,7 +191,7 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
               ) : comments.isError ? (
                 <Text variant="small" color="muted2" style={styles.empty}>
                   {online
-                    ? "Couldn't load the comments."
+                    ? (goneMessage(comments.error) ?? "Couldn't load the comments.")
                     : 'No signal. Comments load when you’re back online.'}
                 </Text>
               ) : (
@@ -184,7 +220,7 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
                     {item.body}
                   </Text>
                 </View>
-                {canDeleteComment(item, post.authorId, myId) && (
+                {commentButton(item, myId) === 'bin' && (
                   <Pressable
                     onPress={() => confirmRemove(item)}
                     disabled={del.isPending}
@@ -197,6 +233,22 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
                       <ActivityIndicator size="small" color={colors.muted2} />
                     ) : (
                       <Trash size={16} color={colors.muted2} />
+                    )}
+                  </Pressable>
+                )}
+                {commentButton(item, myId) === 'menu' && (
+                  <Pressable
+                    onPress={() => openMenu(item)}
+                    disabled={del.isPending}
+                    accessibilityRole="button"
+                    accessibilityLabel={`More about the comment by ${item.author.displayName}`}
+                    accessibilityState={{ disabled: del.isPending }}
+                    hitSlop={4}
+                    style={styles.delete}>
+                    {del.isPending && del.variables === item.id ? (
+                      <ActivityIndicator size="small" color={colors.muted2} />
+                    ) : (
+                      <DotsThree size={20} weight="bold" color={colors.muted2} />
                     )}
                   </Pressable>
                 )}
@@ -251,6 +303,27 @@ export function CommentsSheet({ post, onClose }: { post: CommentsFor; onClose: (
           </View>
         </View>
       </KeyboardAvoidingView>
+      {moderating && (
+        <ModerationPanel
+          target={{
+            kind: 'comment',
+            id: moderating.id,
+            person: { id: moderating.author.id, name: moderating.author.displayName },
+          }}
+          busy={moderatingBusy}
+          setBusy={setModeratingBusy}
+          onClose={() => setModerating(null)}
+          onBlocked={(userId) => afterBlock(userId, countCommentsBy(comments.data, userId))}
+          onDelete={
+            canDeleteComment(moderating, post.authorId, myId)
+              ? () => {
+                  setModerating(null);
+                  confirmRemove(moderating);
+                }
+              : undefined
+          }
+        />
+      )}
     </Modal>
   );
 }

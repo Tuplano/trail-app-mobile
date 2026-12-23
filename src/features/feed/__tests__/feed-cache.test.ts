@@ -1,5 +1,6 @@
 import {
   canDeleteComment,
+  commentButton,
   feedPosts,
   type FeedPost,
   hasComment,
@@ -156,5 +157,18 @@ describe('unsentNotInFeed', () => {
   it('keeps everything while the feed has none of them', () => {
     const unsent = [{ id: 'q1' }];
     expect(unsentNotInFeed(unsent, [])).toEqual(unsent);
+  });
+});
+
+describe('commentButton', () => {
+  const by = (id: string) => ({ author: { id } }) as Parameters<typeof commentButton>[0];
+
+  it('is the bin on your own comment and the menu on anyone else’s', () => {
+    expect(commentButton(by('me'), 'me')).toBe('bin');
+    expect(commentButton(by('someone'), 'me')).toBe('menu');
+  });
+
+  it('is nothing while it is unknown who you are', () => {
+    expect(commentButton(by('someone'), undefined)).toBeNull();
   });
 });

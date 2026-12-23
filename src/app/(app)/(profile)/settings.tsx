@@ -8,6 +8,7 @@ import {
   BatteryCharging,
   CircleDashed,
   GoogleLogo,
+  Prohibit,
   SignOut,
   Trash,
   WifiHigh,
@@ -35,7 +36,7 @@ import { useColors } from '@/theme/use-colors';
 
 /**
  * Settings, laid out as in the design: units, appearance, photos on Wi-Fi
- * only, privacy zones, battery optimization (Android), Google sign-in, sign
+ * only, privacy zones, blocked people (not in the design), battery optimization (Android), Google sign-in, sign
  * out and account deletion. The design's Recorder choice was left out.
  */
 export default function SettingsScreen() {
@@ -124,6 +125,11 @@ export default function SettingsScreen() {
           label="Privacy zones"
           meta={zones ? `${zones.length}` : undefined}
           onPress={() => router.push('/privacy-zones')}
+        />
+        <SettingsRow
+          icon={Prohibit}
+          label="Blocked people"
+          onPress={() => router.push('/blocked-people')}
         />
         {Platform.OS === 'android' && (
           <SettingsRow

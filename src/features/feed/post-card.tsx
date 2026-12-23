@@ -36,6 +36,8 @@ export type PostCardProps = {
   onAuthorPress?: () => void;
   /** Your own post only: asks whether to delete it. */
   onDelete?: () => void;
+  /** Someone else's post: opens what you can do about it (report, block). */
+  onMore?: () => void;
 };
 
 /**
@@ -55,6 +57,7 @@ export function PostCard({
   comments = null,
   onAuthorPress,
   onDelete,
+  onMore,
 }: PostCardProps) {
   const colors = useColors();
 
@@ -100,12 +103,12 @@ export function PostCard({
             </Text>
           </View>
         )}
-        {/* Not in the design, which has no way to delete a post. */}
-        {onDelete && (
+        {/* Not in the design, which has no way to delete or report a post. */}
+        {(onDelete ?? onMore) && (
           <Pressable
-            onPress={onDelete}
+            onPress={onDelete ?? onMore}
             accessibilityRole="button"
-            accessibilityLabel="Delete post"
+            accessibilityLabel={onDelete ? 'Delete post' : `More about ${author.name}'s post`}
             hitSlop={4}
             style={({ pressed }) => [
               styles.more,

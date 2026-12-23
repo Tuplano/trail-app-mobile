@@ -1,6 +1,7 @@
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { goneMessage } from '@/api/errors';
 import { Notice } from '@/components/ui/notice';
 import { Text } from '@/components/ui/text';
 import { useAuthStore } from '@/features/auth/auth-store';
@@ -29,6 +30,8 @@ export function FollowList({ userId, kind }: { userId: string; kind: FollowListK
     ) : (
       <Notice title="No signal" body="This list loads when you’re back online." />
     )
+  ) : goneMessage(list.error) ? (
+    <Notice title="Hiker not found" body="This profile isn't available." />
   ) : list.isError ? (
     <Notice
       title={online ? `Couldn't load ${title.toLowerCase()}` : 'No signal'}

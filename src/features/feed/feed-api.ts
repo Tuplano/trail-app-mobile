@@ -1,12 +1,14 @@
 import { type QueryFilters, useInfiniteQuery, useMutation } from '@tanstack/react-query';
 
 import { api } from '@/api/client';
-import { toApiError } from '@/api/errors';
+import { goneMessage, toApiError } from '@/api/errors';
 import { queryClient } from '@/api/query-client';
 import { signedInUserId } from '@/features/auth/auth-store';
 
 import {
   type CommentPage,
+  type Comments,
+  type Feed,
   type FeedComment,
   type FeedPage,
   hasComment,
@@ -24,12 +26,10 @@ export const FEED_QUERY_KEY = ['feed'] as const;
 export const userPostsKey = (userId: string) => ['user-posts', userId] as const;
 
 /** Every list of posts on screen (the feed, profiles), so a like shows in all of them. */
-const POST_LISTS: QueryFilters = {
+export const POST_LISTS: QueryFilters = {
   predicate: (query) => query.queryKey[0] === 'feed' || query.queryKey[0] === 'user-posts',
 };
-const commentsKey = (postId: string) => ['comments', postId] as const;
-
-type Feed = Parameters<typeof withLike>[0];
+export const commentsKey = (postId: string) => ['comments', postId] as const;
 
 /**
  * Takes a hike's post, deleted with it or by itself, out of every list in memory, so it doesn't
@@ -76,7 +76,8 @@ export function useFeed() {
  * Likes or unlikes a post. The heart changes at once; if the request fails
  * it goes back, and on success it shows the server's count. Unless the person
  * signed out meanwhile: the lists are the next account's then, and putting the
- * old ones back would show them someone else's feed.
+ * old ones back would show them someone else's feed. A post that turns out to
+ * be gone (deleted, or behind a block) makes the lists load again without it.
  */
 export function useToggleLike() {
   return useMutation({
@@ -98,9 +99,11 @@ export function useToggleLike() {
       );
       return { before, account };
     },
-    onError: (_error, _vars, context) => {
+    onError: (error, _vars, context) => {
       if (!context || context.account !== signedInUserId()) return;
       for (const [key, data] of context.before) queryClient.setQueryData(key, data);
+      // Not awaited: whoever shows the error shouldn't wait for the lists.
+      if (goneMessage(error)) void queryClient.invalidateQueries(POST_LISTS);
     },
     onSuccess: (state, { postId }, { account }) => {
       if (account !== signedInUserId()) return;
@@ -131,7 +134,9 @@ export function useComments(postId: string | null) {
 /**
  * Adds a comment, then shows it at the end of the list and counts it on the
  * post. The id is made on the phone: sending the same comment again (after a
- * timeout) with the same id doesn't post it twice.
+ * timeout) with the same id doesn't post it twice. A post that turns out to be
+ * gone makes the lists load again without it. Nothing changes when the person
+ * signed out meanwhile: the lists are the next account's then.
  */
 export function useAddComment(postId: string | null) {
   return useMutation({
@@ -143,8 +148,13 @@ export function useAddComment(postId: string | null) {
       if (!data) throw toApiError(error, response);
       return data;
     },
-    onSuccess: async () => {
-      if (!postId) return;
+    onMutate: () => ({ account: signedInUserId() }),
+    onError: (error, _comment, context) => {
+      if (!context || context.account !== signedInUserId()) return;
+      if (goneMessage(error)) void queryClient.invalidateQueries(POST_LISTS);
+    },
+    onSuccess: async (_comment, _vars, { account }) => {
+      if (!postId || account !== signedInUserId()) return;
       queryClient.setQueriesData<Feed>(POST_LISTS, (feed) =>
         feed ? withOneMoreComment(feed, postId) : feed,
       );
@@ -175,7 +185,7 @@ async function deleteComment(commentId: string): Promise<boolean> {
  */
 function dropComment(postId: string, commentId: string): void {
   const key = commentsKey(postId);
-  const loaded = queryClient.getQueryData<Parameters<typeof withoutComment>[0]>(key);
+  const loaded = queryClient.getQueryData<Comments>(key);
   if (!loaded || !hasComment(loaded, commentId)) return;
   queryClient.setQueryData(key, withoutComment(loaded, commentId));
   queryClient.setQueriesData<Feed>(POST_LISTS, (feed) =>

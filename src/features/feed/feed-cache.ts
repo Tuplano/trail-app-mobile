@@ -7,7 +7,7 @@ export type FeedPost = FeedPage['items'][number];
 export type CommentPage = components['schemas']['CommentListDto'];
 export type FeedComment = CommentPage['items'][number];
 
-type Feed = InfiniteData<FeedPage, string | null>;
+export type Feed = InfiniteData<FeedPage, string | null>;
 
 /** The feed with one post changed; every other post (and page) is kept as is. */
 function updatePost(feed: Feed, postId: string, change: (post: FeedPost) => FeedPost): Feed {
@@ -40,15 +40,20 @@ export function withOneMoreComment(feed: Feed, postId: string): Feed {
   return updatePost(feed, postId, (post) => ({ ...post, commentCount: post.commentCount + 1 }));
 }
 
-/** The feed after a comment on a post was deleted: one less in its count. */
-export function withOneCommentLess(feed: Feed, postId: string): Feed {
+/** The feed after comments on a post went away: that many less in its count. */
+export function withFewerComments(feed: Feed, postId: string, gone: number): Feed {
   return updatePost(feed, postId, (post) => ({
     ...post,
-    commentCount: Math.max(0, post.commentCount - 1),
+    commentCount: Math.max(0, post.commentCount - gone),
   }));
 }
 
-type Comments = InfiniteData<CommentPage, string | null>;
+/** The feed after a comment on a post was deleted: one less in its count. */
+export function withOneCommentLess(feed: Feed, postId: string): Feed {
+  return withFewerComments(feed, postId, 1);
+}
+
+export type Comments = InfiniteData<CommentPage, string | null>;
 
 /** Whether a post's loaded comments still have this one. */
 export function hasComment(comments: Comments | undefined, commentId: string): boolean {
@@ -79,6 +84,18 @@ export function canDeleteComment(
   return myId !== undefined && (comment.author.id === myId || postAuthorId === myId);
 }
 
+/**
+ * What a comment offers you: the bin on your own, as ever; on someone else's
+ * a "⋯" to report it or block them (and to delete it, under your own post).
+ */
+export function commentButton(
+  comment: Pick<FeedComment, 'author'>,
+  myId: string | undefined,
+): 'bin' | 'menu' | null {
+  if (myId === undefined) return null;
+  return comment.author.id === myId ? 'bin' : 'menu';
+}
+
 /** The feed after a hike got a new name or audience, for the hike on its post. */
 export function withHikeEdit(
   feed: Feed,
@@ -107,6 +124,40 @@ export function withoutHike(feed: Feed, hikeId: string): Feed {
     pages: feed.pages.map((page) =>
       page.items.some((post) => post.hike.id === hikeId)
         ? { ...page, items: page.items.filter((post) => post.hike.id !== hikeId) }
+        : page,
+    ),
+  };
+}
+
+/** The feed without anything a person posted, after blocking them. */
+export function withoutPostsBy(feed: Feed, userId: string): Feed {
+  return {
+    ...feed,
+    pages: feed.pages.map((page) =>
+      page.items.some((post) => post.author.id === userId)
+        ? { ...page, items: page.items.filter((post) => post.author.id !== userId) }
+        : page,
+    ),
+  };
+}
+
+/** How many of a post's loaded comments a person wrote. */
+export function countCommentsBy(
+  comments: { pages: CommentPage[] } | undefined,
+  userId: string,
+): number {
+  return (comments?.pages ?? [])
+    .flatMap((page) => page.items)
+    .filter((comment) => comment.author.id === userId).length;
+}
+
+/** A post's comments without the ones a person wrote, after blocking them. */
+export function withoutCommentsBy(comments: Comments, userId: string): Comments {
+  return {
+    ...comments,
+    pages: comments.pages.map((page) =>
+      page.items.some((comment) => comment.author.id === userId)
+        ? { ...page, items: page.items.filter((comment) => comment.author.id !== userId) }
         : page,
     ),
   };

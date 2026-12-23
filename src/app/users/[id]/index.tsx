@@ -1,14 +1,25 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/errors';
+import { DotsThree } from '@/components/ui/icons';
 import { Notice } from '@/components/ui/notice';
 import { Text } from '@/components/ui/text';
+import { useAuthStore } from '@/features/auth/auth-store';
 import { CommentsSheet, type CommentsFor } from '@/features/feed/comments-sheet';
 import { feedPosts } from '@/features/feed/feed-cache';
 import { FeedPostCard } from '@/features/feed/feed-post-card';
+import type { ModerationTarget } from '@/features/moderation/moderation-rules';
+import { ModerationSheet } from '@/features/moderation/moderation-sheet';
 import { FollowButton } from '@/features/people/follow-button';
 import { useProfile, useUserPosts } from '@/features/people/people-api';
 import { followerLabel } from '@/features/people/people-cache';
@@ -20,7 +31,8 @@ import { useColors } from '@/theme/use-colors';
 /**
  * Someone else's profile, opened from a post, a search or a follow list.
  * The design only has your own profile, so this reuses its pieces: the
- * header (with Follow where yours has the gear), count boxes like its stats,
+ * header (with Follow, and a "⋯" to report or block them, where yours has the
+ * gear), count boxes like its stats,
  * then their posts as in the feed.
  */
 export default function UserProfileScreen() {
@@ -30,18 +42,33 @@ export default function UserProfileScreen() {
   const posts = useUserPosts(id);
   const online = useSyncStatusStore((s) => s.online) !== false;
   const [commentsFor, setCommentsFor] = useState<CommentsFor | null>(null);
+  const [moderating, setModerating] = useState<ModerationTarget | null>(null);
+  const myId = useAuthStore((s) => s.user?.id);
 
   const refresh = () => {
     void profile.refetch();
     void posts.refetch();
   };
 
-  if (!profile.data) {
+  // Blocked from here, or from the comments on one of their posts: nothing is
+  // left on this screen, so it closes.
+  const onBlocked = (userId: string) => {
+    setModerating(null);
+    if (userId !== id) return;
+    if (router.canGoBack()) router.back();
+    else router.replace('/feed');
+  };
+
+  // Also when it was loaded before: the account may be deleted since, or behind a block.
+  const notFound =
+    profile.error instanceof ApiError && [400, 404].includes(profile.error.status);
+
+  if (!profile.data || notFound) {
     return (
       <View style={[styles.flex, { backgroundColor: colors.bg }]}>
         {profile.isError ? (
-          profile.error instanceof ApiError && [400, 404].includes(profile.error.status) ? (
-            <Notice title="Hiker not found" body="This account doesn't exist anymore." />
+          notFound ? (
+            <Notice title="Hiker not found" body="This profile isn't available." />
           ) : (
             <Notice
               title={online ? "Couldn't load this profile" : 'No signal'}
@@ -68,11 +95,32 @@ export default function UserProfileScreen() {
         avatarUrl={person.avatarUrl}
         subtitle={`@${person.username} · ${followerLabel(person.followerCount)}`}
         right={
-          <FollowButton
-            userId={person.id}
-            name={person.displayName}
-            following={person.isFollowing}
-          />
+          <View style={styles.buttons}>
+            <FollowButton
+              userId={person.id}
+              name={person.displayName}
+              following={person.isFollowing}
+            />
+            {person.id !== myId && (
+              <Pressable
+                onPress={() =>
+                  setModerating({
+                    kind: 'user',
+                    id: person.id,
+                    person: { id: person.id, name: person.displayName },
+                  })
+                }
+                accessibilityRole="button"
+                accessibilityLabel={`More about ${person.displayName}`}
+                hitSlop={{ top: 4, bottom: 4, right: 8 }}
+                style={({ pressed }) => [
+                  styles.more,
+                  { backgroundColor: pressed ? colors.hover : 'transparent' },
+                ]}>
+                <DotsThree size={22} weight="bold" color={colors.text2} />
+              </Pressable>
+            )}
+          </View>
         }
       />
       <ProfileCounts
@@ -116,6 +164,7 @@ export default function UserProfileScreen() {
             post={item}
             loadedAt={posts.dataUpdatedAt}
             onOpenComments={setCommentsFor}
+            onMore={setModerating}
             linkAuthor={false}
           />
         )}
@@ -141,7 +190,20 @@ export default function UserProfileScreen() {
           />
         }
       />
-      {commentsFor && <CommentsSheet post={commentsFor} onClose={() => setCommentsFor(null)} />}
+      {commentsFor && (
+        <CommentsSheet
+          post={commentsFor}
+          onClose={() => setCommentsFor(null)}
+          onBlocked={onBlocked}
+        />
+      )}
+      {moderating && (
+        <ModerationSheet
+          target={moderating}
+          onClose={() => setModerating(null)}
+          onBlocked={onBlocked}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -158,6 +220,20 @@ const styles = StyleSheet.create({
     gap: 20,
     paddingTop: 4,
     paddingHorizontal: 18,
+  },
+  buttons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  // Narrow, so the name keeps its room; the dots line up with the edge.
+  more: {
+    width: 36,
+    height: 40,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -8,
   },
   section: {
     paddingHorizontal: 4,

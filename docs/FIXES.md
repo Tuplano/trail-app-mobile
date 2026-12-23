@@ -139,13 +139,29 @@ Working on it turned up a related problem, found by reading the API: the name fi
 
 ## F08 Report and block
 
-**P1 · Open.** Neither the app nor the API can report content or block a person, see [the feed](../src/app/%28app%29/feed.tsx), [other profiles](../src/app/users/%5Bid%5D/index.tsx) and [the API's routes](../src/api/schema.d.ts). Following needs no approval, so Followers posts are open to anyone who follows.
+**P1 · Fixed in code, 23 Dec 2026. Not checked on a phone.** Neither the app nor the API could report content or block a person. Following needs no approval, so Followers posts are open to anyone who follows.
 
-**Risk.** A person cannot stop someone from seeing or commenting. App stores expect report and block in apps with user content.
+**No email about a report is sent yet.** Like the reset codes in [F07](#f07-password-reset), it needs a mail service, and the API also needs an address to send it to (`REPORTS_EMAIL`). Until then a report is only saved and noted in the API's log.
 
-**Suggested change.** Add report and block to the API, then to posts, comments and profiles.
+**Risk.** A person could not stop someone from seeing or commenting. App stores expect report and block in apps with user content.
 
-**Check.** Block one test account from another. It fails if the blocked account can still see posts, comment or follow.
+**Change.** Someone else's post, comment and profile each have a "⋯" that opens [one sheet](../src/features/moderation/moderation-sheet.tsx) to report it or block the person. The design has no screens for this, so it reuses the look of the comments sheet and Settings.
+
+- A block works both ways. Neither sees the other's profile, hikes, posts, comments or likes, finds them in search or can follow them, and any follow between them ends. The API answers as if the other person does not exist, so it does not tell who blocked whom. Comments and likes by someone the post's author has blocked are hidden from everyone.
+- The app [takes the person out](../src/features/moderation/moderation-api.ts) of every list it has loaded at once, then loads the lists again.
+- [Blocked people](../src/app/%28app%29/%28profile%29/blocked-people.tsx) in Settings lists them, with "Unblock". Follows do not come back.
+- A report has one of four reasons and a note if you like. The API keeps a copy of the reported words, so editing or deleting them does not hide them. The developer handles reports with a command in the API, which can also remove a post or a comment. The person is not told.
+- Both need signal. Nothing waits in the outbox.
+
+**Check.** Done: [moderation-api.test.ts](../src/features/moderation/__tests__/moderation-api.test.ts) covers the requests, the lists after a block and an answer that comes after signing out, [moderation-rules.test.ts](../src/features/moderation/__tests__/moderation-rules.test.ts) the wording and what a report sends, and [gone-post.test.ts](../src/features/feed/__tests__/gone-post.test.ts) liking and commenting on a post that is gone. The server in these tests is a stand-in. The API has its own tests, which check a block in both directions on every route that shows people. Still to do: on a phone, block one test account from another, from a post, a comment and a profile. It fails if the blocked account can still see posts, comment or follow, or if the sheet over the comments misbehaves with the keyboard or the back button.
+
+**Known limits.**
+
+- Anyone who is signed out can still open the link of a Public hike, and so can a blocked person who signs out.
+- There is no way to suspend an account yet. A reported person can only be blocked, or their posts and comments removed one by one.
+- The copy of the reported words is kept for up to a year. The privacy policy ([F11](#f11-privacy-policy-and-data-credits)) must say so.
+- After the developer removes a post, its author's phone still shows the hike as shared in History. Editing the hike there makes it visible through its link again, but not its post.
+- Whoever has blocked you cannot be blocked by you, because for you they do not exist.
 
 [Roadmap milestone 4](ROADMAP.md#4-get-ready-for-other-people). Mobile task 51.6.
 
@@ -179,7 +195,7 @@ Working on it turned up a related problem, found by reading the API: the name fi
 
 **Risk.** The app collects background location, and stores require a policy. The elevation data's license asks for a credit.
 
-**Suggested change.** Publish the policy, link it from sign up and Settings, and add a credits line.
+**Suggested change.** Publish the policy, link it from sign up and Settings, and add a credits line. The policy must say that a copy of reported posts and comments is kept for up to a year, see [F08](#f08-report-and-block).
 
 **Check.** It fails if the policy and the Copernicus credit cannot be reached from the installed app.
 
