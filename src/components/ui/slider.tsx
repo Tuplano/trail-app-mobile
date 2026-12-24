@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { type GestureResponderEvent, StyleSheet, View } from 'react-native';
 
+import type { Palette } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
 const THUMB = 18;
@@ -22,6 +23,7 @@ export function Slider({
   disabled = false,
   accessibilityLabel,
   valueText,
+  palette,
 }: {
   value: number;
   min: number;
@@ -32,8 +34,11 @@ export function Slider({
   disabled?: boolean;
   accessibilityLabel: string;
   valueText?: string;
+  /** Colours other than the theme's, on a screen that is dark in both themes. */
+  palette?: Palette;
 }) {
-  const colors = useColors();
+  const themeColors = useColors();
+  const colors = palette ?? themeColors;
   const [width, setWidth] = useState(0);
   // Where the finger first touched (in the slider and on screen), so a drag
   // can be followed by how far the finger moved on screen. locationX alone

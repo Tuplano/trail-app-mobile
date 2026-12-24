@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Trash } from '@/components/ui/icons';
@@ -17,13 +17,16 @@ import { useHikeDetail } from '@/features/history/use-hikes';
 import { confirmDeletePost } from '@/features/posts/delete-post';
 import { ShareButton } from '@/features/posts/share-button';
 import { LiveTrackMap } from '@/features/record/live-track-map';
+import { PlayPill } from '@/features/replay/play-pill';
+import { hasRoute } from '@/features/replay/route-pieces';
 import { useColors } from '@/theme/use-colors';
 
 /**
  * One finished hike: its route, stats and elevation, read from the phone,
- * and buttons to share it to the feed, export it as a GPX file, edit its name
- * and who can see it, and delete its post or all of it. Its numbers are the
- * server's final ones once sync has saved them (see sync/server-stats).
+ * a replay of it (tap the map), and buttons to share it to the feed, export
+ * it as a GPX file, edit its name and who can see it, and delete its post or
+ * all of it. Its numbers are the server's final ones once sync has saved them
+ * (see sync/server-stats).
  */
 export default function HikeDetailScreen() {
   const colors = useColors();
@@ -77,7 +80,20 @@ export default function HikeDetailScreen() {
       </View>
 
       {/* A still picture of the route: on a scrolling page, a drag should scroll. */}
-      <LiveTrackMap path={path} live={false} style={styles.map} gestures={false} />
+      <View>
+        <LiveTrackMap path={path} live={false} style={styles.map} gestures={false} />
+        {hasRoute([path]) && (
+          <Pressable
+            onPress={() =>
+              router.push({ pathname: '/replay/[hikeId]', params: { hikeId: hike.id } })
+            }
+            accessibilityRole="button"
+            accessibilityLabel={`Play hike: ${hikeTitle(hike)}`}
+            style={styles.playArea}>
+            {({ pressed }) => <PlayPill pressed={pressed} />}
+          </Pressable>
+        )}
+      </View>
 
       {/* Whose numbers these are: the phone's estimate until the server's arrive. */}
       <Text variant="label" color="muted2" style={styles.note}>
@@ -152,6 +168,12 @@ const styles = StyleSheet.create({
   map: {
     flex: 0,
     height: 210,
+  },
+  playArea: {
+    ...StyleSheet.absoluteFill,
+    bottom: 36, // the map's own strip: its credits must stay tappable
+    alignItems: 'flex-end',
+    padding: 10,
   },
   note: {
     paddingHorizontal: 8, // the design indents it a little from the stat boxes

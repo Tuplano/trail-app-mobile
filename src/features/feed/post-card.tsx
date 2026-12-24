@@ -18,6 +18,7 @@ import { fonts } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
 import { type CarouselPhoto, PhotoCarousel } from './photo-carousel';
+import { RoutePicture, type RoutePictureProps } from './route-picture';
 
 export type PostCardProps = {
   postId: string;
@@ -29,6 +30,8 @@ export type PostCardProps = {
   photos: readonly CarouselPhoto[];
   stats: { distance: string; climb: string; time: string };
   caption: string | null;
+  /** The route, to tap for its replay. Left out when there is none to show. */
+  route?: Pick<RoutePictureProps, 'pieces' | 'hike' | 'onPlay'> | null;
   /** Hidden for a post that isn't on the server yet. */
   likes?: { count: number; liked: boolean; onPress: () => void } | null;
   comments?: { count: number; onPress: () => void } | null;
@@ -43,7 +46,8 @@ export type PostCardProps = {
 /**
  * One post in the feed, as in the design: who and when, the photos, the
  * hike's numbers, the caption, then likes and comments. A queued post is
- * dimmed, as in the design.
+ * dimmed, as in the design. The route picture, to play the hike back, is the
+ * app's own.
  */
 export function PostCard({
   postId,
@@ -53,6 +57,7 @@ export function PostCard({
   photos,
   stats,
   caption,
+  route = null,
   likes = null,
   comments = null,
   onAuthorPress,
@@ -120,6 +125,7 @@ export function PostCard({
       </View>
 
       {photos.length > 0 && <PhotoCarousel photos={photos} postId={postId} />}
+      {route && <RoutePicture {...route} postId={postId} compact={photos.length > 0} />}
 
       <View style={styles.stats}>
         <Stat icon={Path} value={stats.distance} />

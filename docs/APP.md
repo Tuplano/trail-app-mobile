@@ -31,6 +31,7 @@ Before changing code, read the [versioned Expo documentation](https://docs.expo.
 | `npm test` | Run the Jest tests. No device needed. |
 | `npm run gen:api` | Regenerate [schema.d.ts](../src/api/schema.d.ts) from the API running on this computer. |
 | `npm run sync:geo` | Copy the shared distance rules from the API. Add `-- --check` to only compare. |
+| `npm run sync:map-worker` | Copy part of MapLibre GL JS into the app as text, for the 3D replay. Run it after updating `maplibre-gl`; a test fails until you do. |
 | `npx expo-doctor` | Check packages and configuration. |
 
 ### Settings from the environment
@@ -58,9 +59,10 @@ The four tabs are Record, History, Feed and Profile.
 | [Forgot password](../src/app/forgot-password.tsx) and [new password](../src/app/reset-password.tsx) | Get a 6-digit code by email, then choose a new password with it. |
 | [Record](../src/app/%28app%29/record.tsx) | Start, pause, finish and save a hike, with a live map and numbers. |
 | [History](../src/app/%28app%29/%28history%29/index.tsx) | Finished hikes on this phone with their upload state. Import a GPX file. |
-| [Hike](../src/app/%28app%29/%28history%29/hikes/%5Bid%5D.tsx) | Route, numbers, elevation chart, XP earned, share, GPX export, edit, and delete the post or the hike. |
+| [Hike](../src/app/%28app%29/%28history%29/hikes/%5Bid%5D.tsx) | Route, numbers, elevation chart, XP earned, share, GPX export, edit, and delete the post or the hike. Tap the map to play the hike. |
+| [Replay](../src/app/replay/%5BhikeId%5D.tsx) | A hike played back in 30 seconds over 3D mountains, or on a simple map. See [replay a hike](#replay-a-hike). |
 | [New post](../src/app/new-post/%5BhikeId%5D.tsx) | Photos, caption and who can see it. |
-| [Feed](../src/app/%28app%29/feed.tsx) | Posts from you and people you follow, likes and comments. Delete your own posts and comments, and any comment under your post. Report or block from the "⋯" on someone else's post or comment. The Nearby tab says coming soon. |
+| [Feed](../src/app/%28app%29/feed.tsx) | Posts from you and people you follow, likes and comments. Tap a post's route picture to play the hike. Delete your own posts and comments, and any comment under your post. Report or block from the "⋯" on someone else's post or comment. The Nearby tab says coming soon. |
 | [Find people](../src/app/search.tsx), [their profile](../src/app/users/%5Bid%5D/index.tsx), [followers](../src/app/users/%5Bid%5D/followers.tsx), [following](../src/app/users/%5Bid%5D/following.tsx) | Search, follow and browse. Report or block someone from their profile. |
 | [Profile](../src/app/%28app%29/%28profile%29/profile.tsx) and [edit profile](../src/app/%28app%29/%28profile%29/edit-profile.tsx) | Level, totals, newest stamps, name and username. |
 | [Achievements](../src/app/%28app%29/%28profile%29/achievements/index.tsx) and [one track](../src/app/%28app%29/%28profile%29/achievements/%5Btrack%5D.tsx) | Level, stamps, how far you have come in distance and climb, counts and recent unlocks. One track lists its stops. |
@@ -102,6 +104,20 @@ Both work without signal. The [edit](../src/db/hike-edits.ts) or the [deletion](
 
 The "⋯" on someone else's post, comment or profile opens a sheet with both. A report has a reason and maybe a note, and goes to the developer. A block hides the two of you from each other everywhere in the app and ends any follow between you. Settings lists who you blocked. The person is not told of either. Both need signal. This is covered by tests but not checked on a phone, see [F08](FIXES.md#f08-report-and-block) for that and for the known limits.
 
+### Replay a hike
+
+"Play hike", on the hike screen's map or a post's route picture, opens a full-screen replay. A dot walks the route in 30 seconds, the camera follows, and distance, height and climb count up to the hike's own totals. A bar goes to any moment. Touching the map does nothing.
+
+- **Your hike, with its points on this phone,** keeps your real pace. Each break is shortened to at most a second. A hike downloaded from the server has no points here and plays like someone else's.
+- **Anyone else's hike** uses the route the server lets you see, at a steady speed. Times and stops are never shown or worked out. Where a privacy zone cuts the route nothing is drawn: the dot fades out and the camera moves to the next part. The API sends the parts in walking order.
+- **Height** comes from your own points, or else from the map. If neither knows it, that number is left out.
+
+[The plan](../src/features/replay/timeline.ts) is one set of plain functions that both maps follow. The [3D map](../src/features/replay/replay-map-3d.tsx) is MapLibre GL JS in a web view, as an Expo DOM component, because the native map library has no mountains. Its page and code ship inside the app. It gets the route, the numbers and the colors, never an account, a token or the API's address, and it cannot open other pages.
+
+The [simple map](../src/features/replay/replay-map-flat.tsx) is the app's usual one. It takes over when the phone cannot draw 3D, the page fails, or nothing shows within 12 seconds. A button switches between the two. If only the mountains cannot load, the 3D map plays without them.
+
+It starts by itself, except when the phone asks for less motion. Then it waits for Play and the camera does not turn. It pauses when you leave the app or the screen. The logic is covered by tests and the 3D page was checked in a desktop browser, but not on a phone.
+
 ## Where data lives
 
 | Place | What is there |
@@ -122,6 +138,7 @@ Feed, profile numbers, stamps and privacy zones are held in memory only. They ar
 | Recording, pausing, finishing and saving | The first upload and final numbers |
 | History and hike screens, for hikes on this phone | Loading the feed, comments, likes, follows and search, reporting, blocking |
 | Deleting a hike or a post, and editing a hike (the server is told later) | Taking a deleted or hidden hike away from others, deleting a comment |
+| Replaying your own hike on the simple map, if its points are on this phone | The 3D replay, and replaying anyone else's hike |
 | Writing a post (it is queued) | Achievements and privacy zones after a restart |
 | GPX import and export | Downloading a map region, place search |
 | Settings | Deleting the account |
@@ -160,7 +177,8 @@ Each hike carries its owner's ID. History, counts and the outbox show and upload
 | --- | --- | --- |
 | Your own API | Signed in | Account details, hikes with their points, posts, comments, privacy zones, who you block, what you report and why, the phone's model name, the app version and a push token if there is one. |
 | The API's photo storage | Posting photos | The photo files, sent straight to a link the API hands out. |
-| [OpenFreeMap](../src/config/map.ts) | Showing or downloading a map, and when Profile or Offline maps checks the map version | Requests for the tiles of the area shown, which shows roughly where you are looking. |
+| [OpenFreeMap](../src/config/map.ts) | Showing or downloading a map, a replay's too, and when Profile or Offline maps checks the map version | Requests for the tiles of the area shown, which shows roughly where you are looking. |
+| [Terrain Tiles on AWS](../src/config/replay-map.ts) | Only while a 3D replay is open | Requests for the height tiles around the hike, which shows roughly where it was. No account, name or token. |
 | [Photon](../src/features/map-search/place-search.ts) | Only when you search for a place | What you typed and the map's center, rounded to four decimals. |
 | Google | Only when you tap a Google button | A sign-in request. A Google profile picture, if your account has one, is loaded from the address Google gave. |
 | [Sentry](../src/config/sentry.ts) | Only if a DSN is set | Errors and crashes. The app turns off default personal data and removes request bodies and URL queries. |
@@ -195,6 +213,7 @@ The intent is that each layer uses only the layers below it, so recording and up
 | How a hike is deleted | [hike-deletions.ts](../src/db/hike-deletions.ts) and [upload-hike-delete.ts](../src/sync/upload-hike-delete.ts) |
 | How a hike is edited | [hike-edits.ts](../src/db/hike-edits.ts) and [upload-hike-edit.ts](../src/sync/upload-hike-edit.ts) |
 | How a post is deleted | [post-deletions.ts](../src/db/post-deletions.ts) and [upload-post-delete.ts](../src/sync/upload-post-delete.ts) |
+| The replay | [features/replay](../src/features/replay/), and its map colors and credits in [replay-map.ts](../src/config/replay-map.ts) |
 | Reporting and blocking | [features/moderation](../src/features/moderation/) |
 | A table or query | [src/db](../src/db/). Schema changes are new entries in `MIGRATIONS`. |
 | Number and date formats | [format.ts](../src/features/record/format.ts) and [hike-summary.ts](../src/features/history/hike-summary.ts) |

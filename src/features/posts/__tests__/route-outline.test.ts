@@ -1,4 +1,4 @@
-import { routeOutline } from '../route-outline';
+import { piecesOutline, routeOutline } from '../route-outline';
 
 const at = (lat: number, lng: number) => ({ recordedAt: 0, lat, lng, altitudeM: null });
 
@@ -38,5 +38,35 @@ describe('routeOutline', () => {
     expect(drawn).toBeLessThanOrEqual(201); // at most ~200, plus the last point
     expect(drawn).toBeGreaterThan(100);
     expect(outline.end).toEqual({ x: 38, y: 8 });
+  });
+});
+
+describe('piecesOutline', () => {
+  const box = { width: 200, height: 100 };
+
+  it('draws each piece as its own line, with nothing between them', () => {
+    const outline = piecesOutline(
+      [[at(0, 0), at(0.01, 0)], [], [at(0.02, 0), at(0.03, 0)]],
+      box,
+      5,
+    )!;
+    expect(outline.d).toBe('M100 95 L100 65 M100 35 L100 5');
+    expect(outline.start).toEqual({ x: 100, y: 95 });
+    expect(outline.end).toEqual({ x: 100, y: 5 });
+  });
+
+  it('fills a wide box with a wide route', () => {
+    const outline = piecesOutline([[at(0, 0), at(0, 0.03)]], box, 10)!;
+    expect(outline.d).toBe('M10 50 L190 50');
+  });
+
+  it('draws a route across longitude 180 as the short line it is', () => {
+    const outline = piecesOutline([[at(0, 179.99), at(0, -179.99)]], box, 10)!;
+    expect(outline.d).toBe('M10 50 L190 50');
+  });
+
+  it('draws nothing without points', () => {
+    expect(piecesOutline([], box, 5)).toBeNull();
+    expect(piecesOutline([[]], box, 5)).toBeNull();
   });
 });

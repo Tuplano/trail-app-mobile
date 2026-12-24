@@ -1,3 +1,5 @@
+import { router } from 'expo-router';
+import { useMemo } from 'react';
 import { Alert } from 'react-native';
 
 import { goneMessage } from '@/api/errors';
@@ -6,6 +8,7 @@ import { hikeTitle } from '@/features/history/hike-summary';
 import type { ModerationTarget } from '@/features/moderation/moderation-rules';
 import { openProfile } from '@/features/people/open-profile';
 import { confirmDeletePost } from '@/features/posts/delete-post';
+import { hasRoute, piecesOf } from '@/features/replay/route-pieces';
 import { useUnits } from '@/features/settings/settings-store';
 
 import type { CommentsFor } from './comments-sheet';
@@ -16,9 +19,10 @@ import { PostCard } from './post-card';
 
 /**
  * A post from the server as a card: in the feed and on someone's profile.
- * The heart likes it, the speech bubble opens its comments, and the
- * author's name opens their profile (yours opens the Profile tab). Your own
- * posts have a "⋯" to delete them, other people's to report or block.
+ * The route picture plays the hike back, the heart likes the post, the speech
+ * bubble opens its comments, and the author's name opens their profile (yours
+ * opens the Profile tab). Your own posts have a "⋯" to delete them, other
+ * people's to report or block.
  */
 export function FeedPostCard({
   post,
@@ -44,6 +48,8 @@ export function FeedPostCard({
     startedAt: Date.parse(post.hike.startedAt),
   });
 
+  const pieces = useMemo(() => piecesOf(post.route), [post.route]);
+
   return (
     <PostCard
       postId={post.id}
@@ -60,6 +66,16 @@ export function FeedPostCard({
         }))}
       stats={feedStats(post.hike, units)}
       caption={post.caption}
+      route={
+        hasRoute(pieces)
+          ? {
+              pieces,
+              hike: title,
+              onPlay: () =>
+                router.push({ pathname: '/replay/[hikeId]', params: { hikeId: post.hike.id } }),
+            }
+          : null
+      }
       likes={{
         count: post.likeCount,
         liked: post.likedByMe,

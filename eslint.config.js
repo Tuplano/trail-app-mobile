@@ -5,7 +5,7 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*', 'src/api/schema.d.ts'],
+    ignores: ['dist/*', 'src/api/schema.d.ts', '**/*.generated.js'],
   },
   {
     // Using the outer database inside a transaction waits forever (see src/db/types.ts).

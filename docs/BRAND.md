@@ -141,13 +141,22 @@ The ten footprints under the level title are the way through that level: each on
 
 Track stops are places and heights a hiker can picture: straight-line distance from Rizal Park (Km 0) from Cubao to Everest Base Camp, and climb from Taal to low orbit. Level titles are Filipino, from Baguhan to Alamat.
 
+### Hike replay
+
+The replay is dark in both themes, like its map, and always uses the dark tokens. The Claude Design file does not have it.
+
+- The route ahead is `text` at 60%, the part walked is `sun`, 6 px wide, and the dot is a light circle with a `sun` ring.
+- Land goes from forest green at sea level to bare rock at 820 m, and stretches for higher hikes. These colors, the sky and the light are a map's own, so they live in [replay-map.ts](../src/config/replay-map.ts), not in the theme.
+- Numbers are JetBrains Mono, so they do not jump while counting.
+- "Play hike" is an accent pill with a play icon. The whole picture under it is the button.
+
 ## Type
 
 | Family | Weights | Where |
 | --- | --- | --- |
 | Baloo 2 | 600, 700, 800 | Wordmark, screen titles, headings and the hike screen's numbers |
 | Inter | 400, 500, 600 | Body, labels, buttons, the recording clock and live numbers |
-| JetBrains Mono | 400, 500 | Point count, version line, XP and progress figures, small kickers |
+| JetBrains Mono | 400, 500 | Point count, version line, XP and progress figures, the replay's numbers, small kickers |
 
 The shared [Text](../src/components/ui/text.tsx) component holds the sizes: display 32, title 28, heading 21, subheading 16, body 15, small 13, label 12 and mono 11. Some screens set their own size on top.
 

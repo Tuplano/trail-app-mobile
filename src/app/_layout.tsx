@@ -137,6 +137,8 @@ function RootLayout() {
               <Stack.Screen name="(app)" />
               {/* Over the tabs (the design hides them here), sliding up like a sheet. */}
               <Stack.Screen name="new-post/[hikeId]" options={{ animation: 'slide_from_bottom' }} />
+              {/* A hike played back on a 3D map, full screen. */}
+              <Stack.Screen name="replay/[hikeId]" options={{ animation: 'slide_from_bottom' }} />
               {/*
                 People: someone's profile, follow lists and search. Not in the
                 design; they sit over the tabs so any tab can open them, with

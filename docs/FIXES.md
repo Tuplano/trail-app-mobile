@@ -191,11 +191,11 @@ Working on it turned up a related problem, found by reading the API: the name fi
 
 ## F11 Privacy policy and data credits
 
-**P1 · Open.** The app links to no privacy policy. A draft exists outside the repository. The server uses Copernicus elevation data, and the app shows no credit for it. Map tiles are credited on the map itself. Start from [settings](../src/app/%28app%29/%28profile%29/settings.tsx) and [sign up](../src/app/sign-up.tsx).
+**P1 · Open.** The app links to no privacy policy. A draft exists outside the repository. The server uses Copernicus elevation data, and the app shows no credit for it. Map tiles are credited on the map itself, and the replay also credits its height tiles. Start from [settings](../src/app/%28app%29/%28profile%29/settings.tsx) and [sign up](../src/app/sign-up.tsx).
 
 **Risk.** The app collects background location, and stores require a policy. The elevation data's license asks for a credit.
 
-**Suggested change.** Publish the policy, link it from sign up and Settings, and add a credits line. The policy must say that a copy of reported posts and comments is kept for up to a year, see [F08](#f08-report-and-block).
+**Suggested change.** Publish the policy, link it from sign up and Settings, and add a credits line. The policy must say that a copy of reported posts and comments is kept for up to a year, see [F08](#f08-report-and-block). It must also say that a replay asks OpenFreeMap for the map and Amazon (AWS) for the height tiles of the hike's area. Both see the phone's internet address and roughly where the hike was, but no account.
 
 **Check.** It fails if the policy and the Copernicus credit cannot be reached from the installed app.
 

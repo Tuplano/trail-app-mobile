@@ -1860,7 +1860,7 @@ export interface components {
             elevationGainM: number | null;
             elevationLossM: number | null;
             maxAltitudeM: number | null;
-            /** @description The full route, GeoJSON with [longitude, latitude] pairs. For anyone but the author, sections inside the author's privacy zones are cut out, so it can be a MultiLineString. Null until the hike is processed, or if nothing is left to show. */
+            /** @description The full route, GeoJSON with [longitude, latitude] pairs. For anyone but the author, sections inside the author's privacy zones are cut out, so it can be a MultiLineString, its pieces in walking order. Null until the hike is processed, or if nothing is left to show. */
             route: ({
                 /** @enum {string} */
                 type: "LineString";
@@ -1974,7 +1974,7 @@ export interface components {
                 elevationLossM: number | null;
                 maxAltitudeM: number | null;
             };
-            /** @description The simplified route for a thumbnail, GeoJSON with [longitude, latitude] pairs. For anyone but the author, sections inside the author's privacy zones are cut out, so it can be a MultiLineString. Null until the hike is processed, or if nothing is left to show. */
+            /** @description The simplified route for a thumbnail, GeoJSON with [longitude, latitude] pairs. For anyone but the author, sections inside the author's privacy zones are cut out, so it can be a MultiLineString, its pieces in walking order. Null until the hike is processed, or if nothing is left to show. */
             route: ({
                 /** @enum {string} */
                 type: "LineString";
@@ -2046,7 +2046,7 @@ export interface components {
                     elevationLossM: number | null;
                     maxAltitudeM: number | null;
                 };
-                /** @description The simplified route for a thumbnail, GeoJSON with [longitude, latitude] pairs. For anyone but the author, sections inside the author's privacy zones are cut out, so it can be a MultiLineString. Null until the hike is processed, or if nothing is left to show. */
+                /** @description The simplified route for a thumbnail, GeoJSON with [longitude, latitude] pairs. For anyone but the author, sections inside the author's privacy zones are cut out, so it can be a MultiLineString, its pieces in walking order. Null until the hike is processed, or if nothing is left to show. */
                 route: ({
                     /** @enum {string} */
                     type: "LineString";
@@ -2225,7 +2225,7 @@ export interface components {
             elevationGainM: number | null;
             elevationLossM: number | null;
             maxAltitudeM: number | null;
-            /** @description GeoJSON with [longitude, latitude] pairs. Sections inside the author's privacy zones are cut out, so it can be a MultiLineString. Null until the hike is processed, or if nothing is left to show. */
+            /** @description GeoJSON with [longitude, latitude] pairs. Sections inside the author's privacy zones are cut out, so it can be a MultiLineString, its pieces in walking order. Null until the hike is processed, or if nothing is left to show. */
             route: ({
                 /** @enum {string} */
                 type: "LineString";
