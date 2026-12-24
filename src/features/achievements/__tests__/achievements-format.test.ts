@@ -2,6 +2,7 @@ import {
   FOOTPRINTS,
   GRID_GAP,
   levelView,
+  pageStamps,
   profileStats,
   stampCountLabel,
   stampGrid,
@@ -55,14 +56,31 @@ describe('levelView', () => {
 });
 
 describe('stampCountLabel', () => {
-  it('counts the earned ones', () => {
-    expect(
-      stampCountLabel([
-        { unlockedAt: '2026-11-02T06:00:00Z' },
-        { unlockedAt: null },
-        { unlockedAt: null },
-      ]),
-    ).toBe('1 of 3');
+  const earned = { unlockedAt: '2026-11-02T06:00:00Z' };
+
+  it('counts the earned ones only, with no total', () => {
+    expect(stampCountLabel([earned, earned, { unlockedAt: null }])).toBe('2 earned');
+  });
+
+  it('says so when there are none', () => {
+    expect(stampCountLabel([{ unlockedAt: null }])).toBe('None yet');
+  });
+});
+
+describe('pageStamps', () => {
+  const stamps = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+  it.each([
+    [0, 12, 0, null],
+    [12, 12, 12, null],
+    [13, 12, 12, 'Show 1 more stamp'],
+    [30, 12, 12, 'Show 12 more stamps'],
+    [30, 24, 24, 'Show 6 more stamps'],
+    [30, 36, 30, null],
+  ])('of %i earned with %i asked for shows %i', (total, shown, count, label) => {
+    const page = pageStamps(stamps(total), shown);
+    expect(page.items).toEqual(stamps(count));
+    expect(page.moreLabel).toBe(label);
   });
 });
 

@@ -34,6 +34,7 @@ it('takes a shape from the badge type, or its code before the list loads', () =>
   expect(stampKind('altitude_1500')).toBe('altitude');
   expect(stampKind('streak_12w')).toBe('streak');
   expect(stampKind('long_hike_25km')).toBe('distance');
+  expect(stampKind('summit_0198c9a21b2c7def8abc0123456789ab')).toBe('peak');
 });
 
 it('leans each stamp a few degrees, the same way every time', () => {

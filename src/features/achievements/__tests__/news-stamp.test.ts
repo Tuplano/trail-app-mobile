@@ -70,3 +70,9 @@ it('draws a new stop from the latest unlocks', () => {
   });
   expect(newsStamp(stop, 'metric', {}).stamp).toMatchObject({ kind: 'track', trail: null });
 });
+
+it('draws a new peak stamp, by its name, before the list has loaded', () => {
+  const summit = news({ code: 'summit_abc', title: 'New stamp: Mount Ulap' });
+  const { stamp } = newsStamp(summit, 'metric', {});
+  expect(stamp).toMatchObject({ kind: 'peak', name: 'Mount Ulap', trail: null });
+});

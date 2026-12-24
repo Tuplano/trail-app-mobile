@@ -30,6 +30,8 @@ const TYPES: Record<string, StampKind> = {
 
 const CODES: [start: string, kind: StampKind][] = [
   ['peak_', 'peak'],
+  // A peak with no badge of its own.
+  ['summit_', 'peak'],
   ['sunrise', 'sunrise'],
   ['night', 'night'],
   ['climb_', 'climb'],

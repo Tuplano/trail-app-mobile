@@ -133,6 +133,8 @@ On `bg` and `surface` every ink is at least 5.5 to 1 in both themes.
 - Not earned: a dashed outline in `line3` with the name and what is left ("best 16.8 km", "2,954 m").
 - Small stamps show the outline and route only, with thicker lines. That is below 90 px for an earned one and below 80 px for one not earned, which has only its words to say.
 - Long names shrink or wrap ([stamp-text.ts](../src/features/achievements/stamp-text.ts)). Curved words are placed letter by letter.
+- Every peak reached gives a peak stamp. The ten famous ones also show dashed until earned. Peak names can be very long, so a stamp drops a "(...)" at the end, writes "Mt.", or ends with "…" to stay readable. The sheet and screen readers keep the whole name.
+- The achievements screen shows the 12 newest earned stamps, and "Show more" adds 12 at a time. The heading counts the earned ones ("14 earned").
 - A stamp's words do not follow the system font size, so the stamps themselves get bigger at large sizes.
 
 The ten footprints under the level title are the way through that level: each one is a tenth, and it fills only once walked in full.

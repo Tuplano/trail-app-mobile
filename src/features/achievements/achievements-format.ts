@@ -51,9 +51,32 @@ export function levelView(stats: {
   };
 }
 
-/** "4 of 26", beside the Stamps heading. */
+/**
+ * "14 earned", beside the Stamps heading. No "of": every peak reached adds a
+ * stamp, so there is no total.
+ */
 export function stampCountLabel(badges: readonly { unlockedAt: string | null }[]): string {
-  return `${badges.filter((badge) => badge.unlockedAt).length} of ${badges.length}`;
+  const earned = badges.filter((badge) => badge.unlockedAt).length;
+  return earned > 0 ? `${formatCount(earned)} earned` : 'None yet';
+}
+
+/** How many earned stamps show at first, and how many each "Show more" adds. */
+export const STAMPS_PER_PAGE = 12;
+
+/**
+ * The first `shown` earned stamps, and what "Show more" would add: its words
+ * for screen readers, or null when there is nothing left.
+ */
+export function pageStamps<T>(
+  earned: readonly T[],
+  shown: number,
+): { items: T[]; moreLabel: string | null } {
+  const items = earned.slice(0, shown);
+  const more = Math.min(STAMPS_PER_PAGE, earned.length - items.length);
+  return {
+    items,
+    moreLabel: more > 0 ? `Show ${more} more ${more === 1 ? 'stamp' : 'stamps'}` : null,
+  };
 }
 
 export type StampGrid = {

@@ -40,7 +40,8 @@ export function newsStamp(
         key: news.code,
         kind: stampKind(news.code, badge?.type),
         code: news.code,
-        name: badge?.name ?? news.title,
+        // "New stamp: Mount Ulap": the stamp itself takes only the name.
+        name: badge?.name ?? news.title.replace(/^New stamp: /, ''),
       },
       xp: badge?.xp,
     };

@@ -1,4 +1,12 @@
-import { arcText, fitText, MONO_WIDTH, textWidth } from '../stamp-text';
+import {
+  arcText,
+  fitText,
+  MONO_WIDTH,
+  RIM,
+  RIM_MIN_SIZE,
+  rimName,
+  textWidth,
+} from '../stamp-text';
 
 const LONG_NAMES = [
   'MOUNT GUITING-GUITING',
@@ -23,6 +31,10 @@ describe('textWidth', () => {
 
   it('gives a letter it has no width for about a capital', () => {
     expect(textWidth('Ñ', 10)).toBe(6.5);
+  });
+
+  it('knows a curly apostrophe is narrow', () => {
+    expect(textWidth('’', 10)).toBe(textWidth("'", 10));
   });
 
   it('knows the mono face is even', () => {
@@ -97,4 +109,29 @@ describe('arcText', () => {
       expect(size).toBeLessThanOrEqual(18);
     },
   );
+});
+
+describe('rimName', () => {
+  it.each([
+    ['Dit', 'Dit'],
+    ['Mount Pa’Pa', 'Mount Pa’Pa'],
+    ['Mount Camalobagoan (Asluman)', 'Mount Camalobagoan (Asluman)'],
+    ['Unnamed volcano (Ibugos)', 'Unnamed volcano (Ibugos)'],
+    ['Mount Naliwatan (Tres Marias Peak 3)', 'Mount Naliwatan'],
+    ['Camagsingalan Natural Stone Bridge', 'Camagsingalan Natural Stone…'],
+    ['Mount Kalatungan Twin Peaks North', 'Mt. Kalatungan Twin Peaks North'],
+  ])('writes "%s" as "%s", big enough to read', (name, written) => {
+    expect(rimName(name)).toBe(written);
+    const { size } = arcText(written.toUpperCase(), RIM);
+    expect(size).toBeGreaterThanOrEqual(RIM_MIN_SIZE);
+  });
+
+  it('keeps a single long word whole, shrunk to fit', () => {
+    const word = 'Pinagkamaligangmalakingbundok';
+    expect(rimName(word)).toBe(word);
+    const { size } = arcText(word.toUpperCase(), RIM);
+    expect(textWidth(word.toUpperCase(), size, size * RIM.spacing)).toBeLessThanOrEqual(
+      (RIM.radius * RIM.maxDegrees * Math.PI) / 180 + 0.01,
+    );
+  });
 });

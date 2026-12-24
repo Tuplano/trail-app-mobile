@@ -248,8 +248,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Every badge, unlocked or not
-         * @description For a grid of stamps: each badge with unlockedAt (null while locked), progress towards its threshold, and the trail shape of the hike that earned it. Grouped by type, easiest first.
+         * Every badge, unlocked or not, and your summit stamps
+         * @description For a grid of stamps: each badge with unlockedAt (null while locked), progress towards its threshold, and the trail shape of the hike that earned it. Grouped by type, easiest first. After them, one unlocked 'peak' item for every other peak you have reached (code summit_<peak id>, newest first); points within 100 m of each other are one summit.
          */
         get: operations["MyAchievementsController_list"];
         put?: never;
@@ -309,7 +309,7 @@ export interface paths {
         };
         /**
          * Someone's level and the badges they hold
-         * @description Only unlocked badges. hikeId is null when you may not see that hike, and a peak badge earned on a hike you may not see is left out.
+         * @description Only unlocked badges. hikeId is null when you may not see that hike, and a peak badge earned on a hike you may not see is left out. The summit_ stamps of GET /me/achievements are never included.
          */
         get: operations["UserAchievementsController_achievementsOf"];
         put?: never;
@@ -349,7 +349,7 @@ export interface paths {
         };
         /**
          * What one of your hikes earned
-         * @description Its xp, line by line, and the steps and badges it reached first. Empty until the hike is processed; nothing for a flagged or hand-logged hike.
+         * @description Its xp, line by line, and the steps, badges and summit stamps it reached first. Empty until the hike is processed; nothing for a flagged or hand-logged hike.
          */
         get: operations["HikeRewardsController_rewards"];
         put?: never;
@@ -1198,7 +1198,7 @@ export interface components {
         };
         MyAchievementsDto: {
             items: {
-                /** @description Stable name for picking artwork, e.g. distance_100km */
+                /** @description Stable name for picking artwork, e.g. distance_100km; summit_<peak id without dashes> for a peak with no badge of its own */
                 code: string;
                 name: string;
                 description: string;
@@ -1300,13 +1300,13 @@ export interface components {
             }[];
             /** @description The next level's title, only when it is a new one */
             nextTitle?: string;
-            /** @description The latest steps and badges unlocked, newest first (up to 10) */
+            /** @description The latest steps, badges and summit stamps unlocked, newest first (up to 10) */
             recent: {
                 /** @enum {string} */
                 kind: "track_step" | "feat";
-                /** @description The track code for a step, the badge code for a feat */
+                /** @description The track code for a step; the badge code or summit_ stamp code for a feat */
                 code: string;
-                /** @description 'Distance: Sagada', or the badge's name */
+                /** @description 'Distance: Sagada', or the badge's or peak's name */
                 name: string;
                 icon: string;
                 /** @description For a track step */
@@ -1436,7 +1436,7 @@ export interface components {
             level: number;
             xp: number;
             items: {
-                /** @description Stable name for picking artwork, e.g. distance_100km */
+                /** @description Stable name for picking artwork, e.g. distance_100km; summit_<peak id without dashes> for a peak with no badge of its own */
                 code: string;
                 name: string;
                 description: string;
@@ -1540,13 +1540,13 @@ export interface components {
                 label: string;
                 xp: number;
             }[];
-            /** @description Steps and badges this hike reached first */
+            /** @description Steps, badges and summit stamps this hike reached first */
             unlocks: {
                 /** @enum {string} */
                 kind: "track_step" | "feat";
-                /** @description The track code for a step, the badge code for a feat */
+                /** @description The track code for a step; the badge code or summit_ stamp code for a feat */
                 code: string;
-                /** @description 'Distance: Sagada', or the badge's name */
+                /** @description 'Distance: Sagada', or the badge's or peak's name */
                 name: string;
                 icon: string;
                 /** @description For a track step */

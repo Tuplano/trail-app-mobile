@@ -15,7 +15,7 @@ import {
   stampTilt,
   wordsBlock,
 } from './stamp-shapes';
-import { arcText, fitText, MONO_WIDTH } from './stamp-text';
+import { arcText, fitText, MONO_WIDTH, RIM, rimName } from './stamp-text';
 import { MOUNTAIN, placeTrail, type Trail } from './trail-path';
 
 /** Below this width a stamp shows its outline and trail only, drawn bolder. */
@@ -284,12 +284,7 @@ function Route({
 
 /** A peak stamp's words, round its rim: the name over the top, the date underneath. */
 function Rim({ name, date, ink }: { name: string; date: string | null; ink: string }) {
-  const top = arcText(name.toUpperCase(), {
-    radius: 74,
-    maxSize: 18,
-    maxDegrees: 204,
-    spacing: 0.1,
-  });
+  const top = arcText(rimName(name).toUpperCase(), RIM);
   const bottom = date
     ? arcText(date, { radius: 87, maxSize: 14, maxDegrees: 120, spacing: 0.14 })
     : null;
@@ -300,7 +295,7 @@ function Rim({ name, date, ink }: { name: string; date: string | null; ink: stri
         <SvgText
           key={`top-${i}`}
           x={100}
-          y={100 - 74}
+          y={100 - RIM.radius}
           transform={`rotate(${letter.angle} 100 100)`}
           fill={ink}
           fontFamily={fonts.display[700]}

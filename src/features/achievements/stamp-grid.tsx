@@ -1,10 +1,17 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { fonts } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
-import { GRID_GAP, type StampGrid as Grid } from './achievements-format';
+import {
+  GRID_GAP,
+  pageStamps,
+  type StampGrid as Grid,
+  STAMPS_PER_PAGE,
+} from './achievements-format';
 import { Stamp } from './stamp';
 import { stampDate, type StampItem, stampLabel } from './stamp-format';
 
@@ -50,8 +57,8 @@ export function StampRow({
 }
 
 /**
- * Your stamps: "4 of 26", the earned ones newest first, then the ones not
- * earned yet, smaller, as dashed outlines.
+ * Your stamps: "14 earned", the newest of them first with "Show more" for the
+ * rest, then the ones not earned yet, smaller, as dashed outlines.
  */
 export function StampGrid({
   earned,
@@ -67,6 +74,8 @@ export function StampGrid({
   onPress: (item: StampItem) => void;
 }) {
   const colors = useColors();
+  const [shown, setShown] = useState(STAMPS_PER_PAGE);
+  const page = pageStamps(earned, shown);
   return (
     <View style={styles.section}>
       <View style={styles.heading}>
@@ -77,7 +86,7 @@ export function StampGrid({
       </View>
       {earned.length > 0 ? (
         <StampRow
-          items={earned}
+          items={page.items}
           size={grid.earned.size}
           onPress={onPress}
           centered={grid.earned.columns === 1}
@@ -87,6 +96,14 @@ export function StampGrid({
           Your first stamp will carry the shape of the trail you walked for it.
         </Text>
       )}
+      {page.moreLabel ? (
+        <Button
+          label="Show more"
+          accessibilityLabel={page.moreLabel}
+          variant="secondary"
+          onPress={() => setShown(shown + STAMPS_PER_PAGE)}
+        />
+      ) : null}
       {unearned.length > 0 ? (
         <StampRow items={unearned} size={grid.unearned.size} onPress={onPress} />
       ) : null}

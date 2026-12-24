@@ -18,7 +18,9 @@ const OTHER_WIDTH = 650;
 /** JetBrains Mono, the dates and numbers: every letter is as wide. */
 export const MONO_WIDTH = 0.6;
 
-const charWidth = (char: string) => (WIDTHS[char.charCodeAt(0) - 32] ?? OTHER_WIDTH) / 1000;
+const charWidth = (char: string) =>
+  // A curly apostrophe ("Mount Pa’Pa") is as narrow as the straight one.
+  (WIDTHS[(char === '’' ? "'" : char).charCodeAt(0) - 32] ?? OTHER_WIDTH) / 1000;
 
 /** How wide the words are at this size, with `spacing` between letters. */
 export function textWidth(text: string, size: number, spacing = 0): number {
@@ -123,4 +125,34 @@ export function arcText(
     at += width + spacing * size;
   }
   return { size, letters };
+}
+
+/** The ring a peak's name runs round, for arcText. */
+export const RIM = { radius: 74, maxSize: 18, maxDegrees: 204, spacing: 0.1 };
+// Smaller than this, in the 200 box, is hard to read on a phone.
+export const RIM_MIN_SIZE = 13;
+
+const rimFits = (text: string) =>
+  arcText(text.toUpperCase(), RIM).size >= RIM_MIN_SIZE;
+
+/**
+ * A peak's name as it goes on the stamp. Some are too long for the ring, so
+ * it drops a "(...)" at the end, then writes "Mount" as "Mt.", then ends
+ * after the last word that fits. Only the drawing is shortened: the words
+ * beside a stamp and for screen readers keep the whole name.
+ */
+export function rimName(name: string): string {
+  if (rimFits(name)) return name;
+  const plain = name.replace(/\s*\([^()]*\)\s*$/, '') || name;
+  if (rimFits(plain)) return plain;
+  const short = plain.replace(/^Mount /i, 'Mt. ');
+  if (rimFits(short)) return short;
+  const words = short.split(' ');
+  while (words.length > 1) {
+    words.pop();
+    const cut = `${words.join(' ')}…`;
+    if (rimFits(cut)) return cut;
+  }
+  // One very long word: arcText shrinks it until it fits.
+  return short;
 }
