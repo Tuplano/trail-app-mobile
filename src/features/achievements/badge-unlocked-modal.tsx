@@ -5,29 +5,32 @@ import { Text } from '@/components/ui/text';
 import { fonts } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
-import { bonusXpLabel, type BadgeNews, type NewsDisplay } from './badge-news';
-import { BadgeEmblem, Medal } from './medal';
+import { bonusXpLabel, type BadgeNews } from './badge-news';
+import { Stamp } from './stamp';
+import { stampDate, type StampItem, stampLabel } from './stamp-format';
 
 /**
- * The design's celebration: the badge's emblem, "BADGE UNLOCKED", its name
- * and description, the bonus xp, then Close or View badges. A new rank shows
- * its medal, "NEW RANK" and View ranks. The emblem springs in (still, for
- * people who turned animations off). Until the lists load it shows the
- * notification's words.
+ * The design's celebration: the large stamp, "NEW STAMP", its name and what
+ * it took, the bonus xp, then Close or View stamps. A new stop on a track
+ * shows "NEW STOP" and View stops. The stamp springs in (still, for people
+ * who turned animations off). Until the lists load the stamp has a mountain
+ * for a trail and the words are the notification's.
  */
 export function BadgeUnlockedModal({
   news,
-  display,
+  stamp,
+  xp: bonus,
   onClose,
   onView,
 }: {
   news: BadgeNews | null;
-  display: NewsDisplay | null;
+  stamp: StampItem | null;
+  xp: number | undefined;
   onClose: () => void;
   onView: () => void;
 }) {
   const colors = useColors();
-  const xp = bonusXpLabel(display?.xp);
+  const xp = bonusXpLabel(bonus);
   const rank = news?.kind === 'rank';
 
   return (
@@ -39,30 +42,31 @@ export function BadgeUnlockedModal({
       navigationBarTranslucent
       onRequestClose={onClose}>
       <View style={[styles.scrim, { backgroundColor: colors.scrim }]}>
-        {news ? (
+        {news && stamp ? (
           <View
             accessibilityViewIsModal
             style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line3 }]}>
             <Animated.View entering={ZoomIn.springify().damping(14)}>
-              {rank ? (
-                <Medal
-                  rank={news.rank}
-                  icon={display?.icon ?? ''}
-                  size={120}
-                  prestige={news.prestige}
-                />
-              ) : (
-                <BadgeEmblem unlocked icon={display?.icon ?? ''} size={120} />
-              )}
+              <Stamp
+                kind={stamp.kind}
+                code={stamp.code}
+                name={stamp.name}
+                date={stamp.unlockedAt ? stampDate(stamp.unlockedAt) : null}
+                trail={stamp.trail}
+                earned
+                size={180}
+                paper={colors.surface}
+                label={stampLabel(stamp)}
+              />
             </Animated.View>
             <Text style={[styles.kicker, { color: colors.muted2 }]}>
-              {rank ? 'NEW RANK' : 'BADGE UNLOCKED'}
+              {rank ? 'NEW STOP' : 'NEW STAMP'}
             </Text>
             <Text style={styles.name} accessibilityRole="header">
-              {display?.name ?? news.title}
+              {rank ? news.title : stamp.name}
             </Text>
             <Text style={[styles.description, { color: colors.muted }]}>
-              {display?.description ?? news.body}
+              {news.body}
             </Text>
             {xp ? (
               <View style={[styles.chip, { backgroundColor: colors.tint }]}>
@@ -95,7 +99,7 @@ export function BadgeUnlockedModal({
                   },
                 ]}>
                 <Text style={[styles.buttonText, styles.viewText, { color: colors.accentText }]}>
-                  {rank ? 'View ranks' : 'View badges'}
+                  {rank ? 'View stops' : 'View stamps'}
                 </Text>
               </Pressable>
             </View>

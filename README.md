@@ -22,7 +22,7 @@
   <img src="docs/images/achievements.png" width="30%" alt="Achievements: the level card, ranks for distance, climb, hikes, consistency and exploring, and badges">
 </p>
 
-<p align="center"><sub>Screenshots use sample data.</sub></p>
+<p align="center"><sub>Screenshots use sample data. The hike, profile and achievements ones are older than the stamps and still show badges and ranks.</sub></p>
 
 *Bakas* is Filipino for a trace, track or footprint.
 
@@ -38,7 +38,7 @@
 - Downloads map areas for use without signal.
 - Shares a hike with photos and a caption, as Public, Followers or Only me. Follow people, like and comment.
 - Hides your route inside privacy zones from other people.
-- Awards levels, ranks and badges.
+- Awards levels and stamps. Each stamp carries the shape of the trail walked for it, and walking and climbing add up to places and heights on a line.
 - Signs in with email or Google, and resets a forgotten password with a code sent by email. Offers km or miles and a dark or light theme.
 
 ## How it keeps a hike safe

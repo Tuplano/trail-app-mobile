@@ -1,120 +1,99 @@
 import {
-  badgeCountLabel,
-  badgeProgressLabel,
-  levelProgress,
+  FOOTPRINTS,
+  GRID_GAP,
+  levelView,
   profileStats,
+  stampCountLabel,
+  stampGrid,
 } from '../achievements-format';
 
-describe('levelProgress', () => {
-  it('fills the bar within the level, as in the design', () => {
-    // Level 7 starts at 2,100 xp, level 8 at 2,800.
-    expect(levelProgress({ xp: 2548, level: 7, levelMinXp: 2100, nextLevelMinXp: 2800 })).toEqual({
-      title: 'Level 7',
-      xpLabel: '2,548 / 2,800 XP',
-      fraction: 448 / 700,
-      toGo: '252 XP to level 8',
+describe('levelView', () => {
+  const gala = { xp: 2440, level: 9, title: 'Gala', levelMinXp: 2000, nextLevelMinXp: 2800 };
+
+  it("heads with the level's title and says what's left", () => {
+    expect(levelView({ ...gala, nextTitle: 'Suki ng Bundok' })).toEqual({
+      heading: 'Gala',
+      level: 'level 9',
+      walked: 5,
+      toGo: '360 XP to level 10',
+      nextTitle: 'Suki ng Bundok',
+      label: 'Gala, level 9. 360 XP to level 10, Suki ng Bundok.',
     });
   });
 
-  it("adds the level's title when the server sends one", () => {
-    const stats = { xp: 1866, level: 6, title: 'Trailblazer', levelMinXp: 1500 };
-    expect(levelProgress({ ...stats, nextLevelMinXp: 2100 }).title).toBe('Level 6 · Trailblazer');
-  });
-
-  it('starts empty at level 1 with no xp', () => {
-    expect(levelProgress({ xp: 0, level: 1, levelMinXp: 0, nextLevelMinXp: 100 })).toMatchObject({
-      fraction: 0,
-      toGo: '100 XP to level 2',
+  it('names no title when the next level brings none', () => {
+    expect(levelView(gala)).toMatchObject({
+      nextTitle: null,
+      label: 'Gala, level 9. 360 XP to level 10.',
     });
   });
 
-  it('is full at the top level, with nothing to go', () => {
-    expect(
-      levelProgress({ xp: 50_000, level: 30, levelMinXp: 43_500, nextLevelMinXp: null }),
-    ).toEqual({ title: 'Level 30', xpLabel: '50,000 XP', fraction: 1, toGo: 'Top level reached' });
+  it('counts a footprint only once it is walked in full', () => {
+    expect(levelView({ ...gala, xp: 2000 }).walked).toBe(0);
+    expect(levelView({ ...gala, xp: 2079 }).walked).toBe(0);
+    expect(levelView({ ...gala, xp: 2080 }).walked).toBe(1);
+    // One xp to go: not all ten yet.
+    expect(levelView({ ...gala, xp: 2799 }).walked).toBe(FOOTPRINTS - 1);
   });
 
-  it("keeps the bar in bounds when the numbers don't line up", () => {
+  it('falls back to the number when the server sends no title', () => {
+    expect(levelView({ ...gala, title: null })).toMatchObject({
+      heading: 'Level 9',
+      label: 'Level 9. 360 XP to level 10.',
+    });
+  });
+
+  it("keeps the footprints in bounds when the numbers don't line up", () => {
     // The levels table can be retuned on the server before the next recompute.
-    expect(
-      levelProgress({ xp: 900, level: 3, levelMinXp: 300, nextLevelMinXp: 600 }).fraction,
-    ).toBe(1);
-    expect(
-      levelProgress({ xp: 200, level: 3, levelMinXp: 300, nextLevelMinXp: 600 }).fraction,
-    ).toBe(0);
+    expect(levelView({ ...gala, xp: 9000 }).walked).toBe(FOOTPRINTS);
+    expect(levelView({ ...gala, xp: 100 }).walked).toBe(0);
+    expect(levelView({ ...gala, nextLevelMinXp: null })).toMatchObject({
+      walked: FOOTPRINTS,
+      toGo: '2,440 XP',
+    });
   });
 });
 
-describe('badgeProgressLabel', () => {
-  const locked = { unlockedAt: null };
-
-  it('counts hikes and weeks', () => {
-    expect(badgeProgressLabel({ ...locked, type: 'hike_count', threshold: 50, progress: 14 })).toBe(
-      '14/50',
-    );
-    expect(badgeProgressLabel({ ...locked, type: 'streak', threshold: 4, progress: 2 })).toBe(
-      '2/4',
-    );
-  });
-
-  it('shows distance in whole km, climbing in meters', () => {
+describe('stampCountLabel', () => {
+  it('counts the earned ones', () => {
     expect(
-      badgeProgressLabel({
-        ...locked,
-        type: 'total_distance',
-        threshold: 100_000,
-        progress: 58_659,
-      }),
-    ).toBe('58/100');
-    expect(
-      badgeProgressLabel({
-        ...locked,
-        type: 'total_elevation',
-        threshold: 20_000,
-        progress: 4_210.6,
-      }),
-    ).toBe('4,210/20k');
-    expect(
-      badgeProgressLabel({
-        ...locked,
-        type: 'total_elevation',
-        threshold: 20_000,
-        progress: 11_621,
-      }),
-    ).toBe('11.6k/20k');
-  });
-
-  it('shows nothing once unlocked, or for a peak', () => {
-    expect(
-      badgeProgressLabel({
-        type: 'hike_count',
-        threshold: 1,
-        progress: 14,
-        unlockedAt: '2026-11-02T06:00:00Z',
-      }),
-    ).toBe('');
-    expect(badgeProgressLabel({ ...locked, type: 'peak', threshold: null, progress: null })).toBe(
-      '',
-    );
-  });
-
-  it('never shows more than the goal', () => {
-    // Progress can pass the threshold before the server's next recompute.
-    expect(badgeProgressLabel({ ...locked, type: 'hike_count', threshold: 10, progress: 12 })).toBe(
-      '10/10',
-    );
-  });
-});
-
-describe('badgeCountLabel', () => {
-  it('counts the unlocked ones', () => {
-    expect(
-      badgeCountLabel([
+      stampCountLabel([
         { unlockedAt: '2026-11-02T06:00:00Z' },
         { unlockedAt: null },
         { unlockedAt: null },
       ]),
     ).toBe('1 of 3');
+  });
+});
+
+describe('stampGrid', () => {
+  // A row of `columns` stamps of `size` must fit the width, gaps included.
+  const used = ({ columns, size }: { columns: number; size: number }) =>
+    columns * size + (columns - 1) * GRID_GAP;
+
+  it('has two earned and three unearned to a row on a phone', () => {
+    expect(stampGrid(350, 1)).toEqual({
+      earned: { columns: 2, size: 169 },
+      unearned: { columns: 3, size: 108 },
+    });
+  });
+
+  it('fits a 320 px phone, the unearned still big enough for their words', () => {
+    const grid = stampGrid(280, 1);
+    expect(grid.unearned).toEqual({ columns: 3, size: 85 });
+    expect(used(grid.earned)).toBeLessThanOrEqual(280);
+  });
+
+  it('makes stamps bigger for large fonts, since their words do not scale', () => {
+    expect(stampGrid(350, 1.5)).toMatchObject({ unearned: { columns: 2 } });
+    expect(stampGrid(350, 2)).toMatchObject({ earned: { columns: 1, size: 280 } });
+  });
+
+  it('adds columns rather than giant stamps on a wide screen', () => {
+    const grid = stampGrid(1000, 1);
+    expect(grid.earned.columns).toBeGreaterThan(2);
+    expect(grid.earned.size).toBeLessThanOrEqual(210);
+    expect(used(grid.earned)).toBeLessThanOrEqual(1000);
   });
 });
 

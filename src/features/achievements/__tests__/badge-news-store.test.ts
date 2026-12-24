@@ -5,11 +5,9 @@ const news = (id: string): BadgeNews => ({
   notificationId: id,
   kind: 'badge',
   code: `code-${id}`,
-  title: `Badge unlocked: ${id}`,
+  title: `New stamp: ${id}`,
   body: '',
-  rank: null,
   step: 0,
-  prestige: 0,
 });
 const store = () => useBadgeNewsStore.getState();
 

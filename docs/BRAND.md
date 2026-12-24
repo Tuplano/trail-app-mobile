@@ -47,7 +47,7 @@ Moss for actions, a warm sun above the trail. The tokens are in [tokens.ts](../s
 | `bgDeep` | `#080C08` | `#E8EFDF` | Defined, not used yet |
 | `sheet` | `#161E15` | `#FBFDF7` | Record panel, comments sheet, headers |
 | `surface` | `#192217` | `#FFFFFF` | Cards and fields |
-| `raised` | `#243020` | `#FFFFFF` | Map chips, badge banner, medals |
+| `raised` | `#243020` | `#FFFFFF` | Map chips, unlock banner |
 | `text` | `#F4F7EC` | `#131C10` | Main text |
 | `text2` | `#DFE8D7` | `#313F2B` | Secondary text |
 | `muted` | `#BECBB6` | `#475640` | Explanations |
@@ -62,7 +62,8 @@ Moss for actions, a warm sun above the trail. The tokens are in [tokens.ts](../s
 | `accentText` | `#CCE9A7` | `#324F19` | Text on tints, selected items |
 | `accentPressed` | `#87AC60` | `#38561E` | Pressed primary button |
 | `onAccent` | `#101B0C` | `#FAFFF2` | Text on `accent` |
-| `sun` | `#FFB455` | `#CA710F` | The sun in the mark |
+| `sun` | `#FFB455` | `#CA710F` | The sun in the mark, the level title |
+| `inkMoss`, `inkSun`, `inkBone` | see [Stamps](#stamps) | see [Stamps](#stamps) | Stamp ink |
 | `tint` | `#2B3C20` | `#E6F0D9` | Selected chips, initials, upload strip |
 | `tint2` | `#374D28` | `#D6E8C2` | Follow button |
 | `accentDim` | `#708D52` | `#879F6A` | Privacy zone map |
@@ -102,21 +103,41 @@ WCAG 2 contrast ratios, computed from the token values on 22 December 2026. Norm
 
 The text pairs listed pass in both themes. `line` is well under 3, so do not let an outline be the only sign that something can be tapped. Faded and disabled states were not measured.
 
-### Medals
+### Stamps
 
-Rank colors are the same in both themes. Each has a tone for the edge and icon and a deep shade for the face.
+What a hiker earns is a stamp: the outline of its kind, the shape of the route that earned it, its name and the date. They replaced the hexagon medals and rank colors. The Claude Design file still shows the old hexagons.
 
-| Rank | Tone | Deep |
+The drawing is in [stamp.tsx](../src/features/achievements/stamp.tsx) and the shapes in [stamp-shapes.ts](../src/features/achievements/stamp-shapes.ts).
+
+| Kind | Shape | Ink |
 | --- | --- | --- |
-| Bronze | `#C38B5F` | `#2E1F15` |
-| Silver | `#C7CCD2` | `#24272B` |
-| Gold | `#D9B65C` | `#2E2612` |
-| Platinum | `#A8C6CF` | `#1B282C` |
-| Diamond | `#86CFE0` | `#112A32` |
-| Master | `#B296DE` | `#241C37` |
-| Grandmaster | `#E0877B` | `#331A17` |
-| Legendary | `#E9A45C` | `#332012` |
-| Mythic | `#E6CF8F` | `#251D38` |
+| Peak | Double ring, the name curved over the top and the date underneath | `inkMoss` |
+| Sunrise | Arch with rays | `inkSun` |
+| After dark | Scalloped edge, filled with ink, drawn in the background color | `inkMoss` |
+| Distance in one hike | Double rectangle | `inkBone` |
+| Climb in one hike | Gable, like a hut or a summit marker | `inkSun` |
+| Altitude | Double oval | `inkBone` |
+| Weeks in a row | Perforated postage stamp | `inkMoss` |
+| Stop on a track (a place name) | Ticket with scooped corners | `inkSun` |
+
+| Token | Dark | Light |
+| --- | --- | --- |
+| `inkMoss` | `#B5D68A` | `#47661F` |
+| `inkSun` | `#FFB455` | `#94530A` |
+| `inkBone` | `#DFE8D7` | `#4A4A38` |
+
+On `bg` and `surface` every ink is at least 5.5 to 1 in both themes.
+
+- The route starts at a ring and ends at a dot. A peak has a triangle instead, at the point furthest from the start, because most climbs come back down the same way. It is a shape only: no coordinates, place or scale, and only the hiker sees it. Without a route (the hike is deleted or had none) a simple mountain stands in.
+- Each stamp leans 3 to 6 degrees, fixed by its code, as if pressed by hand.
+- Not earned: a dashed outline in `line3` with the name and what is left ("best 16.8 km", "2,954 m").
+- Small stamps show the outline and route only, with thicker lines. That is below 90 px for an earned one and below 80 px for one not earned, which has only its words to say.
+- Long names shrink or wrap ([stamp-text.ts](../src/features/achievements/stamp-text.ts)). Curved words are placed letter by letter.
+- A stamp's words do not follow the system font size, so the stamps themselves get bigger at large sizes.
+
+The ten footprints under the level title are the way through that level: each one is a tenth, and it fills only once walked in full.
+
+Track stops are places and heights a hiker can picture: straight-line distance from Rizal Park (Km 0) from Cubao to Everest Base Camp, and climb from Taal to low orbit. Level titles are Filipino, from Baguhan to Alamat.
 
 ## Type
 
@@ -143,6 +164,8 @@ Plain words, sentence case, and say what happens to the hiker's data. Real strin
 - "The server didn't accept it · still saved on this phone"
 - "Local estimate · final stats arrive after sync"
 - "Nearby is coming soon"
+- "You've walked as far as Sagada"
+- "92 km until you’ve walked from Manila to Sagada"
 
 What they share:
 

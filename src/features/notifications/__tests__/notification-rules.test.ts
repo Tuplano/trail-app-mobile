@@ -34,7 +34,7 @@ describe('notificationTarget', () => {
     });
   });
 
-  it('opens Profile for a new rank', () => {
+  it('opens Profile for a new stop on a track', () => {
     expect(
       notificationTarget({ type: 'rank_up', notificationId: 'n1', track: 'distance', step: 3 }),
     ).toEqual({ href: '/profile', notificationId: 'n1' });

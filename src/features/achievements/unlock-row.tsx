@@ -3,38 +3,50 @@ import { Pressable, StyleSheet } from 'react-native';
 import { Text } from '@/components/ui/text';
 import { useColors } from '@/theme/use-colors';
 
-import { BadgeEmblem, Medal } from './medal';
-import type { Unlock } from './progress-api';
 import { formatUnlockDate } from './progress-format';
+import { Stamp } from './stamp';
+import type { StampItem } from './stamp-format';
 
 /**
- * Something unlocked, in a list: a rank step shows its medal, a badge its
- * emblem in the accent. With `onPress`, it opens the hike that earned it.
+ * Something unlocked, in a list: its small stamp, its name and the day. With
+ * `onPress` it is a button.
  */
-export function UnlockRow({ unlock, onPress }: { unlock: Unlock; onPress?: () => void }) {
+export function UnlockRow({
+  item,
+  name,
+  paper,
+  onPress,
+}: {
+  item: StampItem;
+  /** The server's words for it: "Distance: Sagada", or the badge's name. */
+  name: string;
+  /** What the row sits on. */
+  paper?: string;
+  onPress?: () => void;
+}) {
   const colors = useColors();
+  const date = item.unlockedAt ? formatUnlockDate(item.unlockedAt) : '';
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${unlock.name}, ${formatUnlockDate(unlock.unlockedAt)}`}
+      accessibilityLabel={`${name}, ${date}`}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.hover }]}>
-      {unlock.step ? (
-        <Medal
-          rank={unlock.step.rank?.code ?? null}
-          icon={unlock.icon}
-          size={38}
-          prestige={unlock.step.prestige}
-        />
-      ) : (
-        <BadgeEmblem unlocked icon={unlock.icon} size={38} />
-      )}
-      <Text variant="small" numberOfLines={1} style={styles.name}>
-        {unlock.name}
+      <Stamp
+        kind={item.kind}
+        code={item.code}
+        name={item.name}
+        trail={item.trail}
+        earned
+        size={44}
+        paper={paper}
+      />
+      <Text variant="small" numberOfLines={2} style={styles.name}>
+        {name}
       </Text>
       <Text variant="label" color="muted2">
-        {formatUnlockDate(unlock.unlockedAt)}
+        {date}
       </Text>
     </Pressable>
   );
@@ -45,7 +57,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 8,
+    minHeight: 52,
+    paddingVertical: 4,
     paddingHorizontal: 4,
     borderRadius: 10,
   },

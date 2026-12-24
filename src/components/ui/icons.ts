@@ -3,7 +3,6 @@
  * barrel pulls every icon (1,500+) into the bundle.
  */
 export type { IconProps } from 'phosphor-react-native';
-export { Boot } from 'phosphor-react-native/src/icons/Boot';
 export { ArrowClockwise } from 'phosphor-react-native/src/icons/ArrowClockwise';
 export { ArrowsClockwise } from 'phosphor-react-native/src/icons/ArrowsClockwise';
 export { CheckCircle } from 'phosphor-react-native/src/icons/CheckCircle';
@@ -50,18 +49,6 @@ export { BriefcaseIcon as Briefcase } from 'phosphor-react-native/src/icons/Brie
 export { MapPinIcon as MapPin } from 'phosphor-react-native/src/icons/MapPin';
 export { PlusCircleIcon as PlusCircle } from 'phosphor-react-native/src/icons/PlusCircle';
 export { ExportIcon as Export } from 'phosphor-react-native/src/icons/Export';
-// Badge icons: the API names a badge's icon, see features/achievements/badge-icon.ts.
-export { FootprintsIcon as Footprints } from 'phosphor-react-native/src/icons/Footprints';
-export { CompassIcon as Compass } from 'phosphor-react-native/src/icons/Compass';
-export { MedalIcon as Medal } from 'phosphor-react-native/src/icons/Medal';
-export { TrophyIcon as Trophy } from 'phosphor-react-native/src/icons/Trophy';
-export { FlagBannerIcon as FlagBanner } from 'phosphor-react-native/src/icons/FlagBanner';
-export { SneakerIcon as Sneaker } from 'phosphor-react-native/src/icons/Sneaker';
-export { MountainsIcon as Mountains } from 'phosphor-react-native/src/icons/Mountains';
-export { CalendarCheckIcon as CalendarCheck } from 'phosphor-react-native/src/icons/CalendarCheck';
-export { CalendarStarIcon as CalendarStar } from 'phosphor-react-native/src/icons/CalendarStar';
-export { SunHorizonIcon as SunHorizon } from 'phosphor-react-native/src/icons/SunHorizon';
-export { MoonStarsIcon as MoonStars } from 'phosphor-react-native/src/icons/MoonStars';
 export { GoogleLogoIcon as GoogleLogo } from 'phosphor-react-native/src/icons/GoogleLogo';
 export { EyeIcon as Eye } from 'phosphor-react-native/src/icons/Eye';
 export { EyeSlashIcon as EyeSlash } from 'phosphor-react-native/src/icons/EyeSlash';

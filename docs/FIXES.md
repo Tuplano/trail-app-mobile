@@ -77,7 +77,7 @@ Working on it turned up a related problem, reproduced in a test: Discard on the 
 
 **Risk.** A wrong or too revealing hike stayed for as long as the account did.
 
-**Change.** The hike screen has a "Delete hike" button. It first says what goes: the hike and route, its post, and the XP and badges you may lose, because the server works those out again. The hike, its post and their files leave the phone at once, also offline. In the same [transaction](../src/db/hike-deletions.ts) the phone notes the deletion and queues it, so [downloading past hikes](../src/sync/download-hikes.ts) can't bring the hike back. The [server is told](../src/sync/upload-hike-delete.ts) in the next sync run, only while the hike's owner is signed in. This is retried until it works and never given up on. An upload of the same hike or post that is under way stops, and the deletion follows it. Discard now works the same way. A finished hike that Record still shows is cleared there too when it is deleted from History. A hike being recorded or paused can't be deleted.
+**Change.** The hike screen has a "Delete hike" button. It first says what goes: the hike and route, its post, and the XP and stamps you may lose, because the server works those out again. The hike, its post and their files leave the phone at once, also offline. In the same [transaction](../src/db/hike-deletions.ts) the phone notes the deletion and queues it, so [downloading past hikes](../src/sync/download-hikes.ts) can't bring the hike back. The [server is told](../src/sync/upload-hike-delete.ts) in the next sync run, only while the hike's owner is signed in. This is retried until it works and never given up on. An upload of the same hike or post that is under way stops, and the deletion follows it. Discard now works the same way. A finished hike that Record still shows is cleared there too when it is deleted from History. A hike being recorded or paused can't be deleted.
 
 **Check.** Done: [delete-hike.test.ts](../src/sync/__tests__/delete-hike.test.ts) deletes offline, restarts and reconnects, answers with errors, deletes during each request of a hike, post and GPX upload, and switches accounts. Its test for Discard fails on the old code. [hike-deletions.test.ts](../src/db/__tests__/hike-deletions.test.ts) covers the transaction and [delete-hike-message.test.ts](../src/features/history/__tests__/delete-hike-message.test.ts) the wording. The server in these tests is a stand-in. Still to do: on a phone, delete a shared hike in airplane mode, restart, reconnect, and confirm that a second account no longer sees it and that it does not come back in History.
 
@@ -205,11 +205,11 @@ Working on it turned up a related problem, found by reading the API: the name fi
 
 **P1 · Open.** Push notifications do not arrive. The app registers tokens, but the build has no Firebase setup, see the comments in [push-token.ts](../src/features/notifications/push-token.ts). The API has an Expo sender chosen by `PUSH_PROVIDER`, whose default only logs. Never tested on a phone.
 
-**Risk.** People learn of badges and levels only when they open the app.
+**Risk.** People learn of stamps and levels only when they open the app.
 
 **Suggested change.** Add Firebase to the Android build and set `PUSH_PROVIDER=expo` on the server.
 
-**Check.** Close the app, unlock a badge for a test account and wait. It fails if no notification arrives or tapping it does nothing.
+**Check.** Close the app, earn a stamp with a test account and wait. It fails if no notification arrives or tapping it does nothing.
 
 [Roadmap milestone 4](ROADMAP.md#4-get-ready-for-other-people). Mobile task 51.8.
 

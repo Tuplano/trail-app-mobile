@@ -36,7 +36,7 @@ export function NotificationsCard({
         </View>
       </View>
       <Text variant="small" color="muted">
-        Get told when you earn a badge or reach a new level.
+        Get told when you earn a stamp or reach a new level.
       </Text>
       <View style={styles.buttons}>
         <Button label="Allow notifications" onPress={onAllow} loading={asking} />

@@ -1,36 +1,21 @@
 import { formatCount } from '@/features/history/hike-summary';
 
 /**
- * A badge or a new rank the hiker just reached and hasn't been shown yet.
- * Comes from the API's notifications: the title is "Badge unlocked: Century"
- * or "Distance: Gold", the body says what it took, so the banner can show
- * without loading anything else.
+ * A badge or a track stop the hiker just reached and hasn't been shown yet.
+ * Comes from the API's notifications: the title is "New stamp: Saw the
+ * sunrise" or "You've walked as far as Sagada", the body says what it took,
+ * so the banner can show without loading anything else.
  */
 export type BadgeNews = {
   notificationId: string;
-  /** A badge, or a step on a rank track. */
+  /** A badge, or a stop on a track (the server still calls that a rank up). */
   kind: 'badge' | 'rank';
-  /** The badge's code, or the track's code for a rank. */
+  /** The badge's code, or the track's code for a stop. */
   code: string;
   title: string;
   body: string;
-  /** For a rank: its code ('gold'), for the medal's finish. */
-  rank: string | null;
-  /** For a rank: the step reached, and its Prestige number (0 before). */
+  /** For a stop: the step reached. */
   step: number;
-  prestige: number;
-};
-
-/**
- * How a piece of news is shown in the banner and pop-up, filled in from the
- * badge or track lists once they load (the notification's words until then).
- */
-export type NewsDisplay = {
-  icon: string;
-  name: string;
-  description: string;
-  /** Bonus xp, when known. */
-  xp: number | undefined;
 };
 
 /** A notification as GET /notifications lists it (only what this needs). */
@@ -45,7 +30,7 @@ type ApiNotification = {
 };
 
 /**
- * Badge or rank news from a notification's type and data (the same in the
+ * Badge or track stop news from a notification's type and data (the same in the
  * list and in a push), or null for anything else: a level-up, a kind this
  * app doesn't know, or data missing what it needs.
  */
@@ -61,9 +46,7 @@ function newsFrom(
       kind: 'badge',
       code: data.code,
       ...words,
-      rank: null,
       step: 0,
-      prestige: 0,
     };
   }
   if (type === 'rank_up' && typeof data.track === 'string') {
@@ -72,16 +55,14 @@ function newsFrom(
       kind: 'rank',
       code: data.track,
       ...words,
-      rank: typeof data.rank === 'string' ? data.rank : null,
       step: typeof data.step === 'number' ? data.step : 0,
-      prestige: typeof data.prestige === 'number' ? data.prestige : 0,
     };
   }
   return null;
 }
 
 /**
- * The unread badge and rank news among the hiker's notifications, oldest
+ * The unread badge and track stop news among the hiker's notifications, oldest
  * first, so they're celebrated in the order they happened. Level-ups and
  * anything already read are left out.
  */
@@ -103,7 +84,7 @@ export function unreadBadgeNews(items: readonly ApiNotification[]): BadgeNews[] 
 }
 
 /**
- * The badge or rank in a tapped push, from what the API puts in it: the
+ * The badge or track stop in a tapped push, from what the API puts in it: the
  * notification's data plus `type` and `notificationId`. Null for any other
  * push (a level-up opens Profile instead).
  */

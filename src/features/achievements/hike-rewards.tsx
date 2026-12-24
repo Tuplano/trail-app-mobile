@@ -3,21 +3,28 @@ import { StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/ui/text';
 import { formatCount } from '@/features/history/hike-summary';
+import { useUnits } from '@/features/settings/settings-store';
 import { fonts, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
-import { useHikeRewards } from './progress-api';
+import { useMyBadges } from './achievements-api';
+import { useHikeRewards, useMyProgress } from './progress-api';
+import { unlockStamp } from './stamp-format';
 import { UnlockRow } from './unlock-row';
 
 /**
  * "This hike earned": its xp line by line (walking and climbing, the week's
- * first hike, ranks, badges) and the ranks and badges it reached first.
+ * first hike, track stops, badges) and the stamps it earned first.
  * Shown once the hike is uploaded and the server has counted it; nothing
  * before that, offline, or for a hike that earned nothing (a flagged one).
  */
 export function HikeRewards({ hikeId, uploaded }: { hikeId: string; uploaded: boolean }) {
   const colors = useColors();
   const rewards = useHikeRewards(hikeId, uploaded);
+  const units = useUnits();
+  // For the stamps' shapes and units; already loaded on most phones.
+  const badges = useMyBadges();
+  const progress = useMyProgress();
   const data = rewards.data;
   if (!data || (data.xp === 0 && data.unlocks.length === 0)) return null;
 
@@ -44,7 +51,12 @@ export function HikeRewards({ hikeId, uploaded }: { hikeId: string; uploaded: bo
           {data.unlocks.map((unlock) => (
             <UnlockRow
               key={`${unlock.kind}-${unlock.code}-${unlock.step?.step ?? 0}`}
-              unlock={unlock}
+              name={unlock.name}
+              paper={colors.surface}
+              item={unlockStamp(unlock, units, {
+                badges: badges.data,
+                tracks: progress.data?.tracks,
+              })}
               onPress={
                 unlock.kind === 'track_step'
                   ? () =>

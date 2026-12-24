@@ -36,7 +36,7 @@ let running: Promise<void> | null = null;
 export async function ensureChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-    name: 'Badges and levels',
+    name: 'Stamps and levels',
     importance: AndroidImportance.DEFAULT,
   });
 }
@@ -70,7 +70,7 @@ function easProjectId(): string | null {
 
 /**
  * Sends this phone's push token to the API, so it can tell the hiker about
- * badges and levels. Does nothing when signed out, when notifications aren't
+ * stamps and levels. Does nothing when signed out, when notifications aren't
  * allowed, or when it already did it for this user since the app started.
  *
  * Throws when it couldn't (offline, the API refused): it's tried again the

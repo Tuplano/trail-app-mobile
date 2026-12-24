@@ -1,74 +1,90 @@
 import { formatCount } from '@/features/history/hike-summary';
 
-/** The level card, as in the design: "Level 7", "2,340 / 3,000 XP", the bar, "660 XP to level 8". */
-export type LevelProgress = {
-  title: string;
-  xpLabel: string;
-  /** How full the bar is, 0 to 1, within the current level. */
-  fraction: number;
+/** How many footprints a level is walked in. */
+export const FOOTPRINTS = 10;
+
+/** The level as the screens show it: "Gala", "level 9", footprints, what's left. */
+export type LevelView = {
+  heading: string;
+  level: string;
+  /** How many of the footprints are walked, 0 to 10. */
+  walked: number;
   toGo: string;
+  /** The next level's title, when that level brings a new one. */
+  nextTitle: string | null;
+  /** All of it in one sentence, for screen readers. */
+  label: string;
 };
 
 /**
- * The level card's words and bar from the server's numbers: "Level 7 ·
- * Trailblazer" as in the design, once the server sends a title. The bar
- * fills from where this level started to where the next one starts. Levels
- * have no top now; a null next level (an older server) shows a full bar.
+ * The level from the server's numbers. A footprint counts only once it is
+ * walked in full, so all ten never show while there is still xp to go.
+ * Levels have no top now; a null next level (an older server) is all walked.
  */
-export function levelProgress(stats: {
+export function levelView(stats: {
   xp: number;
   level: number;
   title?: string | null;
+  nextTitle?: string;
   levelMinXp: number;
   nextLevelMinXp: number | null;
-}): LevelProgress {
+}): LevelView {
   const { xp, level, levelMinXp, nextLevelMinXp } = stats;
-  const title = stats.title ? `Level ${level} · ${stats.title}` : `Level ${level}`;
-  if (nextLevelMinXp === null) {
-    return { title, xpLabel: `${formatCount(xp)} XP`, fraction: 1, toGo: 'Top level reached' };
-  }
-  const span = nextLevelMinXp - levelMinXp;
+  const heading = stats.title ?? `Level ${level}`;
+  const span = nextLevelMinXp === null ? 0 : nextLevelMinXp - levelMinXp;
   const fraction = span > 0 ? Math.min(1, Math.max(0, (xp - levelMinXp) / span)) : 1;
+  const walked = Math.floor(fraction * FOOTPRINTS + 1e-9);
+  const toGo =
+    nextLevelMinXp === null
+      ? `${formatCount(xp)} XP`
+      : `${formatCount(Math.max(0, nextLevelMinXp - xp))} XP to level ${level + 1}`;
+  const nextTitle = stats.nextTitle ?? null;
   return {
-    title,
-    xpLabel: `${formatCount(xp)} / ${formatCount(nextLevelMinXp)} XP`,
-    fraction,
-    toGo: `${formatCount(Math.max(0, nextLevelMinXp - xp))} XP to level ${level + 1}`,
+    heading,
+    level: `level ${level}`,
+    walked,
+    toGo,
+    nextTitle,
+    label: `${stats.title ? `${heading}, level ${level}` : heading}. ${toGo}${
+      nextTitle ? `, ${nextTitle}` : ''
+    }.`,
   };
 }
 
-/** What a badge needs from it to show its progress. */
-type BadgeProgress = {
-  type: string;
-  threshold: number | null;
-  progress: number | null;
-  unlockedAt: string | null;
+/** "4 of 26", beside the Stamps heading. */
+export function stampCountLabel(badges: readonly { unlockedAt: string | null }[]): string {
+  return `${badges.filter((badge) => badge.unlockedAt).length} of ${badges.length}`;
+}
+
+export type StampGrid = {
+  earned: { columns: number; size: number };
+  unearned: { columns: number; size: number };
 };
 
+export const GRID_GAP = 12;
+
 /**
- * The small progress line under a locked badge, as in the design ("3/5",
- * "25/100"): kilometers for distance, meters for climbing, otherwise a count
- * (hikes, weeks); from 10,000 up in thousands ("11.6k/20k") to fit the cell.
- * Nothing once it's unlocked, or for a peak (no count).
+ * How many stamps go in a row, and how wide each is, in `width` of room. Two
+ * earned and three not yet on a phone, more on a tablet. Words drawn in a
+ * stamp don't grow with the phone's font size, so with large fonts the
+ * stamps get bigger instead.
  */
-export function badgeProgressLabel(badge: BadgeProgress): string {
-  if (badge.unlockedAt || badge.threshold === null || badge.progress === null) return '';
-  const done = Math.min(badge.progress, badge.threshold);
-  if (badge.type === 'total_distance') {
-    return `${short(Math.floor(done / 1000))}/${short(badge.threshold / 1000)}`;
-  }
-  return `${short(Math.floor(done))}/${short(badge.threshold)}`;
-}
-
-/** Big numbers shortened to fit under a badge: 4,210 stays, 11,621 → "11.6k", 20,000 → "20k". */
-function short(n: number): string {
-  if (n < 10_000) return formatCount(n);
-  return `${(Math.floor(n / 100) / 10).toString()}k`;
-}
-
-/** "6 of 12", beside the Badges heading. */
-export function badgeCountLabel(badges: readonly { unlockedAt: string | null }[]): string {
-  return `${badges.filter((badge) => badge.unlockedAt).length} of ${badges.length}`;
+export function stampGrid(width: number, fontScale: number): StampGrid {
+  const large = fontScale > 1.3;
+  const column = (columns: number, max: number) => ({
+    columns,
+    size: Math.max(0, Math.min(max, Math.floor((width - GRID_GAP * (columns - 1)) / columns))),
+  });
+  return {
+    earned: column(
+      Math.max(fontScale >= 1.6 ? 1 : 2, Math.floor(width / (large ? 280 : 210))),
+      large ? 280 : 210,
+    ),
+    unearned: column(
+      Math.max(large ? 2 : 3, Math.floor(width / (large ? 180 : 130))),
+      large ? 180 : 130,
+    ),
+  };
 }
 
 /** The design's three profile stats: HIKES, KM, CLIMB · M. */

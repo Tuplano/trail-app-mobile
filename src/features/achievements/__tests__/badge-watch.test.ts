@@ -24,7 +24,7 @@ jest.mock('@/api/query-client', () => ({ queryClient: { invalidateQueries: jest.
 const FIRST_STEPS = {
   id: '01a1c960-0000-7000-8000-000000000001',
   type: 'achievement_unlocked',
-  title: 'Badge unlocked: First Steps',
+  title: 'New stamp: First Steps',
   body: 'Finish your first hike.',
   data: { code: 'hikes_1', hikeId: 'hike-1' },
   readAt: null,

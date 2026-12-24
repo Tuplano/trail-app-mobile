@@ -3,7 +3,7 @@ import { badgeNewsFromPush, bonusXpLabel, unreadBadgeNews } from '../badge-news'
 const badge = (id: string, code: string, createdAt: string, readAt: string | null = null) => ({
   id,
   type: 'achievement_unlocked',
-  title: `Badge unlocked: ${code}`,
+  title: `New stamp: ${code}`,
   body: `About ${code}`,
   data: { code, hikeId: 'h1' },
   readAt,
@@ -22,21 +22,17 @@ describe('unreadBadgeNews', () => {
         notificationId: 'n1',
         kind: 'badge',
         code: 'hikes_1',
-        title: 'Badge unlocked: hikes_1',
+        title: 'New stamp: hikes_1',
         body: 'About hikes_1',
-        rank: null,
         step: 0,
-        prestige: 0,
       },
       {
         notificationId: 'n2',
         kind: 'badge',
         code: 'distance_10km',
-        title: 'Badge unlocked: distance_10km',
+        title: 'New stamp: distance_10km',
         body: 'About distance_10km',
-        rank: null,
         step: 0,
-        prestige: 0,
       },
     ]);
   });
@@ -61,16 +57,16 @@ describe('unreadBadgeNews', () => {
     const rank = {
       id: 'n3',
       type: 'rank_up',
-      title: 'Climb: Gold',
+      title: "You've climbed as high as Everest",
       body: '8,849 m climbed over all your hikes.',
-      data: { track: 'climb', step: 3, rank: 'gold', prestige: 0, hikeId: 'h1' },
+      data: { track: 'climb', step: 3, hikeId: 'h1' },
       readAt: null,
       createdAt: '2026-11-11T06:00:00Z',
     };
     const news = unreadBadgeNews([badge('n1', 'climb_500m', '2026-11-11T06:00:01Z'), rank]);
-    expect(news.map((n) => [n.kind, n.code, n.rank, n.step])).toEqual([
-      ['rank', 'climb', 'gold', 3],
-      ['badge', 'climb_500m', null, 0],
+    expect(news.map((n) => [n.kind, n.code, n.step])).toEqual([
+      ['rank', 'climb', 3],
+      ['badge', 'climb_500m', 0],
     ]);
   });
 
@@ -79,9 +75,9 @@ describe('unreadBadgeNews', () => {
     const rank = {
       id: '01a2-0001',
       type: 'rank_up',
-      title: 'Distance: Gold',
+      title: "You've walked as far as Baler",
       body: '150 km walked over all your hikes.',
-      data: { track: 'distance', step: 3, rank: 'gold', prestige: 0 },
+      data: { track: 'distance', step: 3, },
       readAt: null,
       createdAt: at,
     };
@@ -106,7 +102,7 @@ describe('badgeNewsFromPush', () => {
   it('reads the badge from a badge push', () => {
     expect(
       badgeNewsFromPush({
-        title: 'Badge unlocked: Century',
+        title: 'New stamp: 100 km in all',
         body: 'Hike 100 km in total.',
         data: { type: 'achievement_unlocked', notificationId: 'n1', code: 'distance_100km' },
       }),
@@ -114,26 +110,23 @@ describe('badgeNewsFromPush', () => {
       notificationId: 'n1',
       kind: 'badge',
       code: 'distance_100km',
-      title: 'Badge unlocked: Century',
+      title: 'New stamp: 100 km in all',
       body: 'Hike 100 km in total.',
-      rank: null,
       step: 0,
-      prestige: 0,
     });
   });
 
   it('reads a new rank from a rank push', () => {
     expect(
       badgeNewsFromPush({
-        title: 'Distance: Prestige II',
+        title: "You've walked 6,000 km",
         body: '6,000 km walked over all your hikes.',
         data: {
           type: 'rank_up',
           notificationId: 'n2',
           track: 'distance',
           step: 11,
-          rank: 'mythic',
-          prestige: 2,
+         
           hikeId: 'h1',
         },
       }),
@@ -141,11 +134,9 @@ describe('badgeNewsFromPush', () => {
       notificationId: 'n2',
       kind: 'rank',
       code: 'distance',
-      title: 'Distance: Prestige II',
+      title: "You've walked 6,000 km",
       body: '6,000 km walked over all your hikes.',
-      rank: 'mythic',
       step: 11,
-      prestige: 2,
     });
   });
 

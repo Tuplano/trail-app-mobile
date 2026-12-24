@@ -177,7 +177,7 @@ export function readGpxForImport(raw: string, now: number = Date.now()): Importa
     if (point.recordedAt === undefined) {
       throw new GpxError(
         'no-times',
-        "This track has no times, so it can't be checked or count for badges.",
+        "This track has no times, so it can't be checked or count for stamps.",
       );
     }
     const previous = timed.at(-1);

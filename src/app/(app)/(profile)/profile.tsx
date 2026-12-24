@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 
 import { errorMessage } from '@/api/errors';
 import { queryClient } from '@/api/query-client';
@@ -16,11 +16,11 @@ import {
   useMyBadges,
   useMyStats,
 } from '@/features/achievements/achievements-api';
-import { levelProgress, profileStats } from '@/features/achievements/achievements-format';
-import { BadgeGrid } from '@/features/achievements/badge-grid';
-import { LevelCard } from '@/features/achievements/level-card';
-import { MY_PROGRESS_KEY, useMyProgress } from '@/features/achievements/progress-api';
-import { TrackMedalRow } from '@/features/achievements/track-medal-row';
+import { levelView, profileStats } from '@/features/achievements/achievements-format';
+import { LevelBlock } from '@/features/achievements/level-block';
+import { NewestStamps } from '@/features/achievements/newest-stamps';
+import { badgeStamp, sortStamps, type StampItem } from '@/features/achievements/stamp-format';
+import { StampSheet } from '@/features/achievements/stamp-sheet';
 import { useProfile } from '@/features/people/people-api';
 import { useOfflineAreasStore } from '@/features/offline-maps/offline-areas-store';
 import { followerLabel } from '@/features/people/people-cache';
@@ -28,7 +28,10 @@ import { ProfileCounts } from '@/features/people/profile-counts';
 import { ProfileHeader } from '@/features/people/profile-header';
 import { useRefreshMe } from '@/features/profile/profile-api';
 import { ProfileLinks } from '@/features/profile/profile-links';
+import { useUnits } from '@/features/settings/settings-store';
 import { useColors } from '@/theme/use-colors';
+
+const PAGE_PADDING = 24;
 
 export default function ProfileScreen() {
   // The saved copy, so the profile shows offline. useRefreshMe updates it.
@@ -38,18 +41,16 @@ export default function ProfileScreen() {
   const counts = useProfile(user?.id);
   const stats = useMyStats();
   const badges = useMyBadges();
-  const progress = useMyProgress();
+  const units = useUnits();
+  const { width } = useWindowDimensions();
+  const [open, setOpen] = useState<StampItem | null>(null);
 
-  // The server updates xp, ranks and badges a little after a hike uploads: look
+  // The server updates xp and stamps a little after a hike uploads: look
   // again whenever the tab comes into view, if the last look is old.
   useFocusEffect(
     useCallback(() => {
       void queryClient.refetchQueries({ queryKey: MY_STATS_KEY, stale: true });
       void queryClient.refetchQueries({ queryKey: MY_BADGES_KEY, stale: true });
-      void queryClient.refetchQueries({
-        queryKey: MY_PROGRESS_KEY,
-        stale: true,
-      });
       // For the Offline maps row's "2 regions".
       useOfflineAreasStore
         .getState()
@@ -66,7 +67,7 @@ export default function ProfileScreen() {
       <MyProfileHeader user={user} followers={counts.data?.followerCount} />
       {stats.data ? (
         <>
-          <LevelCard progress={levelProgress(stats.data)} />
+          <LevelBlock view={levelView(stats.data)} />
           <StatRow>
             {profileStats(stats.data).map((stat) => (
               <StatBox key={stat.label} label={stat.label} value={stat.value} />
@@ -75,7 +76,7 @@ export default function ProfileScreen() {
         </>
       ) : stats.isError ? (
         <Text variant="small" color="muted2">
-          Your level and badges show when you’re back online.
+          Your level and stamps show when you’re back online.
         </Text>
       ) : null}
       {counts.data ? (
@@ -86,16 +87,21 @@ export default function ProfileScreen() {
           following={counts.data.followingCount}
         />
       ) : null}
-      {progress.data && progress.data.tracks.length > 0 ? (
-        <TrackMedalRow tracks={progress.data.tracks} />
+      {badges.data && badges.data.length > 0 ? (
+        <NewestStamps
+          items={sortStamps(badges.data.map((badge) => badgeStamp(badge, units))).earned}
+          width={width - PAGE_PADDING * 2}
+          onPress={setOpen}
+          onSeeAll={() => router.push('/achievements')}
+        />
       ) : null}
-      {badges.data && badges.data.length > 0 ? <BadgeGrid badges={badges.data} /> : null}
       <ProfileLinks />
       {refresh.error ? (
         <Text variant="small" color="muted2">
           Showing your saved profile. {errorMessage(refresh.error)}
         </Text>
       ) : null}
+      {open ? <StampSheet item={open} onClose={() => setOpen(null)} /> : null}
     </Screen>
   );
 }
@@ -149,7 +155,7 @@ function MyProfileHeader({ user, followers }: { user: User; followers: number | 
 const styles = StyleSheet.create({
   page: {
     paddingTop: 24,
-    paddingHorizontal: 24,
+    paddingHorizontal: PAGE_PADDING,
     paddingBottom: 32,
     gap: 20,
   },

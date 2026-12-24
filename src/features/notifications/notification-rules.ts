@@ -38,7 +38,7 @@ const PROFILE_NEWS = new Set(['achievement_unlocked', 'level_up', 'rank_up']);
  * `{ type, notificationId, level }` for a new level. Returns null for
  * anything else (an older or newer kind the app doesn't know).
  *
- * Both kinds open Profile, where the level card and badges are. The badge
+ * Both kinds open Profile, where the level and stamps are. The badge
  * unlock screen (task #44) will open in its place for a badge.
  */
 export function notificationTarget(

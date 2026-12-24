@@ -17,15 +17,15 @@ type BadgeNewsState = {
   dismissBanner: () => void;
   /** A badge push was tapped: open its pop-up straight away. */
   openFromPush: (news: BadgeNews) => void;
-  /** Close or View badges: the next waiting unlock (if any) shows as a banner. */
+  /** Close or View stamps: the next waiting unlock (if any) shows as a banner. */
   close: () => void;
-  /** Signed out: forget everything (the next person has their own badges). */
+  /** Signed out: forget everything (the next person has their own stamps). */
   reset: () => void;
 };
 
 /**
  * The design's badge celebration, one unlock at a time: a banner at the top
- * ("Badge unlocked: Century · Your hike synced. Tap to see it."), which
+ * ("New stamp: Saw the sunrise · Your hike synced. Tap to see it."), which
  * opens the pop-up. Unlocks found together (a first hike can earn several)
  * follow one after another.
  */

@@ -62,8 +62,8 @@ The four tabs are Record, History, Feed and Profile.
 | [New post](../src/app/new-post/%5BhikeId%5D.tsx) | Photos, caption and who can see it. |
 | [Feed](../src/app/%28app%29/feed.tsx) | Posts from you and people you follow, likes and comments. Delete your own posts and comments, and any comment under your post. Report or block from the "⋯" on someone else's post or comment. The Nearby tab says coming soon. |
 | [Find people](../src/app/search.tsx), [their profile](../src/app/users/%5Bid%5D/index.tsx), [followers](../src/app/users/%5Bid%5D/followers.tsx), [following](../src/app/users/%5Bid%5D/following.tsx) | Search, follow and browse. Report or block someone from their profile. |
-| [Profile](../src/app/%28app%29/%28profile%29/profile.tsx) and [edit profile](../src/app/%28app%29/%28profile%29/edit-profile.tsx) | Level, totals, ranks, badges, name and username. |
-| [Achievements](../src/app/%28app%29/%28profile%29/achievements/index.tsx) and [one track](../src/app/%28app%29/%28profile%29/achievements/%5Btrack%5D.tsx) | Ranks, badges and recent unlocks. |
+| [Profile](../src/app/%28app%29/%28profile%29/profile.tsx) and [edit profile](../src/app/%28app%29/%28profile%29/edit-profile.tsx) | Level, totals, newest stamps, name and username. |
+| [Achievements](../src/app/%28app%29/%28profile%29/achievements/index.tsx) and [one track](../src/app/%28app%29/%28profile%29/achievements/%5Btrack%5D.tsx) | Level, stamps, how far you have come in distance and climb, counts and recent unlocks. One track lists its stops. |
 | [Offline maps](../src/app/%28app%29/%28profile%29/offline-maps.tsx) and [new region](../src/app/%28app%29/%28profile%29/offline-map-new.tsx) | Download map areas and delete them. |
 | [Privacy zones](../src/app/privacy-zones.tsx) | Circles where your route is hidden from others. |
 | [Settings](../src/app/%28app%29/%28profile%29/settings.tsx) and [delete account](../src/app/%28app%29/%28profile%29/delete-account.tsx) | Units, theme, photos on Wi-Fi, battery, Google, sign out, deletion. |
@@ -80,7 +80,7 @@ Take a made-up hike called "Sunrise ridge walk".
 5. **Pause and resume.** Pause stops GPS. The elapsed clock keeps counting pauses. Distance and moving time come from the points.
 6. **Finish.** GPS stops and the panel asks for a name. "Save hike" queues it in the outbox. "Discard" deletes the hike at once, with no second question, in the same way as [deleting a saved hike](#delete-a-hike). If the app closes before either, the hike is queued without a name when the app opens again.
 7. **Upload.** [uploadHike](../src/sync/upload-hike.ts) creates the hike on the server under the same ID, asks how far the server already got, sends the rest 500 points at a time and then tells it to finish. If the server lists missing ranges, those are sent and finish is repeated. Every step is safe to repeat.
-8. **Processing.** The API runs the same rules on the points, using a height map where it covers the hike, and works out XP and badges.
+8. **Processing.** The API runs the same rules on the points, using a height map where it covers the hike, and works out XP and stamps.
 9. **Final numbers.** The app [asks for them](../src/sync/server-stats.ts), saves distance, moving time and climb over its own estimate, and the hike screen says "Final stats from the server". The elevation chart still comes from the phone's points, see [F18](FIXES.md#f18-elevation-chart-and-stats).
 10. **Share.** New post takes up to four photos, a caption and Public, Followers or Only me. Followers is preselected. The [post is saved and queued](../src/db/posts.ts) on the phone first. It [uploads](../src/sync/upload-post.ts) after its hike, and its photos wait for Wi-Fi unless you turn that off. Followers need no approval, so "Followers" means anyone who follows you.
 
@@ -90,7 +90,7 @@ A hike can also come from a [GPX file](../src/features/gpx/import-gpx.ts): up to
 
 ### Delete a hike
 
-"Delete hike" on the hike screen asks once, then removes the hike, its points, its post and their files from the phone, also without signal. What waited to upload for it leaves the outbox. The deletion is [saved and queued](../src/db/hike-deletions.ts) in the same step, and the server hears of it in the next sync run. Until then others may still see a shared hike. XP and badges are worked out again by the server a little later. The server hides the hike at once and erases it after 30 days, except for an empty record. This is covered by tests but not checked on a phone, see [F05](FIXES.md#f05-deleting-a-hike) for that and for two known limits.
+"Delete hike" on the hike screen asks once, then removes the hike, its points, its post and their files from the phone, also without signal. What waited to upload for it leaves the outbox. The deletion is [saved and queued](../src/db/hike-deletions.ts) in the same step, and the server hears of it in the next sync run. Until then others may still see a shared hike. XP and stamps are worked out again by the server a little later. The server hides the hike at once and erases it after 30 days, except for an empty record. This is covered by tests but not checked on a phone, see [F05](FIXES.md#f05-deleting-a-hike) for that and for two known limits.
 
 ### Take a share back
 
@@ -112,7 +112,7 @@ The "⋯" on someone else's post, comment or profile opens a sheet with both. A 
 | MapLibre storage | Downloaded regions and the cache of map tiles you have viewed. |
 | Server | Accounts, hikes and their points, posts, photos, comments, likes, follows, blocks, reports, privacy zones and achievements. A report keeps a copy of the reported words for up to a year. |
 
-Feed, profile numbers, badges and privacy zones are held in memory only. They are fetched again after a restart.
+Feed, profile numbers, stamps and privacy zones are held in memory only. They are fetched again after a restart.
 
 ## Offline
 

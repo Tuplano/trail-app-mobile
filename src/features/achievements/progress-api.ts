@@ -17,7 +17,7 @@ export const trackLadderKey = (code: string) => ['me-progress', 'track', code] a
 export const hikeRewardsKey = (hikeId: string) => ['hike-rewards', hikeId] as const;
 
 /**
- * Your level, rank on every track and latest unlocks. Worked out on the
+ * Your level, where you are on every track and latest unlocks. Worked out on the
  * server a little after a hike uploads, so screens ask again on focus.
  */
 export function useMyProgress() {
@@ -31,7 +31,7 @@ export function useMyProgress() {
   });
 }
 
-/** One track's whole ladder: every named step, and one past where you are. */
+/** One track's stops: every named one, and one past where you are. */
 export function useTrackLadder(code: string) {
   return useQuery({
     queryKey: trackLadderKey(code),

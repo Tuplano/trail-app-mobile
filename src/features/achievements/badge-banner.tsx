@@ -5,22 +5,22 @@ import { Text } from '@/components/ui/text';
 import { fonts } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
-import type { BadgeNews, NewsDisplay } from './badge-news';
-import { BadgeEmblem, Medal } from './medal';
+import type { BadgeNews } from './badge-news';
+import { Stamp } from './stamp';
+import type { StampItem } from './stamp-format';
 
 /**
  * The design's unlock banner across the top, styled like a phone
- * notification: the badge's or new rank's emblem, "BAKAS · now",
- * "Badge unlocked: Century" (or "Distance: Gold") and "Your hike synced.
- * Tap to see it."
+ * notification: the small stamp, "BAKAS · now", "New stamp: Saw the sunrise"
+ * (or "You've walked as far as Sagada") and "Your hike synced. Tap to see it."
  */
 export function BadgeBanner({
   news,
-  display,
+  stamp,
   onPress,
 }: {
   news: BadgeNews;
-  display: NewsDisplay;
+  stamp: StampItem;
   onPress: () => void;
 }) {
   const colors = useColors();
@@ -31,7 +31,7 @@ export function BadgeBanner({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${news.title}. Your hike synced.`}
-      accessibilityHint={news.kind === 'rank' ? 'Opens the rank' : 'Opens the badge'}
+      accessibilityHint="Opens the stamp"
       accessibilityLiveRegion="polite"
       style={({ pressed }) => [
         styles.banner,
@@ -41,11 +41,15 @@ export function BadgeBanner({
           borderColor: colors.line3,
         },
       ]}>
-      {news.kind === 'rank' ? (
-        <Medal rank={news.rank} icon={display.icon} size={40} />
-      ) : (
-        <BadgeEmblem unlocked icon={display.icon} size={40} />
-      )}
+      <Stamp
+        kind={stamp.kind}
+        code={stamp.code}
+        name={stamp.name}
+        trail={stamp.trail}
+        earned
+        size={44}
+        paper={colors.raised}
+      />
       <View style={styles.text}>
         <View style={styles.meta}>
           <Text variant="label" color="muted2">
@@ -55,7 +59,7 @@ export function BadgeBanner({
             now
           </Text>
         </View>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text style={styles.title} numberOfLines={2}>
           {news.title}
         </Text>
         <Text variant="small" color="muted" numberOfLines={1}>

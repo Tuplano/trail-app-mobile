@@ -1,19 +1,4 @@
-import { medals } from '@/theme/tokens';
-
-import {
-  formatMetric,
-  medalMaterial,
-  romanNumeral,
-  stepTitle,
-  trackProgress,
-} from '../progress-format';
-
-const step = (name: string, threshold: number, xp = 0, title: string | null = null) => ({
-  name,
-  title,
-  threshold,
-  xp,
-});
+import { formatMetric, stepName, trackSentence } from '../progress-format';
 
 describe('formatMetric', () => {
   it('reads distance in km, with a decimal while short', () => {
@@ -29,8 +14,8 @@ describe('formatMetric', () => {
     expect(formatMetric('hikes', 15, 'metric')).toBe('15 hikes');
     expect(formatMetric('active_weeks', 1, 'metric')).toBe('1 week');
     expect(formatMetric('active_weeks', 250, 'metric')).toBe('250 weeks');
-    expect(formatMetric('cells', 1, 'metric')).toBe('1 square');
-    expect(formatMetric('cells', 1200, 'metric')).toBe('1,200 squares');
+    expect(formatMetric('cells', 1, 'metric')).toBe('1 new place');
+    expect(formatMetric('cells', 1200, 'metric')).toBe('1,200 new places');
     expect(formatMetric('summits', 1, 'metric')).toBe('1 peak');
     expect(formatMetric('summits', 35, 'metric')).toBe('35 peaks');
   });
@@ -43,103 +28,74 @@ describe('formatMetric', () => {
   });
 });
 
-describe('stepTitle', () => {
-  it("adds a step's own title", () => {
-    expect(stepTitle(step('Gold', 8_849, 100, 'Everest'))).toBe('Gold · Everest');
-    expect(stepTitle(step('Silver', 2_500))).toBe('Silver');
+describe('stepName', () => {
+  it('is the place a stop is named after, in either unit', () => {
+    const step = { title: 'Sagada', threshold: 278_000 };
+    expect(stepName('distance', step, 'metric')).toBe('Sagada');
+    expect(stepName('distance', step, 'imperial')).toBe('Sagada');
+  });
+
+  it("is the number in the hiker's units when it has no name", () => {
+    const step = { title: null, threshold: 4_820_000 };
+    expect(stepName('distance', step, 'metric')).toBe('4,820 km');
+    expect(stepName('distance', step, 'imperial')).toBe('2,995 mi');
+    expect(stepName('hikes', { title: null, threshold: 1 }, 'metric')).toBe('1 hike');
   });
 });
 
-describe('trackProgress', () => {
-  it('fills the bar from the step reached to the next', () => {
-    expect(
-      trackProgress({
-        metric: 'distance',
-        value: 63_007,
-        current: step('Silver', 50_000),
-        next: step('Gold', 150_000, 100),
-      }, 'metric'),
-    ).toEqual({
-      rank: 'Silver',
-      fraction: 13_007 / 100_000,
-      amount: '63 / 150 km',
-      toGo: '87 km to Gold',
-      reward: '+100 XP',
-    });
+describe('trackSentence', () => {
+  const at = (title: string | null, threshold: number) => ({ title, threshold });
+  const climb = (value: number, current: ReturnType<typeof at> | null, next: ReturnType<typeof at>) =>
+    trackSentence({ metric: 'climb', value, current, next }, 'metric');
+
+  it('measures distance from Manila to the next place', () => {
+    const track = {
+      metric: 'distance' as const,
+      value: 186_000,
+      current: at('Baler', 145_000),
+      next: at('Sagada', 278_000),
+    };
+    expect(trackSentence(track, 'metric')).toBe(
+      '92 km until you’ve walked from Manila to Sagada',
+    );
+    expect(trackSentence(track, 'imperial')).toBe(
+      '58 mi until you’ve walked from Manila to Sagada',
+    );
   });
 
-  it('converts the way to the next step in imperial, still rounding in the honest direction', () => {
+  it('speaks of the number past the last place, and before any', () => {
     expect(
-      trackProgress(
-        {
-          metric: 'distance',
-          value: 63_007,
-          current: step('Silver', 50_000),
-          next: step('Gold', 150_000, 100),
-        },
-        'imperial',
+      trackSentence(
+        { metric: 'distance', value: 0, current: null, next: at(null, 4_820_000) },
+        'metric',
       ),
-    ).toMatchObject({
-      // 39.2 of 93.2 mi done (both down); 54.05 mi left (up).
-      amount: '39 / 93 mi',
-      toGo: '55 mi to Gold',
-    });
+    ).toBe('4,820 km until you’ve walked 4,820 km');
+    expect(climb(0, null, at('Taal', 311))).toBe('311 m until you’ve climbed as high as Taal');
   });
 
-  it('starts from nothing before the first rank', () => {
-    expect(
-      trackProgress({
-        metric: 'hikes',
-        value: 0,
-        current: null,
-        next: step('Bronze', 1, 25),
-      }, 'metric'),
-    ).toMatchObject({
-      rank: 'No rank yet',
-      fraction: 0,
-      amount: '0 / 1 hike',
-      toGo: '1 hike to Bronze',
-    });
+  it('never says a climb is done before it is', () => {
+    expect(climb(310.4, null, at('Taal', 311))).toBe('1 m until you’ve climbed as high as Taal');
   });
 
-  it('names a prestige step, and keeps the bar in bounds', () => {
-    expect(
-      trackProgress({
-        metric: 'active_weeks',
-        value: 400,
-        current: step('Prestige II', 350, 500),
-        next: step('Prestige III', 400, 500),
-      }, 'metric'),
-    ).toMatchObject({
-      rank: 'Prestige II',
-      fraction: 1,
-      toGo: '0 weeks to Prestige III',
-    });
+  it('says you are higher than a mountain once past it', () => {
+    const next = at('Apo 5 times', 14_770);
+    expect(climb(9_240, at('Everest', 8_849), next)).toBe('You’ve climbed higher than Everest');
+    expect(climb(8_849, at('Everest', 8_849), next)).toBe('You’ve climbed as high as Everest');
   });
-});
 
-describe('romanNumeral', () => {
   it.each([
-    [1, 'I'],
-    [4, 'IV'],
-    [9, 'IX'],
-    [14, 'XIV'],
-    [40, 'XL'],
-  ])('%i is %s', (n, letters) => {
-    expect(romanNumeral(n)).toBe(letters);
+    ['Apo 5 times', 'Apo 5 times over'],
+    ['Top of the stratosphere', 'to the top of the stratosphere'],
+    ['Where shooting stars burn', 'to where shooting stars burn'],
+    ['Edge of space', 'to the edge of space'],
+    ['Low orbit', 'to low orbit'],
+  ])('reads %s as a sentence', (title, phrase) => {
+    expect(climb(0, null, at(title, 100))).toBe(`100 m until you’ve climbed ${phrase}`);
   });
 
-  it('falls back to digits outside the numerals', () => {
-    expect(romanNumeral(0)).toBe('0');
-    expect(romanNumeral(4000)).toBe('4000');
-  });
-});
-
-describe('medalMaterial', () => {
-  it("gives each rank its finish, and nothing for no rank or one the app doesn't know", () => {
-    expect(medalMaterial('gold')).toBe(medals.gold);
-    expect(medalMaterial('mythic')).toBe(medals.mythic);
-    expect(medalMaterial(null)).toBeNull();
-    expect(medalMaterial('obsidian')).toBeNull();
+  it('counts what is left for the other tracks', () => {
+    expect(
+      trackSentence({ metric: 'hikes', value: 21, current: null, next: at(null, 30) }, 'metric'),
+    ).toBe('9 hikes to go');
   });
 });

@@ -30,7 +30,7 @@ Notifications.setNotificationHandler({
   },
 });
 
-/** A badge, rank or level just came in: Profile's level card, ranks and badges are out of date. */
+/** A badge, track stop or level just came in: Profile's level and stamps are out of date. */
 function refreshProfileNews() {
   void queryClient.invalidateQueries({ queryKey: MY_STATS_KEY });
   void queryClient.invalidateQueries({ queryKey: MY_BADGES_KEY });

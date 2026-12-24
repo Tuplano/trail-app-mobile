@@ -38,14 +38,14 @@ export function deleteHikeMessage(facts: DeleteHikeFacts): string {
 
 /**
  * "May", because the server works everything out again without the hike, and
- * another hike may then earn the same badge.
+ * another hike may then earn the same stamp.
  */
 function rewardsLine(rewards: DeleteHikeFacts['rewards']): string {
   const earned = [
     ...(rewards && rewards.xp > 0 ? [`${formatCount(rewards.xp)} XP`] : []),
     ...(rewards?.unlocks ?? []).slice(0, MAX_NAMED).map((unlock) => unlock.name),
   ];
-  if (earned.length === 0) return 'Your XP and badges are worked out again without it.';
+  if (earned.length === 0) return 'Your XP and stamps are worked out again without it.';
   const more = (rewards?.unlocks.length ?? 0) - MAX_NAMED;
   if (more > 0) earned.push(`${more} more`);
   const last = earned.pop();

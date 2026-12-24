@@ -249,7 +249,7 @@ export interface paths {
         };
         /**
          * Every badge, unlocked or not
-         * @description For a badges grid: each badge with unlockedAt (null while locked) and progress towards its threshold. Grouped by type, easiest first.
+         * @description For a grid of stamps: each badge with unlockedAt (null while locked), progress towards its threshold, and the trail shape of the hike that earned it. Grouped by type, easiest first.
          */
         get: operations["MyAchievementsController_list"];
         put?: never;
@@ -268,8 +268,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Your level, every rank track, and your latest unlocks
-         * @description Each track (distance, climb, hikes, weeks) has named ranks, Bronze to Mythic, then Prestige steps with no end: `next` always exists. Worked out on the server from your counted hikes.
+         * Your level, every track, and your latest unlocks
+         * @description Each track (distance, climb, hikes, weeks and more) has steps with no end: `next` always exists. The first distance and climb steps are named after places and heights; the rest are read as their number. Worked out on the server from your counted hikes.
          */
         get: operations["MyAchievementsController_progress"];
         put?: never;
@@ -289,7 +289,7 @@ export interface paths {
         };
         /**
          * One track's ladder
-         * @description Every named step, plus each step reached and the next one, with when and on which hike each was reached.
+         * @description Every named step, plus each step reached and the next one, with when and on which hike each was reached and that route as a shape.
          */
         get: operations["MyAchievementsController_ladder"];
         put?: never;
@@ -328,7 +328,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Someone's level and rank on each track
+         * Someone's level and step on each track
          * @description Totals only, so nothing here shows where they went.
          */
         get: operations["UserAchievementsController_progressOf"];
@@ -1187,8 +1187,10 @@ export interface components {
             highestAltitudeM: number;
             xp: number;
             level: number;
-            /** @description The level's title, e.g. 'Trailblazer' for levels 5 to 9 */
+            /** @description The level's title, e.g. 'Gala' for levels 5 to 9 */
             title: string | null;
+            /** @description The next level's title, only when it is a new one */
+            nextTitle?: string;
             /** @description The xp at which the current level started */
             levelMinXp: number;
             /** @description The xp needed for the next level (levels have no top) */
@@ -1226,6 +1228,8 @@ export interface components {
                 hikeId: string | null;
                 /** @description How far along, in the threshold's unit; null for 'peak'. Can pass the threshold. */
                 progress: number | null;
+                /** @description The shape of that hike's route, to draw: up to 60 [x, y] points in a 0 to 100 box, north up, proportions kept. It holds no coordinates, place or scale. Null when there is no hike or route to draw. */
+                trail: number[][] | null;
             }[];
         };
         MyProgressDto: {
@@ -1251,20 +1255,20 @@ export interface components {
                 namedSteps: number;
                 /** @description The highest step reached; null before the first */
                 current: {
-                    /** @description 1 is Bronze; steps go on for ever */
+                    /** @description 1 is the first; steps go on for ever */
                     step: number;
-                    /** @description The named rank; Mythic for every Prestige step */
                     rank: {
                         step: number;
-                        /** @description For picking the medal's material, e.g. 'gold' */
+                        /** @description A stable code for the step number */
                         code: string;
+                        /** @description The same as the step's name */
                         name: string;
                     } | null;
-                    /** @description 0 for a named rank, then 1, 2, 3... */
+                    /** @description 0 up to the last named step, then 1, 2, 3... past it */
                     prestige: number;
-                    /** @description 'Gold', or 'Prestige II' past the last rank */
+                    /** @description The title if there is one, else the target: '30 hikes' */
                     name: string;
-                    /** @description An extra name for this step, e.g. 'Everest' */
+                    /** @description The step's place name, e.g. 'Sagada' or 'Everest'; null when it is only a number */
                     title: string | null;
                     /** @description What it takes, in the track's unit */
                     threshold: number;
@@ -1273,20 +1277,20 @@ export interface components {
                 } | null;
                 /** @description The step to aim for; there always is one */
                 next: {
-                    /** @description 1 is Bronze; steps go on for ever */
+                    /** @description 1 is the first; steps go on for ever */
                     step: number;
-                    /** @description The named rank; Mythic for every Prestige step */
                     rank: {
                         step: number;
-                        /** @description For picking the medal's material, e.g. 'gold' */
+                        /** @description A stable code for the step number */
                         code: string;
+                        /** @description The same as the step's name */
                         name: string;
                     } | null;
-                    /** @description 0 for a named rank, then 1, 2, 3... */
+                    /** @description 0 up to the last named step, then 1, 2, 3... past it */
                     prestige: number;
-                    /** @description 'Gold', or 'Prestige II' past the last rank */
+                    /** @description The title if there is one, else the target: '30 hikes' */
                     name: string;
-                    /** @description An extra name for this step, e.g. 'Everest' */
+                    /** @description The step's place name, e.g. 'Sagada' or 'Everest'; null when it is only a number */
                     title: string | null;
                     /** @description What it takes, in the track's unit */
                     threshold: number;
@@ -1294,31 +1298,33 @@ export interface components {
                     xp: number;
                 };
             }[];
+            /** @description The next level's title, only when it is a new one */
+            nextTitle?: string;
             /** @description The latest steps and badges unlocked, newest first (up to 10) */
             recent: {
                 /** @enum {string} */
                 kind: "track_step" | "feat";
                 /** @description The track code for a step, the badge code for a feat */
                 code: string;
-                /** @description 'Distance: Gold', or the badge's name */
+                /** @description 'Distance: Sagada', or the badge's name */
                 name: string;
                 icon: string;
                 /** @description For a track step */
                 step: {
-                    /** @description 1 is Bronze; steps go on for ever */
+                    /** @description 1 is the first; steps go on for ever */
                     step: number;
-                    /** @description The named rank; Mythic for every Prestige step */
                     rank: {
                         step: number;
-                        /** @description For picking the medal's material, e.g. 'gold' */
+                        /** @description A stable code for the step number */
                         code: string;
+                        /** @description The same as the step's name */
                         name: string;
                     } | null;
-                    /** @description 0 for a named rank, then 1, 2, 3... */
+                    /** @description 0 up to the last named step, then 1, 2, 3... past it */
                     prestige: number;
-                    /** @description 'Gold', or 'Prestige II' past the last rank */
+                    /** @description The title if there is one, else the target: '30 hikes' */
                     name: string;
-                    /** @description An extra name for this step, e.g. 'Everest' */
+                    /** @description The step's place name, e.g. 'Sagada' or 'Everest'; null when it is only a number */
                     title: string | null;
                     /** @description What it takes, in the track's unit */
                     threshold: number;
@@ -1332,6 +1338,8 @@ export interface components {
                 unlockedAt: string;
                 /** Format: uuid */
                 hikeId: string | null;
+                /** @description The shape of that hike's route, to draw: up to 60 [x, y] points in a 0 to 100 box, north up, proportions kept. It holds no coordinates, place or scale. Null when there is no hike or route to draw. */
+                trail: number[][] | null;
             }[];
         };
         TrackLadderDto: {
@@ -1352,20 +1360,20 @@ export interface components {
                 namedSteps: number;
                 /** @description The highest step reached; null before the first */
                 current: {
-                    /** @description 1 is Bronze; steps go on for ever */
+                    /** @description 1 is the first; steps go on for ever */
                     step: number;
-                    /** @description The named rank; Mythic for every Prestige step */
                     rank: {
                         step: number;
-                        /** @description For picking the medal's material, e.g. 'gold' */
+                        /** @description A stable code for the step number */
                         code: string;
+                        /** @description The same as the step's name */
                         name: string;
                     } | null;
-                    /** @description 0 for a named rank, then 1, 2, 3... */
+                    /** @description 0 up to the last named step, then 1, 2, 3... past it */
                     prestige: number;
-                    /** @description 'Gold', or 'Prestige II' past the last rank */
+                    /** @description The title if there is one, else the target: '30 hikes' */
                     name: string;
-                    /** @description An extra name for this step, e.g. 'Everest' */
+                    /** @description The step's place name, e.g. 'Sagada' or 'Everest'; null when it is only a number */
                     title: string | null;
                     /** @description What it takes, in the track's unit */
                     threshold: number;
@@ -1374,20 +1382,20 @@ export interface components {
                 } | null;
                 /** @description The step to aim for; there always is one */
                 next: {
-                    /** @description 1 is Bronze; steps go on for ever */
+                    /** @description 1 is the first; steps go on for ever */
                     step: number;
-                    /** @description The named rank; Mythic for every Prestige step */
                     rank: {
                         step: number;
-                        /** @description For picking the medal's material, e.g. 'gold' */
+                        /** @description A stable code for the step number */
                         code: string;
+                        /** @description The same as the step's name */
                         name: string;
                     } | null;
-                    /** @description 0 for a named rank, then 1, 2, 3... */
+                    /** @description 0 up to the last named step, then 1, 2, 3... past it */
                     prestige: number;
-                    /** @description 'Gold', or 'Prestige II' past the last rank */
+                    /** @description The title if there is one, else the target: '30 hikes' */
                     name: string;
-                    /** @description An extra name for this step, e.g. 'Everest' */
+                    /** @description The step's place name, e.g. 'Sagada' or 'Everest'; null when it is only a number */
                     title: string | null;
                     /** @description What it takes, in the track's unit */
                     threshold: number;
@@ -1395,22 +1403,22 @@ export interface components {
                     xp: number;
                 };
             };
-            /** @description Every named step and Prestige I, or up to one past the step reached if that is further: the ladder has no top */
+            /** @description Every named step and one past them, or up to one past the step reached if that is further: the ladder has no top */
             steps: {
-                /** @description 1 is Bronze; steps go on for ever */
+                /** @description 1 is the first; steps go on for ever */
                 step: number;
-                /** @description The named rank; Mythic for every Prestige step */
                 rank: {
                     step: number;
-                    /** @description For picking the medal's material, e.g. 'gold' */
+                    /** @description A stable code for the step number */
                     code: string;
+                    /** @description The same as the step's name */
                     name: string;
                 } | null;
-                /** @description 0 for a named rank, then 1, 2, 3... */
+                /** @description 0 up to the last named step, then 1, 2, 3... past it */
                 prestige: number;
-                /** @description 'Gold', or 'Prestige II' past the last rank */
+                /** @description The title if there is one, else the target: '30 hikes' */
                 name: string;
-                /** @description An extra name for this step, e.g. 'Everest' */
+                /** @description The step's place name, e.g. 'Sagada' or 'Everest'; null when it is only a number */
                 title: string | null;
                 /** @description What it takes, in the track's unit */
                 threshold: number;
@@ -1420,6 +1428,8 @@ export interface components {
                 unlockedAt: string | null;
                 /** Format: uuid */
                 hikeId: string | null;
+                /** @description The shape of that hike's route, to draw: up to 60 [x, y] points in a 0 to 100 box, north up, proportions kept. It holds no coordinates, place or scale. Null when there is no hike or route to draw. */
+                trail: number[][] | null;
             }[];
         };
         UserAchievementsDto: {
@@ -1476,20 +1486,20 @@ export interface components {
                 namedSteps: number;
                 /** @description The highest step reached; null before the first */
                 current: {
-                    /** @description 1 is Bronze; steps go on for ever */
+                    /** @description 1 is the first; steps go on for ever */
                     step: number;
-                    /** @description The named rank; Mythic for every Prestige step */
                     rank: {
                         step: number;
-                        /** @description For picking the medal's material, e.g. 'gold' */
+                        /** @description A stable code for the step number */
                         code: string;
+                        /** @description The same as the step's name */
                         name: string;
                     } | null;
-                    /** @description 0 for a named rank, then 1, 2, 3... */
+                    /** @description 0 up to the last named step, then 1, 2, 3... past it */
                     prestige: number;
-                    /** @description 'Gold', or 'Prestige II' past the last rank */
+                    /** @description The title if there is one, else the target: '30 hikes' */
                     name: string;
-                    /** @description An extra name for this step, e.g. 'Everest' */
+                    /** @description The step's place name, e.g. 'Sagada' or 'Everest'; null when it is only a number */
                     title: string | null;
                     /** @description What it takes, in the track's unit */
                     threshold: number;
@@ -1498,20 +1508,20 @@ export interface components {
                 } | null;
                 /** @description The step to aim for; there always is one */
                 next: {
-                    /** @description 1 is Bronze; steps go on for ever */
+                    /** @description 1 is the first; steps go on for ever */
                     step: number;
-                    /** @description The named rank; Mythic for every Prestige step */
                     rank: {
                         step: number;
-                        /** @description For picking the medal's material, e.g. 'gold' */
+                        /** @description A stable code for the step number */
                         code: string;
+                        /** @description The same as the step's name */
                         name: string;
                     } | null;
-                    /** @description 0 for a named rank, then 1, 2, 3... */
+                    /** @description 0 up to the last named step, then 1, 2, 3... past it */
                     prestige: number;
-                    /** @description 'Gold', or 'Prestige II' past the last rank */
+                    /** @description The title if there is one, else the target: '30 hikes' */
                     name: string;
-                    /** @description An extra name for this step, e.g. 'Everest' */
+                    /** @description The step's place name, e.g. 'Sagada' or 'Everest'; null when it is only a number */
                     title: string | null;
                     /** @description What it takes, in the track's unit */
                     threshold: number;
@@ -1526,7 +1536,7 @@ export interface components {
             events: {
                 /** @enum {string} */
                 kind: "effort" | "active_week" | "rank_up" | "feat" | "explore" | "summit" | "summit_repeat";
-                /** @description e.g. 'Walking and climbing', 'Summit: Mount Pulag', 'Distance: Gold' */
+                /** @description e.g. 'Walking and climbing', 'Summit: Mount Pulag', 'Distance: Sagada' */
                 label: string;
                 xp: number;
             }[];
@@ -1536,25 +1546,25 @@ export interface components {
                 kind: "track_step" | "feat";
                 /** @description The track code for a step, the badge code for a feat */
                 code: string;
-                /** @description 'Distance: Gold', or the badge's name */
+                /** @description 'Distance: Sagada', or the badge's name */
                 name: string;
                 icon: string;
                 /** @description For a track step */
                 step: {
-                    /** @description 1 is Bronze; steps go on for ever */
+                    /** @description 1 is the first; steps go on for ever */
                     step: number;
-                    /** @description The named rank; Mythic for every Prestige step */
                     rank: {
                         step: number;
-                        /** @description For picking the medal's material, e.g. 'gold' */
+                        /** @description A stable code for the step number */
                         code: string;
+                        /** @description The same as the step's name */
                         name: string;
                     } | null;
-                    /** @description 0 for a named rank, then 1, 2, 3... */
+                    /** @description 0 up to the last named step, then 1, 2, 3... past it */
                     prestige: number;
-                    /** @description 'Gold', or 'Prestige II' past the last rank */
+                    /** @description The title if there is one, else the target: '30 hikes' */
                     name: string;
-                    /** @description An extra name for this step, e.g. 'Everest' */
+                    /** @description The step's place name, e.g. 'Sagada' or 'Everest'; null when it is only a number */
                     title: string | null;
                     /** @description What it takes, in the track's unit */
                     threshold: number;
@@ -1568,6 +1578,8 @@ export interface components {
                 unlockedAt: string;
                 /** Format: uuid */
                 hikeId: string | null;
+                /** @description The shape of that hike's route, to draw: up to 60 [x, y] points in a 0 to 100 box, north up, proportions kept. It holds no coordinates, place or scale. Null when there is no hike or route to draw. */
+                trail: number[][] | null;
             }[];
         };
         NotificationListDto: {

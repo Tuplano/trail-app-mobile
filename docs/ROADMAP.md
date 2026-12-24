@@ -73,7 +73,7 @@ Each of these needs a decision before any work. None is planned.
 - **Offline feed cache.** Decide how much to keep on the phone, and whose posts may be stored.
 - **A page per offline region.** Decide what it shows that the list does not.
 - **Nearby feed.** The tab says coming soon and the API has no such feed. Decide what "nearby" means without exposing where people live.
-- **New badge kinds.** Decide which ones reward something safe to chase.
+- **New stamp kinds.** Decide which ones reward something safe to chase.
 - **Disconnect Google.** Decide what happens to an account with no password.
 - **Username for new Google users.** Decide whether to ask at first sign-in instead of making one from the email.
 - **Notifications for follows, likes and comments.** Decide which are on by default.

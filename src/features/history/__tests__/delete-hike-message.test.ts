@@ -28,29 +28,29 @@ describe('deleteHikeMessage', () => {
   });
 
   it.each([
-    [undefined, 'Your XP and badges are worked out again without it.'],
-    [{ xp: 0, unlocks: [] }, 'Your XP and badges are worked out again without it.'],
+    [undefined, 'Your XP and stamps are worked out again without it.'],
+    [{ xp: 0, unlocks: [] }, 'Your XP and stamps are worked out again without it.'],
     [{ xp: 1186, unlocks: [] }, 'It earned 1,186 XP. You may lose them.'],
-    [{ xp: 0, unlocks: names('Sunrise Hiker') }, 'It earned Sunrise Hiker. You may lose it.'],
+    [{ xp: 0, unlocks: names('Saw the sunrise') }, 'It earned Saw the sunrise. You may lose it.'],
     [
-      { xp: 186, unlocks: names('Sunrise Hiker') },
-      'It earned 186 XP and Sunrise Hiker. You may lose them.',
+      { xp: 186, unlocks: names('Saw the sunrise') },
+      'It earned 186 XP and Saw the sunrise. You may lose them.',
     ],
     [
-      { xp: 186, unlocks: names('Sunrise Hiker', 'Distance: Gold') },
-      'It earned 186 XP, Sunrise Hiker and Distance: Gold. You may lose them.',
+      { xp: 186, unlocks: names('Saw the sunrise', 'Distance: Sagada') },
+      'It earned 186 XP, Saw the sunrise and Distance: Sagada. You may lose them.',
     ],
     [
-      { xp: 186, unlocks: names('Sunrise Hiker', 'Distance: Gold', 'Century', 'First Steps') },
-      'It earned 186 XP, Sunrise Hiker, Distance: Gold and 2 more. You may lose them.',
+      { xp: 186, unlocks: names('Saw the sunrise', 'Distance: Sagada', '15 km in one hike', 'After dark') },
+      'It earned 186 XP, Saw the sunrise, Distance: Sagada and 2 more. You may lose them.',
     ],
   ])('says what %j means for an uploaded hike', (rewards, line) => {
     expect(message({ rewards })).toBe(`${BASE} ${line}`);
   });
 
   it('says the post goes too, and offline that others may still see it', () => {
-    const rewards = { xp: 186, unlocks: names('Sunrise Hiker') };
-    const online = `${BASE} Its post is deleted too, with the photos, likes and comments. It earned 186 XP and Sunrise Hiker. You may lose them.`;
+    const rewards = { xp: 186, unlocks: names('Saw the sunrise') };
+    const online = `${BASE} Its post is deleted too, with the photos, likes and comments. It earned 186 XP and Saw the sunrise. You may lose them.`;
     expect(message({ ...onFeed, rewards })).toBe(online);
     expect(message({ ...onFeed, rewards, online: null })).toBe(online);
     expect(message({ ...onFeed, rewards, online: false })).toBe(
@@ -63,7 +63,7 @@ describe('deleteHikeMessage', () => {
     expect(message({ ...onlyMe, online: false })).not.toMatch(/Others/);
     // Shared, but the post is still waiting on this phone.
     expect(message({ shared: true, hike: PUBLIC, online: false })).toBe(
-      `${BASE} Its post, which isn't uploaded yet, is deleted too. Your XP and badges are worked out again without it.`,
+      `${BASE} Its post, which isn't uploaded yet, is deleted too. Your XP and stamps are worked out again without it.`,
     );
   });
 });
