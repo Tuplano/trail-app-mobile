@@ -6,7 +6,7 @@ import {
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 
-import { MAP_STYLE_URLS } from '@/config/map';
+import { OFFLINE_STYLE_URL } from '@/config/map';
 
 import {
   type Bounds,
@@ -172,7 +172,7 @@ export const useOfflineAreasStore = create<OfflineAreasState>()((set, get) => {
       if (version) set({ currentVersion: version });
       const pack = await OfflineManager.createPack(
         {
-          mapStyle: MAP_STYLE_URLS.dark,
+          mapStyle: OFFLINE_STYLE_URL,
           bounds,
           minZoom: MIN_ZOOM,
           maxZoom: MAX_ZOOM,

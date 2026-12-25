@@ -26,7 +26,8 @@ export function SegmentRow<T extends string>({
 
   return (
     <View style={styles.row}>
-      <Text>{label}</Text>
+      {/* Gives way at large text sizes, so the choices stay on screen. */}
+      <Text style={styles.label}>{label}</Text>
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={label}
@@ -47,6 +48,8 @@ export function SegmentRow<T extends string>({
               disabled={disabled}
               accessibilityRole="radio"
               accessibilityState={{ selected, disabled }}
+              // With the track's padding, 44 high to the finger.
+              hitSlop={{ top: 3, bottom: 3 }}
               style={[styles.option, selected && { backgroundColor: colors.tint }]}>
               <Text variant="small" color={selected ? 'accentText' : 'muted'}>
                 {option.label}
@@ -66,18 +69,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
   },
+  label: {
+    flexShrink: 1,
+  },
   track: {
     width: 150,
     flexDirection: 'row',
     padding: 3,
-    borderRadius: 9,
+    borderRadius: 10,
   },
   trackWide: {
     width: 192,
   },
   option: {
     flex: 1,
-    height: 30,
+    minHeight: 38,
     borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',

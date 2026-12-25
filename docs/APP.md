@@ -74,7 +74,7 @@ The four tabs are Record, History, Feed and Profile.
 | [Hike](../src/app/%28app%29/%28history%29/hikes/%5Bid%5D.tsx) | Route, numbers, elevation chart, XP earned, share, GPX export, edit, and delete the post or the hike. Tap the map to play the hike. |
 | [Replay](../src/app/replay/%5BhikeId%5D.tsx) | A hike played back in 30 seconds over 3D mountains, or on a simple map. See [replay a hike](#replay-a-hike). |
 | [New post](../src/app/new-post/%5BhikeId%5D.tsx) | Photos, caption and who can see it. |
-| [Feed](../src/app/%28app%29/feed.tsx) | Posts from you and people you follow, likes and comments. Tap a post's route picture to play the hike. Delete your own posts and comments, and any comment under your post. Report or block from the "⋯" on someone else's post or comment. The Nearby tab says coming soon. |
+| [Feed](../src/app/%28app%29/feed.tsx) | Posts from you and people you follow, likes and comments. Tap a post's route picture to play the hike. Delete your own posts and comments, and any comment under your post. Report or block from the "⋯" on someone else's post or comment. Tap a photo to see it full screen; an iPhone can pinch to zoom. |
 | [Find people](../src/app/search.tsx), [their profile](../src/app/users/%5Bid%5D/index.tsx), [followers](../src/app/users/%5Bid%5D/followers.tsx), [following](../src/app/users/%5Bid%5D/following.tsx) | Search, follow and browse. Report or block someone from their profile. |
 | [Profile](../src/app/%28app%29/%28profile%29/profile.tsx) and [edit profile](../src/app/%28app%29/%28profile%29/edit-profile.tsx) | Level, totals, newest stamps, name and username. |
 | [Achievements](../src/app/%28app%29/%28profile%29/achievements/index.tsx) and [one track](../src/app/%28app%29/%28profile%29/achievements/%5Btrack%5D.tsx) | Level, stamps, how far you have come in distance and climb, counts and recent unlocks. One track lists its stops. |
@@ -155,7 +155,7 @@ Feed, profile numbers, stamps and privacy zones are held in memory only. They ar
 | GPX import and export | Downloading a map region (Android only), place search |
 | Settings | Deleting the account |
 
-The map draws without signal only where you downloaded a region or recently viewed tiles. Recording works without any map. An iPhone cannot download regions yet, because the limit of 4 requests at a time that OpenFreeMap asks for is [set on Android only](../plugins/with-map-requests.js). Regions use the dark style, so the hike map stays dark even in the light theme, and the track and dots on it keep the dark colors. A region holds zoom levels 6 to 14, up to 3,000 tiles or 50 MB, and all regions together up to 2 GB. See [offline-area.ts](../src/features/offline-maps/offline-area.ts).
+The map draws without signal only where you downloaded a region or recently viewed tiles. Recording works without any map. An iPhone cannot download regions yet, because the limit of 4 requests at a time that OpenFreeMap asks for is [set on Android only](../plugins/with-map-requests.js). Regions are downloaded for the dark style, so the hike map stays dark even in the light theme, and the track and dots on it keep the dark colors. A region holds zoom levels 6 to 14, up to 3,000 tiles or 50 MB, and all regions together up to 2 GB. See [offline-area.ts](../src/features/offline-maps/offline-area.ts).
 
 ## Sync and retry
 

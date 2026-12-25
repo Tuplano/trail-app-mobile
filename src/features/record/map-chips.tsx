@@ -47,6 +47,7 @@ export function MapChips({
       <Pressable
         onPress={onShowStats}
         accessibilityRole="button"
+        hitSlop={4}
         style={({ pressed }) => [
           styles.toggle,
           {
@@ -84,7 +85,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 12,
     right: 14,
-    height: 36,
+    // 44 high to the finger with the hitSlop.
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

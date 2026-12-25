@@ -69,15 +69,23 @@ export function AreaRow({
             onPress={action === 'Resume' ? onResume : onUpdate}
             disabled={!online}
             accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.pill,
-              { borderColor: online ? colors.accent : colors.line },
-              pressed && { backgroundColor: colors.tint },
-            ]}>
-            <DownloadSimple size={14} color={online ? colors.accentText : colors.muted3} />
-            <Text style={[styles.pillText, { color: online ? colors.accentText : colors.muted3 }]}>
-              {online ? action : 'Needs signal'}
-            </Text>
+            // 44 high to the finger around a smaller pill, so a near miss
+            // doesn't open the region's options instead.
+            style={styles.pillTarget}>
+            {({ pressed }) => (
+              <View
+                style={[
+                  styles.pill,
+                  { borderColor: online ? colors.accent : colors.line },
+                  pressed && { backgroundColor: colors.tint },
+                ]}>
+                <DownloadSimple size={14} color={online ? colors.accentText : colors.muted3} />
+                <Text
+                  style={[styles.pillText, { color: online ? colors.accentText : colors.muted3 }]}>
+                  {online ? action : 'Needs signal'}
+                </Text>
+              </View>
+            )}
           </Pressable>
         ) : area.complete ? (
           <CheckCircle size={20} color={colors.accentHi} />
@@ -128,11 +136,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 20,
   },
+  pillTarget: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 34,
+    minHeight: 34,
     paddingHorizontal: 12,
     borderRadius: 17,
     borderWidth: 1,

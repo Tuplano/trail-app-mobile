@@ -6,7 +6,7 @@ import {
   setWorkerUrl,
 } from 'maplibre-gl';
 
-import { MAP_STYLE_URLS } from '@/config/map';
+import { MAP_STYLES } from '@/config/map';
 import {
   HILL_LIGHT,
   LAND_COLORS,
@@ -72,7 +72,7 @@ export function startScene(options: SceneOptions): Scene {
   const overview = overviewOf(replay, view);
   const map = new MapLibreMap({
     container,
-    style: MAP_STYLE_URLS.dark,
+    style: MAP_STYLES.dark,
     ...jumpFor(cameraAt(replay, overview, 0, { turning })),
     maxPitch: 80,
     // The camera follows the hike by itself, and the app shows the credits.

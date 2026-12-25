@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/ui/text';
-import { FALLBACK_CENTER, FOLLOW_ZOOM, MAP_STYLE_URLS } from '@/config/map';
+import { FALLBACK_CENTER, FOLLOW_ZOOM, MAP_STYLES } from '@/config/map';
 import type { PathPoint } from '@/db/track-points';
 import { palettes, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
@@ -62,9 +62,9 @@ export function LiveTrackMap({
 }) {
   const colors = useColors();
   // Always the dark style, even in the light theme: offline regions are
-  // downloaded in that style (see offline-areas-store), so it's the one that
-  // still draws on a trail with no signal.
-  const mapStyle = MAP_STYLE_URLS.dark;
+  // downloaded for it (see offline-areas-store), so it's the one that still
+  // draws on a trail with no signal.
+  const mapStyle = MAP_STYLES.dark;
   const cameraRef = useRef<CameraRef>(null);
   const [following, setFollowing] = useState(true);
   // Camera moves made before the map has loaded are lost: it applies its

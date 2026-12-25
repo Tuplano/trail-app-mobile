@@ -84,7 +84,8 @@ Each of these needs a decision before any work. None is planned.
 - **Changed-since sync.** Decide how phones learn about server changes and deletions. See [F19](FIXES.md#f19-server-changes-after-sync).
 - **Offline feed cache.** Decide how much to keep on the phone, and whose posts may be stored.
 - **A page per offline region.** Decide what it shows that the list does not.
-- **Nearby feed.** The tab says coming soon and the API has no such feed. Decide what "nearby" means without exposing where people live.
+- **Nearby feed.** The design has a Nearby tab. The app leaves it out because the API has no such feed. Decide what "nearby" means without exposing where people live.
+- **Profile picture upload.** It needs an API endpoint first.
 - **New stamp kinds.** Decide which ones reward something safe to chase.
 - **Disconnect Google.** Decide what happens to an account with no password.
 - **Username for new Google users.** Decide whether to ask at first sign-in instead of making one from the email.

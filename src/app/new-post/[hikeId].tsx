@@ -85,6 +85,7 @@ export default function NewPostScreen() {
           disabled={!ready || busy}
           accessibilityRole="button"
           accessibilityState={{ disabled: !ready || busy, busy }}
+          hitSlop={5}
           style={({ pressed }) => [
             styles.postButton,
             { borderColor: colors.accent, backgroundColor: pressed ? colors.tint : 'transparent' },
@@ -167,7 +168,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 40,
+    // Room for Post's hitSlop (Android cuts it off at the row's edge)
+    // without moving the page.
+    minHeight: 44,
+    marginVertical: -2,
   },
   cancel: {
     height: 40,
@@ -184,7 +188,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   postButton: {
-    height: 34,
+    minHeight: 34,
     minWidth: 64,
     paddingHorizontal: 16,
     borderRadius: 17,

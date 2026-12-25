@@ -112,7 +112,7 @@ export function HikeListItem({ hike }: { hike: HistoryHike }) {
         <Stat Icon={TrendUp} value={`${gain} ${climbUnit(units)}`} />
       </View>
 
-      <View style={styles.bottom}>
+      <View style={[styles.bottom, sync.canRetry && styles.bottomWithRetry]}>
         <Text variant="label" color={sync.problem ? 'err' : 'muted2'} style={styles.note}>
           {sync.note}
         </Text>
@@ -123,15 +123,23 @@ export function HikeListItem({ hike }: { hike: HistoryHike }) {
             accessibilityRole="button"
             accessibilityLabel={`Retry uploading ${title}`}
             accessibilityState={{ busy: retrying }}
-            style={({ pressed }) => [
-              styles.retry,
-              { borderColor: colors.accent, backgroundColor: pressed ? colors.tint : 'transparent' },
-              retrying && styles.busy,
-            ]}>
-            <ArrowClockwise size={13} color={colors.accentText} />
-            <Text variant="label" color="accentText">
-              Retry
-            </Text>
+            style={styles.retryTarget}>
+            {({ pressed }) => (
+              <View
+                style={[
+                  styles.retry,
+                  {
+                    borderColor: colors.accent,
+                    backgroundColor: pressed ? colors.tint : 'transparent',
+                  },
+                  retrying && styles.busy,
+                ]}>
+                <ArrowClockwise size={13} color={colors.accentText} />
+                <Text variant="label" color="accentText">
+                  Retry
+                </Text>
+              </View>
+            )}
           </Pressable>
         )}
       </View>
@@ -203,14 +211,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
+  // The row is as tall as Retry's tap area and reaches into the card's gap
+  // and padding, so the card hardly grows. (hitSlop wouldn't do: Android cuts
+  // it off at the row's edge, and a near miss opens the hike.)
+  bottomWithRetry: {
+    marginVertical: -6,
+  },
   note: {
     flexShrink: 1,
+  },
+  retryTarget: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   retry: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 30,
+    minHeight: 32,
     paddingHorizontal: 12,
     borderRadius: 15,
     borderWidth: 1,

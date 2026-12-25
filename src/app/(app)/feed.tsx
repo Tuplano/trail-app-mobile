@@ -21,7 +21,6 @@ import { FEED_QUERY_KEY, useFeed } from '@/features/feed/feed-api';
 import { feedPosts, type FeedPost, unsentNotInFeed } from '@/features/feed/feed-cache';
 import { FeedPostCard } from '@/features/feed/feed-post-card';
 import { feedStats, unsentPostNote } from '@/features/feed/feed-format';
-import { type FeedTab, FeedTabs } from '@/features/feed/feed-tabs';
 import { PostCard } from '@/features/feed/post-card';
 import { useUnsentPosts } from '@/features/feed/use-unsent-posts';
 import { hikeTitle } from '@/features/history/hike-summary';
@@ -39,11 +38,11 @@ type Row = { kind: 'unsent'; post: UnsentPost } | { kind: 'post'; post: FeedPost
  * newest first, loading more near the bottom. Your posts not uploaded yet
  * sit on top, marked "Queued". Like with the heart; the speech bubble opens
  * the comments; a name opens that hiker's profile, and the magnifier finds
- * people to follow. Nearby comes later (the API has no nearby feed yet).
+ * people to follow. The design also has a Nearby tab; it comes back when the
+ * API has a nearby feed.
  */
 export default function FeedScreen() {
   const colors = useColors();
-  const [tab, setTab] = useState<FeedTab>('following');
   const [commentsFor, setCommentsFor] = useState<CommentsFor | null>(null);
   const [moderating, setModerating] = useState<ModerationTarget | null>(null);
   const feed = useFeed();
@@ -110,20 +109,17 @@ export default function FeedScreen() {
       <Text variant="title" style={styles.title}>
         Feed
       </Text>
-      <View style={styles.headerRight}>
-        <FeedTabs value={tab} onChange={setTab} />
-        {/* Not in the design, which has no way to find people: a round button like Profile's gear. */}
-        <Pressable
-          onPress={() => router.push('/search')}
-          accessibilityRole="button"
-          accessibilityLabel="Find people"
-          style={({ pressed }) => [
-            styles.searchButton,
-            { borderColor: colors.line, backgroundColor: pressed ? colors.hover : 'transparent' },
-          ]}>
-          <MagnifyingGlass size={19} color={colors.text} />
-        </Pressable>
-      </View>
+      {/* Not in the design, which has no way to find people: a round button like Profile's gear. */}
+      <Pressable
+        onPress={() => router.push('/search')}
+        accessibilityRole="button"
+        accessibilityLabel="Find people"
+        style={({ pressed }) => [
+          styles.searchButton,
+          { borderColor: colors.line, backgroundColor: pressed ? colors.hover : 'transparent' },
+        ]}>
+        <MagnifyingGlass size={19} color={colors.text} />
+      </Pressable>
     </View>
   );
 
@@ -146,44 +142,34 @@ export default function FeedScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.bg }]}>
-      {tab === 'nearby' ? (
-        <View style={styles.flex}>
-          {header}
-          <Notice
-            title="Nearby is coming soon"
-            body="Public hikes from trails around you will show up here."
+      <FlatList
+        data={rows}
+        keyExtractor={(row) => `${row.kind}:${row.post.id}`}
+        renderItem={renderRow}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        ListFooterComponent={
+          feed.isFetchingNextPage ? (
+            <ActivityIndicator color={colors.accent} style={styles.spinner} />
+          ) : undefined
+        }
+        contentContainerStyle={styles.list}
+        // iPhone: lets the last post scroll clear of the floating tab bar.
+        contentInsetAdjustmentBehavior="automatic"
+        onEndReached={() => {
+          if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage();
+        }}
+        onEndReachedThreshold={0.6}
+        refreshControl={
+          <RefreshControl
+            refreshing={feed.isRefetching && !feed.isFetchingNextPage}
+            onRefresh={() => void feed.refetch()}
+            tintColor={colors.accent}
+            colors={[colors.accent]}
+            progressBackgroundColor={colors.surface}
           />
-        </View>
-      ) : (
-        <FlatList
-          data={rows}
-          keyExtractor={(row) => `${row.kind}:${row.post.id}`}
-          renderItem={renderRow}
-          ListHeaderComponent={header}
-          ListEmptyComponent={empty}
-          ListFooterComponent={
-            feed.isFetchingNextPage ? (
-              <ActivityIndicator color={colors.accent} style={styles.spinner} />
-            ) : undefined
-          }
-          contentContainerStyle={styles.list}
-          // iPhone: lets the last post scroll clear of the floating tab bar.
-          contentInsetAdjustmentBehavior="automatic"
-          onEndReached={() => {
-            if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage();
-          }}
-          onEndReachedThreshold={0.6}
-          refreshControl={
-            <RefreshControl
-              refreshing={feed.isRefetching && !feed.isFetchingNextPage}
-              onRefresh={() => void feed.refetch()}
-              tintColor={colors.accent}
-              colors={[colors.accent]}
-              progressBackgroundColor={colors.surface}
-            />
-          }
-        />
-      )}
+        }
+      />
       {commentsFor && <CommentsSheet post={commentsFor} onClose={() => setCommentsFor(null)} />}
       {moderating && (
         <ModerationSheet
@@ -211,11 +197,6 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingHorizontal: 22,
     paddingBottom: 4,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
   },
   searchButton: {
     width: 40,

@@ -15,7 +15,7 @@ import { DownloadSimple } from '@/components/ui/icons';
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
-import { FALLBACK_CENTER, MAP_STYLE_URLS } from '@/config/map';
+import { FALLBACK_CENTER, MAP_STYLES } from '@/config/map';
 import { MapSearch } from '@/features/map-search/map-search';
 import type { Place } from '@/features/map-search/place-search';
 import {
@@ -114,7 +114,7 @@ function NewRegion() {
           <MapView
             ref={mapRef}
             style={styles.map}
-            mapStyle={MAP_STYLE_URLS.dark}
+            mapStyle={MAP_STYLES.dark}
             compass={false}
             touchRotate={false}
             touchPitch={false}

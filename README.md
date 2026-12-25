@@ -132,3 +132,5 @@ Version 1.0.0, not released.
 ## License
 
 [LICENSE](LICENSE) holds the MIT text that came with the Expo project template, including the template's copyright notice for 650 Industries (Expo). It has not been changed to name this app's author.
+
+The dark map style is a changed copy of OpenFreeMap's, forked from OpenMapTiles Dark Matter, and keeps [its own license](src/config/openfreemap-dark.LICENSE.md).

@@ -11,7 +11,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { MapPin } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
-import { MAP_STYLE_URLS } from '@/config/map';
+import { MAP_STYLES } from '@/config/map';
 import { radius } from '@/theme/tokens';
 import { useColors, useScheme } from '@/theme/use-colors';
 
@@ -46,7 +46,7 @@ export function ZoneMap({
   overlay?: ReactNode;
 }) {
   const colors = useColors();
-  const mapStyle = MAP_STYLE_URLS[useScheme()];
+  const mapStyle = MAP_STYLES[useScheme()];
   // Only the first value counts: later moves go through cameraRef.
   const [startCenter] = useState(initialCenter);
 

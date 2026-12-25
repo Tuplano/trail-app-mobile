@@ -281,13 +281,13 @@ A long rest costs more, growing with the square of the fixes, from [collapseStop
 
 ## F17 Map legibility
 
-**P2 · Open.** The map is hard to read. The dark OpenFreeMap style is very faint in [screenshots](images/recording.png). The [hike map](../src/features/record/live-track-map.tsx) always uses it, even in the light theme, because offline regions are downloaded in that style. The track, the dots and the Recenter button now stay readable on it in the light theme, not checked on a phone. Not checked in sunlight.
+**P2 · Built, 25 Dec 2026. Not checked on a phone or in sunlight.** The map was hard to read: the dark OpenFreeMap style is very faint in [screenshots](images/recording.png), taken before this change. The [hike map](../src/features/record/live-track-map.tsx) always uses the dark style, even in the light theme, because offline regions are downloaded for it. The track, the dots and the Recenter button stay readable on it in the light theme, not checked on a phone.
 
 **Risk.** A hiker cannot see trails or roads around them outdoors.
 
-**Suggested change.** Try a lighter or higher-contrast style, and download offline regions in the same one.
+**Change.** The app draws its own [clearer copy](../src/config/dark-map.ts) of the dark style: lighter roads and names, visible water and woods, and dashed sand-coloured trails. It uses the same tiles, fonts and icons as the original, which is still what a region is downloaded with. [Tests](../src/config/__tests__/dark-map.test.ts) cover that and the contrast of trails, minor roads and place names.
 
-**Check.** Outdoors at midday, at normal brightness, pick out the nearest road and trail. It fails if they cannot be seen.
+**Check.** Outdoors at midday, at normal brightness, pick out the nearest road and trail. It fails if they cannot be seen. Also download a region, turn on airplane mode and confirm that it still draws with its names.
 
 [Roadmap milestone 3](ROADMAP.md#3-prove-it-on-a-real-phone).
 

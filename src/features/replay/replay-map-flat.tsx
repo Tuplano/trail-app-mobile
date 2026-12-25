@@ -8,7 +8,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { MAP_STYLE_URLS } from '@/config/map';
+import { MAP_STYLES } from '@/config/map';
 
 import type { PlayClock } from './play-clock';
 import { cameraAt, overviewOf, type View } from './replay-camera';
@@ -83,7 +83,7 @@ export function ReplayMapFlat({
   return (
     <MapView
       style={styles.map}
-      mapStyle={MAP_STYLE_URLS.dark}
+      mapStyle={MAP_STYLES.dark}
       compass={false}
       logo={false}
       // The replay shows the credits itself, with links.

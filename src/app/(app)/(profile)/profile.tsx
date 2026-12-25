@@ -145,8 +145,12 @@ function MyProfileHeader({ user, followers }: { user: User; followers: number | 
           <GearSix size={20} color={colors.text} />
         </Pressable>
       }>
-      <Text variant="label" color="muted3" numberOfLines={1}>
-        {user.email} · Joined {joined}
+      {/* A line each, so a long email doesn't cut off the date on a small phone. */}
+      <Text variant="label" color="muted3" numberOfLines={1} ellipsizeMode="middle">
+        {user.email}
+      </Text>
+      <Text variant="label" color="muted3">
+        Joined {joined}
       </Text>
     </ProfileHeader>
   );

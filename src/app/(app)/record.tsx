@@ -160,12 +160,19 @@ export default function RecordScreen() {
               />
             </View>
           ) : (
-            <View style={[styles.flex, styles.statsPage]}>
-              <View style={styles.statusRow}>
+            // Scrolls only when a tall card in the panel leaves too little
+            // room, or the numbers would run under it.
+            <ScrollView
+              style={styles.flex}
+              contentContainerStyle={styles.statsPage}
+              contentInsetAdjustmentBehavior="never"
+              alwaysBounceVertical={false}>
+              <View style={[styles.statusRow, styles.toggleRow]}>
                 <RecorderStatusLine status={status} />
                 <Pressable
                   onPress={() => setLayout('map')}
                   accessibilityRole="button"
+                  hitSlop={4}
                   style={({ pressed }) => [
                     styles.mapToggle,
                     {
@@ -185,7 +192,7 @@ export default function RecordScreen() {
               </View>
               <RecordStatsList stats={stats} />
               {map}
-            </View>
+            </ScrollView>
           )}
 
           {/*
@@ -330,6 +337,8 @@ const styles = StyleSheet.create({
     minHeight: 90,
   },
   statsPage: {
+    // Fills the page when everything fits, so the mini map takes what's left.
+    flexGrow: 1,
     gap: 14,
     paddingTop: 8,
     paddingHorizontal: 22,
@@ -341,8 +350,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
+  // Room for the toggle's hitSlop, which Android cuts off at the row's edge,
+  // without moving anything.
+  toggleRow: {
+    paddingVertical: 4,
+    marginVertical: -4,
+  },
   mapToggle: {
-    height: 34,
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

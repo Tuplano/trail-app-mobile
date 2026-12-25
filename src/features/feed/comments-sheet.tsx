@@ -15,13 +15,13 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { errorMessage, goneMessage, NO_SIGNAL_MESSAGE } from '@/api/errors';
+import { Avatar } from '@/components/ui/avatar';
 import { DotsThree, PaperPlaneRight, Trash, X } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
 import { sheetBottomPadding, useKeyboardOpen } from '@/components/ui/use-keyboard-open';
 import { uuidv7 } from '@/db/ids';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { ModerationPanel } from '@/features/moderation/moderation-sheet';
-import { initials } from '@/features/profile/validation';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
 import { fonts } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
@@ -176,6 +176,7 @@ export function CommentsSheet({
               onPress={onClose}
               accessibilityRole="button"
               accessibilityLabel="Close"
+              hitSlop={4}
               style={[styles.close, { backgroundColor: colors.surface }]}>
               <X size={16} color={colors.text} />
             </Pressable>
@@ -204,11 +205,7 @@ export function CommentsSheet({
             }
             renderItem={({ item }) => (
               <View style={styles.comment}>
-                <View style={[styles.avatar, { backgroundColor: colors.tint }]}>
-                  <Text style={[styles.initials, { color: colors.accentText }]}>
-                    {initials(item.author.displayName)}
-                  </Text>
-                </View>
+                <Avatar name={item.author.displayName} url={item.author.avatarUrl} size={32} />
                 <View style={styles.commentText}>
                   <View style={styles.commentMeta}>
                     <Text variant="small" style={styles.commentName}>
@@ -389,17 +386,6 @@ const styles = StyleSheet.create({
   comment: {
     flexDirection: 'row',
     gap: 10,
-  },
-  avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  initials: {
-    fontFamily: fonts.sans[600],
-    fontSize: 11,
   },
   commentText: {
     flex: 1,

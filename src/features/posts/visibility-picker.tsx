@@ -41,6 +41,8 @@ export function VisibilityPicker({
               disabled={disabled}
               accessibilityRole="radio"
               accessibilityState={{ selected, disabled }}
+              // With the track's padding, 44 high to the finger.
+              hitSlop={{ top: 3, bottom: 3 }}
               style={[styles.option, selected && { backgroundColor: colors.tint }]}>
               <Text variant="small" color={selected ? 'accentText' : 'muted'}>
                 {option.label}
@@ -68,7 +70,7 @@ const styles = StyleSheet.create({
   },
   option: {
     flex: 1,
-    height: 36,
+    minHeight: 38,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',

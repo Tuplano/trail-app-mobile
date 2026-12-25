@@ -44,7 +44,7 @@ Moss for actions, a warm sun above the trail. The tokens are in [tokens.ts](../s
 | Token | Dark | Light | Role |
 | --- | --- | --- | --- |
 | `bg` | `#0D120D` | `#F5F7EF` | Screen background |
-| `bgDeep` | `#080C08` | `#E8EFDF` | Defined, not used yet |
+| `bgDeep` | `#080C08` | `#E8EFDF` | Behind full-screen photos, which always use the dark one |
 | `sheet` | `#161E15` | `#FBFDF7` | Record panel, comments sheet, headers |
 | `surface` | `#192217` | `#FFFFFF` | Cards and fields |
 | `raised` | `#243020` | `#FFFFFF` | Map chips, unlock banner |
@@ -141,6 +141,10 @@ The ten footprints under the level title are the way through that level: each on
 
 Track stops are places and heights a hiker can picture: straight-line distance from Rizal Park (Km 0) from Cubao to Everest Base Camp, and climb from Taal to low orbit. Level titles are Filipino, from Baguhan to Alamat.
 
+### Map
+
+The dark map is our own copy of OpenFreeMap's "dark" style, made clearer: a green-black ground, blue water, darker green woods, pale roads and place names, and sand-coloured dashed trails that stand apart from the green track. These are a map's own colors, so they live in [dark-map.ts](../src/config/dark-map.ts), not in the theme. The light map is OpenFreeMap's "liberty", unchanged.
+
 ### Hike replay
 
 The replay is dark in both themes, like its map, and always uses the dark tokens. The Claude Design file does not have it.
@@ -174,7 +178,6 @@ Plain words, sentence case, and say what happens to the hiker's data. Real strin
 - "No signal. Saved on this phone; it uploads by itself once you are back online."
 - "The server didn't accept it · still saved on this phone"
 - "Local estimate · final stats arrive after sync"
-- "Nearby is coming soon"
 - "You've walked as far as Sagada"
 - "92 km until you’ve walked from Manila to Sagada"
 
