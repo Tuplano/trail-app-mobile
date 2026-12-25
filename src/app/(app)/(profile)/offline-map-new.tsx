@@ -6,9 +6,9 @@ import {
   UserLocation,
 } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { DownloadSimple } from '@/components/ui/icons';
@@ -20,7 +20,6 @@ import { MapSearch } from '@/features/map-search/map-search';
 import type { Place } from '@/features/map-search/place-search';
 import {
   type Bounds,
-  canDownloadMaps,
   checkArea,
   dataNote,
   downloadBlocker,
@@ -43,12 +42,6 @@ const FIT_PADDING = { top: 60, right: 30, bottom: 30, left: 30 };
  * shows only the list); laid out like the Record map with a panel below.
  */
 export default function NewOfflineMapScreen() {
-  // A link can open this screen where the list offers no way to it.
-  if (!canDownloadMaps(Platform.OS)) return <Redirect href="/offline-maps" />;
-  return <NewRegion />;
-}
-
-function NewRegion() {
   const colors = useColors();
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);

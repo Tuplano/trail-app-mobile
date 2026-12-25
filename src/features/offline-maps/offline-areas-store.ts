@@ -10,7 +10,6 @@ import { OFFLINE_STYLE_URL } from '@/config/map';
 
 import {
   type Bounds,
-  canDownloadMaps,
   MAX_BYTES,
   MAX_ZOOM,
   MIN_ZOOM,
@@ -61,16 +60,6 @@ function toArea(pack: OfflinePack, status: OfflinePackStatus | null): OfflineAre
     complete: status?.state === 'complete',
     downloading: status?.state === 'active',
   };
-}
-
-/**
- * The last guard: whatever the screens show, nothing downloads where the
- * request limit isn't enforced (see canDownloadMaps).
- */
-function requireDownloads(): void {
-  if (!canDownloadMaps(Platform.OS)) {
-    throw new Error("Map downloads aren't available on this phone");
-  }
 }
 
 type OfflineAreasState = {
@@ -147,7 +136,9 @@ export const useOfflineAreasStore = create<OfflineAreasState>()((set, get) => {
     load: async () => {
       // MapLibre's own cap (6,000 tiles on the whole phone) would stop a
       // second area; the 2 GB storage limit is checked by size instead.
-      OfflineManager.setTileCountLimit(200_000);
+      // Left alone on iPhone, whose downloads must run at MapLibre's default
+      // settings (see offline-area.ts). The cap is only for Mapbox's own tiles.
+      if (Platform.OS === 'android') OfflineManager.setTileCountLimit(200_000);
       const packs = await OfflineManager.getPacks();
       const areas = await Promise.all(
         packs.map(async (pack) => {
@@ -166,7 +157,6 @@ export const useOfflineAreasStore = create<OfflineAreasState>()((set, get) => {
     },
 
     download: async (name, bounds) => {
-      requireDownloads();
       set({ error: null });
       const version = await currentMapVersion();
       if (version) set({ currentVersion: version });
@@ -185,7 +175,6 @@ export const useOfflineAreasStore = create<OfflineAreasState>()((set, get) => {
     },
 
     resume: async (id) => {
-      requireDownloads();
       set({ error: null });
       const pack = await OfflineManager.getPack(id);
       await OfflineManager.addListener(id, onProgress, onError);
@@ -195,8 +184,6 @@ export const useOfflineAreasStore = create<OfflineAreasState>()((set, get) => {
     remove: (id) => forget(id),
 
     update: async (id) => {
-      // Before forget(), which would delete the area without replacing it.
-      requireDownloads();
       const area = get().areas.find((a) => a.id === id);
       if (!area) return;
       // A fresh download rather than MapLibre's in-place refresh: the new

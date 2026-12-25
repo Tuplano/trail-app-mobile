@@ -155,7 +155,7 @@ Feed, profile numbers, stamps and privacy zones are held in memory only. They ar
 | GPX import and export | Downloading a map region (Android only), place search |
 | Settings | Deleting the account |
 
-The map draws without signal only where you downloaded a region or recently viewed tiles. Recording works without any map. An iPhone cannot download regions yet, because the limit of 4 requests at a time that OpenFreeMap asks for is [set on Android only](../plugins/with-map-requests.js). Regions are downloaded for the dark style, so the hike map stays dark even in the light theme, and the track and dots on it keep the dark colors. A region holds zoom levels 6 to 14, up to 3,000 tiles or 50 MB, and all regions together up to 2 GB. See [offline-area.ts](../src/features/offline-maps/offline-area.ts).
+The map draws without signal only where you downloaded a region or recently viewed tiles. Recording works without any map. [OpenFreeMap's terms](https://openfreemap.org/tos) allow downloads with at most 4 requests at a time, which is [set on Android](../plugins/with-map-requests.js), or with MapLibre's own download at its default settings, which the iPhone uses. An iPhone pauses a download while the app is in the background. Downloading on an iPhone has not been tried yet. Regions are downloaded for the dark style, so the hike map stays dark even in the light theme, and the track and dots on it keep the dark colors. A region holds zoom levels 6 to 14, up to 3,000 tiles or 50 MB, and all regions together up to 2 GB. See [offline-area.ts](../src/features/offline-maps/offline-area.ts).
 
 ## Sync and retry
 

@@ -79,7 +79,6 @@ Android:
 
 Each of these needs a decision before any work. None is planned.
 
-- **Offline maps on iPhone.** Find a way to hold OpenFreeMap's limit of 4 requests there. See [F14](FIXES.md#f14-ios).
 - **Server height profile.** Decide whether the API returns heights for the chart. See [F18](FIXES.md#f18-elevation-chart-and-stats).
 - **Changed-since sync.** Decide how phones learn about server changes and deletions. See [F19](FIXES.md#f19-server-changes-after-sync).
 - **Offline feed cache.** Decide how much to keep on the phone, and whose posts may be stored.

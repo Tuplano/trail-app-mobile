@@ -1,12 +1,21 @@
-import { OfflineManager } from '@maplibre/maplibre-react-native';
+import {
+  OfflineManager,
+  type OfflinePack,
+  type OfflinePackStatus,
+} from '@maplibre/maplibre-react-native';
 import { Platform } from 'react-native';
 
+import { OFFLINE_STYLE_URL } from '@/config/map';
+
+import { MAX_BYTES, MAX_ZOOM, MIN_ZOOM } from '../offline-area';
 import { useOfflineAreasStore } from '../offline-areas-store';
 
 jest.mock('@maplibre/maplibre-react-native', () => ({
   OfflineManager: {
     createPack: jest.fn(),
     getPack: jest.fn(),
+    getPacks: jest.fn(),
+    setTileCountLimit: jest.fn(),
     deletePack: jest.fn(),
     addListener: jest.fn(),
     removeListener: jest.fn(),
@@ -16,15 +25,8 @@ jest.mock('@maplibre/maplibre-react-native', () => ({
 
 const manager = jest.mocked(OfflineManager);
 const area = {
-  id: 'a',
   name: 'Mt. Pulag',
   bounds: [120.8, 16.5, 121, 16.7] as [number, number, number, number],
-  downloadedAt: 0,
-  version: 'old',
-  percent: 100,
-  sizeBytes: 1000,
-  complete: true,
-  downloading: false,
 };
 
 describe('on iPhone', () => {
@@ -32,25 +34,54 @@ describe('on iPhone', () => {
   beforeEach(() => {
     Platform.OS = 'ios';
     jest.clearAllMocks();
-    useOfflineAreasStore.setState({ areas: [area] });
+    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('offline'));
+    useOfflineAreasStore.setState({ areas: [] });
   });
   afterAll(() => {
     Platform.OS = os;
+    jest.restoreAllMocks();
   });
 
-  it('refuses to start or resume a download', async () => {
-    const store = useOfflineAreasStore.getState();
-    await expect(store.download(area.name, area.bounds)).rejects.toThrow("aren't available");
-    await expect(store.resume(area.id)).rejects.toThrow("aren't available");
-    expect(manager.createPack).not.toHaveBeenCalled();
-    expect(manager.getPack).not.toHaveBeenCalled();
+  it('downloads an area, within the zoom levels the app keeps to', async () => {
+    manager.createPack.mockResolvedValue({
+      id: 'b',
+      bounds: area.bounds,
+      metadata: { name: area.name },
+    } as unknown as OfflinePack);
+    await useOfflineAreasStore.getState().download(area.name, area.bounds);
+    expect(manager.createPack.mock.calls[0][0]).toMatchObject({
+      mapStyle: OFFLINE_STYLE_URL,
+      bounds: area.bounds,
+      minZoom: MIN_ZOOM,
+      maxZoom: MAX_ZOOM,
+    });
+    expect(useOfflineAreasStore.getState().areas.map((a) => a.name)).toEqual(['Mt. Pulag']);
   });
 
-  it('refuses to update, without deleting the saved area first', async () => {
-    await expect(useOfflineAreasStore.getState().update(area.id)).rejects.toThrow(
-      "aren't available",
-    );
-    expect(manager.deletePack).not.toHaveBeenCalled();
-    expect(useOfflineAreasStore.getState().areas).toEqual([area]);
+  it("leaves MapLibre's download settings at their defaults, as OpenFreeMap asks", async () => {
+    manager.getPacks.mockResolvedValue([]);
+    await useOfflineAreasStore.getState().load();
+    expect(manager.setTileCountLimit).not.toHaveBeenCalled();
+  });
+
+  it('stops and removes a download that grows over 50 MB', async () => {
+    const pack = {
+      id: 'c',
+      bounds: area.bounds,
+      metadata: { name: 'Manila' },
+      pause: jest.fn(async () => {}),
+    } as unknown as OfflinePack;
+    manager.createPack.mockResolvedValue(pack);
+    await useOfflineAreasStore.getState().download('Manila', area.bounds);
+    const onProgress = manager.createPack.mock.calls[0][1];
+    onProgress(pack, {
+      state: 'active',
+      completedResourceSize: MAX_BYTES + 1,
+    } as OfflinePackStatus);
+    await new Promise((done) => setImmediate(done));
+    expect(pack.pause).toHaveBeenCalled();
+    expect(manager.deletePack).toHaveBeenCalledWith('c');
+    expect(useOfflineAreasStore.getState().areas).toEqual([]);
+    expect(useOfflineAreasStore.getState().error).toContain('over 50 MB');
   });
 });

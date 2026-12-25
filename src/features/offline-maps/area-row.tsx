@@ -19,7 +19,6 @@ export function AreaRow({
   area,
   outdated,
   online,
-  canDownload,
   onPress,
   onResume,
   onUpdate,
@@ -28,17 +27,15 @@ export function AreaRow({
   /** The map data moved on since it was downloaded (see isOutOfDate). */
   outdated: boolean;
   online: boolean;
-  /** False where downloading isn't possible: no Resume or Update button. */
-  canDownload: boolean;
   onPress: () => void;
   onResume: () => void;
   onUpdate: () => void;
 }) {
   const colors = useColors();
   const paused = !area.complete && !area.downloading;
-  const stale = canDownload && outdated && area.complete;
+  const stale = outdated && area.complete;
   const meta = stale ? 'Map updated · update before your hike' : areaMeta(area);
-  const action = !canDownload ? null : paused ? 'Resume' : stale ? 'Update' : null;
+  const action = paused ? 'Resume' : stale ? 'Update' : null;
 
   return (
     <Pressable

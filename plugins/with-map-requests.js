@@ -2,7 +2,8 @@
  * Expo config plugin: caps the map's tile requests at 4 at a time.
  *
  * Why: the map tiles come from OpenFreeMap, whose terms allow offline area
- * downloads only with at most 4 parallel requests (https://openfreemap.org/tos).
+ * downloads with at most 4 parallel requests, or with MapLibre Native's own
+ * offline download at its default settings (https://openfreemap.org/tos).
  * MapLibre on Android allows 20 per server and has no setting for it in
  * JavaScript, so this gives it an HTTP client whose dispatcher allows 4.
  * MapLibre still sends its own User-Agent (it names this app), as the terms ask.
@@ -12,12 +13,10 @@
  * visible to the app module, so they're looked up by name; if MapLibre ever
  * renames them, the app logs a warning and keeps MapLibre's default.
  *
- * iOS is not covered, so the app offers no offline downloads there (see
- * canDownloadMaps in src/features/offline-maps/offline-area.ts). MapLibre's
- * only simple setting on iOS is URLSession's HTTPMaximumConnectionsPerHost,
- * which counts connections, not requests. The tile server speaks HTTP/2,
- * which sends many requests over one connection, so it would not hold the
- * limit.
+ * iOS is not covered: there the app relies on the terms' second option and
+ * leaves MapLibre at its defaults. Its only simple setting on iOS is
+ * URLSession's HTTPMaximumConnectionsPerHost, which counts connections, not
+ * requests, so over the tile server's HTTP/2 it would not hold a limit of 4.
  */
 const { withMainApplication } = require('expo/config-plugins');
 

@@ -227,19 +227,19 @@ Working on it turned up a related problem, found by reading the API: the name fi
 
 ## F14 iOS
 
-**P1 · Partly done.** The iPhone now comes first. Set up: the bundle ID and URL scheme, the export-compliance answer and the Google sign-in plugin in [app.json](../app.json), the iOS Google client in [google.ts](../src/config/google.ts), a `simulator` profile in [eas.json](../eas.json), a warning on Record not to swipe the app away, and offline downloads hidden where they cannot be limited. The `development` profile builds on EAS and runs on an iPhone. That first run showed the floating tab bar covering the Start button on Record, now fixed. Problems with the keyboard, the System theme and back button titles are fixed in code, see [F24](#f24-keyboard-theme-and-small-screens).
+**P1 · Partly done.** The iPhone now comes first. Set up: the bundle ID and URL scheme, the export-compliance answer and the Google sign-in plugin in [app.json](../app.json), the iOS Google client in [google.ts](../src/config/google.ts), a `simulator` profile in [eas.json](../eas.json), and a warning on Record not to swipe the app away. The `development` profile builds on EAS and runs on an iPhone. That first run showed the floating tab bar covering the Start button on Record, now fixed. Problems with the keyboard, the System theme and back button titles are fixed in code, see [F24](#f24-keyboard-theme-and-small-screens).
 
 Still open:
 
 - No hike has been recorded on an iPhone with the screen locked, and the `preview` profile has not been built.
 - Google sign-in has not been tried on an iPhone.
-- Offline downloads are off, because the [tile request cap](../plugins/with-map-requests.js) is Android only.
+- Offline downloads are on since 25 Dec 2026, but no region has been downloaded on an iPhone or drawn there without signal.
 - The App Store will probably ask for Sign in with Apple, because the app offers Google sign-in.
 - The package name changed, so Android needs a new OAuth client in Google Cloud (package `com.tuplano.bakas` with the SHA-1 of each signing key) before Google sign-in works there again. It also installs as a separate app beside the old one.
 
 **Risk.** Recording on an iPhone could fail in ways nobody has seen, and Google sign-in fails on new Android builds until the new client exists.
 
-**Suggested change.** Record a real hike on the `preview` profile, fix what it turns up, then add the Android Google client, the request cap and Sign in with Apple.
+**Suggested change.** Record a real hike on the `preview` profile, fix what it turns up, then add the Android Google client and Sign in with Apple.
 
 **Check.** On an iPhone, sign in with Google, record with the screen locked for an hour, upload the hike and replay it. It fails if any step fails.
 
