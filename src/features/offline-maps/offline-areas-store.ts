@@ -3,11 +3,19 @@ import {
   type OfflinePack,
   type OfflinePackStatus,
 } from '@maplibre/maplibre-react-native';
+import { Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { MAP_STYLE_URLS } from '@/config/map';
 
-import { type Bounds, MAX_BYTES, MAX_ZOOM, MIN_ZOOM, tileVersion } from './offline-area';
+import {
+  type Bounds,
+  canDownloadMaps,
+  MAX_BYTES,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  tileVersion,
+} from './offline-area';
 
 /** A map area saved on the phone, as the Offline maps screen lists it. */
 export type OfflineArea = {
@@ -53,6 +61,16 @@ function toArea(pack: OfflinePack, status: OfflinePackStatus | null): OfflineAre
     complete: status?.state === 'complete',
     downloading: status?.state === 'active',
   };
+}
+
+/**
+ * The last guard: whatever the screens show, nothing downloads where the
+ * request limit isn't enforced (see canDownloadMaps).
+ */
+function requireDownloads(): void {
+  if (!canDownloadMaps(Platform.OS)) {
+    throw new Error("Map downloads aren't available on this phone");
+  }
 }
 
 type OfflineAreasState = {
@@ -148,6 +166,7 @@ export const useOfflineAreasStore = create<OfflineAreasState>()((set, get) => {
     },
 
     download: async (name, bounds) => {
+      requireDownloads();
       set({ error: null });
       const version = await currentMapVersion();
       if (version) set({ currentVersion: version });
@@ -166,6 +185,7 @@ export const useOfflineAreasStore = create<OfflineAreasState>()((set, get) => {
     },
 
     resume: async (id) => {
+      requireDownloads();
       set({ error: null });
       const pack = await OfflineManager.getPack(id);
       await OfflineManager.addListener(id, onProgress, onError);
@@ -175,6 +195,8 @@ export const useOfflineAreasStore = create<OfflineAreasState>()((set, get) => {
     remove: (id) => forget(id),
 
     update: async (id) => {
+      // Before forget(), which would delete the area without replacing it.
+      requireDownloads();
       const area = get().areas.find((a) => a.id === id);
       if (!area) return;
       // A fresh download rather than MapLibre's in-place refresh: the new

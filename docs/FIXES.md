@@ -199,7 +199,7 @@ Working on it turned up a related problem, found by reading the API: the name fi
 
 **Check.** It fails if the policy and the Copernicus credit cannot be reached from the installed app.
 
-[Roadmap milestone 5](ROADMAP.md#5-release-on-android). Mobile task 51.9.
+[Roadmap milestone 5](ROADMAP.md#5-release-on-iphone-then-android). Mobile task 51.9.
 
 ## F12 Push notifications
 
@@ -227,15 +227,23 @@ Working on it turned up a related problem, found by reading the API: the name fi
 
 ## F14 iOS
 
-**P2 · Open.** iOS is not set up. [app.json](../app.json) has no `ios.bundleIdentifier`, there is no iOS Google client, the [tile request cap](../plugins/with-map-requests.js) is Android only, and the app has never run on an iPhone. The release plan is Android first.
+**P1 · Partly done.** The iPhone now comes first. Set up: the bundle ID and URL scheme, the export-compliance answer and the Google sign-in plugin in [app.json](../app.json), the iOS Google client in [google.ts](../src/config/google.ts), a `simulator` profile in [eas.json](../eas.json), a warning on Record not to swipe the app away, and offline downloads hidden where they cannot be limited. The `development` profile builds on EAS and runs on an iPhone. That first run showed the floating tab bar covering the Start button on Record, now fixed.
 
-**Risk.** An iOS build would download offline regions without the request limit that OpenFreeMap's terms set, and could fail in ways nobody has seen.
+Still open:
 
-**Suggested change.** Decide after the Android release. Then add the identifier, the Google client and the request cap, and test on an iPhone.
+- No hike has been recorded on an iPhone with the screen locked, and the `preview` profile has not been built.
+- Google sign-in has not been tried on an iPhone.
+- Offline downloads are off, because the [tile request cap](../plugins/with-map-requests.js) is Android only.
+- The App Store will probably ask for Sign in with Apple, because the app offers Google sign-in.
+- The package name changed, so Android needs a new OAuth client in Google Cloud (package `com.tuplano.bakas` with the SHA-1 of each signing key) before Google sign-in works there again. It also installs as a separate app beside the old one.
 
-**Check.** Record, lock the screen and download a region on an iPhone. It fails if any step fails.
+**Risk.** Recording on an iPhone could fail in ways nobody has seen, and Google sign-in fails on new Android builds until the new client exists.
 
-[Roadmap later ideas](ROADMAP.md#later-ideas).
+**Suggested change.** Record a real hike on the `preview` profile, fix what it turns up, then add the Android Google client, the request cap and Sign in with Apple.
+
+**Check.** On an iPhone, sign in with Google, record with the screen locked for an hour, upload the hike and replay it. It fails if any step fails.
+
+[Roadmap milestone 3](ROADMAP.md#3-prove-it-on-a-real-phone) and [milestone 5](ROADMAP.md#5-release-on-iphone-then-android).
 
 ## F15 Live stats cost
 

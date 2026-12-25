@@ -2,7 +2,7 @@ import { GoogleOneTapSignIn } from 'react-native-nitro-google-signin';
 
 import { api } from '@/api/client';
 import { ApiError } from '@/api/errors';
-import { GOOGLE_WEB_CLIENT_ID } from '@/config/google';
+import { GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from '@/config/google';
 
 import { useAuthStore } from '../auth-store';
 import { connectGoogle, signInWithGoogle } from '../google-sign-in';
@@ -62,13 +62,33 @@ beforeEach(() => {
   post.mockResolvedValue({ data: apiResult, error: undefined, response: new Response() } as never);
 });
 
+describe("configuring Google's library", () => {
+  // It's configured once per app start, so each platform gets a fresh copy,
+  // which only require() can load inside isolateModules.
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  it.each([
+    ['ios', { webClientId: GOOGLE_WEB_CLIENT_ID, iosClientId: GOOGLE_IOS_CLIENT_ID }],
+    ['android', { webClientId: GOOGLE_WEB_CLIENT_ID }],
+  ])('passes the client IDs %s needs', async (os, expected) => {
+    await jest.isolateModulesAsync(async () => {
+      require('react-native').Platform.OS = os;
+      const library = require('react-native-nitro-google-signin').GoogleOneTapSignIn;
+      library.presentExplicitSignIn.mockResolvedValue(cancelled);
+
+      await require('../google-sign-in').getGoogleIdToken();
+
+      expect(library.configure).toHaveBeenCalledWith(expected);
+    });
+  });
+  /* eslint-enable @typescript-eslint/no-require-imports */
+});
+
 describe('signInWithGoogle', () => {
   it("sends Google's ID token to the API and signs in", async () => {
     google.presentExplicitSignIn.mockResolvedValue(success as never);
 
     await expect(signInWithGoogle()).resolves.toBe(true);
 
-    expect(google.configure).toHaveBeenCalledWith({ webClientId: GOOGLE_WEB_CLIENT_ID });
     expect(post).toHaveBeenCalledWith('/api/v1/auth/google', {
       body: { idToken: 'google-id-token', deviceName: 'Pixel 9' },
     });

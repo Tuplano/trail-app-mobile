@@ -189,16 +189,17 @@ What they share:
 
 ## Identifiers kept
 
-These keep older names on purpose.
+The URL scheme and the app's IDs carry the name Bakas. The others keep older names on purpose.
 
 | Identifier | Value | Where |
 | --- | --- | --- |
 | Expo slug | `trail-app-mobile` | [app.json](../app.json) |
-| URL scheme | `trailappmobile` | [app.json](../app.json) |
-| Android package | `com.tuplano546.trailappmobile` | [app.json](../app.json) |
+| URL scheme | `bakas` | [app.json](../app.json) |
+| iOS bundle ID | `com.tuplano.bakas` | [app.json](../app.json) |
+| Android package | `com.tuplano.bakas` | [app.json](../app.json) |
 | Database | `trail.db` | [database.ts](../src/db/database.ts) |
 | Location task | `trail-hike-location` | [location-task.ts](../src/tracking/location-task.ts) |
 | Google Cloud project | "Trailing" | [google.ts](../src/config/google.ts) |
 | Repository | `trail-app-mobile` | GitHub |
 
-The Android package cannot change after the first upload to Google Play, so decide before then. Changing the package installs a separate app, and changing `trail.db` opens an empty database. Either would leave existing installs' data behind.
+The iOS bundle ID cannot change after the first upload to App Store Connect, and the Android package cannot change after the first upload to Google Play. Changing either installs a separate app, and changing `trail.db` opens an empty database. Either would leave existing installs' data behind.

@@ -12,7 +12,12 @@
  * visible to the app module, so they're looked up by name; if MapLibre ever
  * renames them, the app logs a warning and keeps MapLibre's default.
  *
- * iOS is not covered yet.
+ * iOS is not covered, so the app offers no offline downloads there (see
+ * canDownloadMaps in src/features/offline-maps/offline-area.ts). MapLibre's
+ * only simple setting on iOS is URLSession's HTTPMaximumConnectionsPerHost,
+ * which counts connections, not requests. The tile server speaks HTTP/2,
+ * which sends many requests over one connection, so it would not hold the
+ * limit.
  */
 const { withMainApplication } = require('expo/config-plugins');
 

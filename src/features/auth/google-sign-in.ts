@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import * as Device from 'expo-device';
+import { Platform } from 'react-native';
 import {
   GoogleOneTapSignIn,
   isCancelledResponse,
@@ -8,7 +9,7 @@ import {
 
 import { api } from '@/api/client';
 import { toApiError } from '@/api/errors';
-import { GOOGLE_WEB_CLIENT_ID } from '@/config/google';
+import { GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from '@/config/google';
 
 import { useAuthStore } from './auth-store';
 
@@ -29,7 +30,11 @@ let configured = false;
 export async function getGoogleIdToken(): Promise<string | null> {
   if (!configured) {
     // Only the email and name are needed (the default), no extra Google access.
-    await GoogleOneTapSignIn.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
+    // iPhone also needs its own client ID, or configure() throws there.
+    await GoogleOneTapSignIn.configure({
+      webClientId: GOOGLE_WEB_CLIENT_ID,
+      ...(Platform.OS === 'ios' ? { iosClientId: GOOGLE_IOS_CLIENT_ID } : null),
+    });
     configured = true;
   }
   await GoogleOneTapSignIn.checkPlayServices();

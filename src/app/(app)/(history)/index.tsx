@@ -58,6 +58,8 @@ export default function HistoryScreen() {
         ListEmptyComponent={hikes ? <HikeHistoryEmpty /> : undefined}
         ItemSeparatorComponent={Separator}
         contentContainerStyle={styles.page}
+        // iPhone: lets the last hike scroll clear of the floating tab bar.
+        contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
       />
     </SafeAreaView>

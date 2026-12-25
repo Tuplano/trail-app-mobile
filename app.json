@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "trailappmobile",
+    "scheme": "bakas",
     "userInterfaceStyle": "dark",
     "primaryColor": "#A0C374",
     "android": {
@@ -16,7 +16,13 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.tuplano546.trailappmobile"
+      "package": "com.tuplano.bakas"
+    },
+    "ios": {
+      "bundleIdentifier": "com.tuplano.bakas",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "plugins": [
       "expo-router",
@@ -69,6 +75,12 @@
       ],
       "expo-status-bar",
       "expo-sharing",
+      [
+        "react-native-nitro-google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.968179867407-6une3v12trd50j9dnkoih7vcmffjhss5"
+        }
+      ],
       [
         "@sentry/react-native",
         {

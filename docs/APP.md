@@ -9,14 +9,14 @@ Bakas is a hike tracker. The phone records the route and saves it locally first,
 You need:
 
 - Node and npm. [CI](../.github/workflows/ci.yml) uses Node 24. The database tests use Node's built-in `node:sqlite`.
-- The Android SDK, and an emulator or an Android phone.
+- For an iPhone, an [Expo](https://expo.dev) account and a paid Apple Developer membership, see [build for an iPhone](#build-for-an-iphone). For Android, the Android SDK and an emulator or a phone.
 - The `trail-app-api` backend on port 3000. It is a separate repository and is not public.
 
 The app has native modules, so it does not run in Expo Go. It needs a development build.
 
 1. Start the API. From its own files: `docker compose up -d`, copy `.env.example` to `.env` and set `JWT_SECRET`, then `npm run db:migrate` and `npm run start:dev`.
 2. In this repository, run `npm ci`.
-3. Run `npx expo run:android`. Do this the first time and after adding a library with native code.
+3. Make a development build: [with EAS for an iPhone](#build-for-an-iphone), or `npx expo run:android` for Android. Do this the first time and after adding a library with native code.
 4. After that, `npm start` is enough to open the installed app.
 
 Before changing code, read the [versioned Expo documentation](https://docs.expo.dev/versions/v58.0.0/) as [AGENTS.md](../AGENTS.md) requires.
@@ -24,8 +24,8 @@ Before changing code, read the [versioned Expo documentation](https://docs.expo.
 | Command | Purpose |
 | --- | --- |
 | `npm start` | Start the development server for the installed build. |
-| `npm run android` | Build the development app and open it on an emulator or phone. |
-| `npm run ios` | Build for iOS. iOS is not set up, see [F14](FIXES.md#f14-ios). |
+| `npm run android` | Build the Android development app and open it on an emulator or phone. |
+| `npm run ios` | Build for iOS on a Mac with Xcode. Without one, use [EAS](#build-for-an-iphone). |
 | `npm run lint` | Run ESLint. |
 | `npm run typecheck` | Type-check the project. |
 | `npm test` | Run the Jest tests. No device needed. |
@@ -45,9 +45,21 @@ Put these in `.env.local`, which Git ignores. See [.env.example](../.env.example
 | `EXPO_PUBLIC_SENTRY_DSN` | Turns on error reports. Unset by default. It is not listed in `.env.example`. |
 | `TRAIL_API_DIR` | Where `sync:geo` looks for the API, if it is not beside this repository. |
 
-Google sign-in also needs two things outside this repository: the API must accept the web client ID in [google.ts](../src/config/google.ts), and Google Cloud must know the package name and signing key of your build. Photo uploads need a storage address the phone can reach, see `S3_PUBLIC_ENDPOINT` in the API's `.env.example`. A password reset code arrives by email only if the API has `MAIL_PROVIDER=smtp`, `SMTP_URL` and `MAIL_FROM` set. Without them, read the code in the API's log.
+Google sign-in also needs two things outside this repository: the API must accept the web client ID in [google.ts](../src/config/google.ts), and Google Cloud must know the package name and signing key of your Android build. On an iPhone, [google.ts](../src/config/google.ts) also holds the iOS client ID for the bundle ID, and [app.json](../app.json) the same ID reversed. Photo uploads need a storage address the phone can reach, see `S3_PUBLIC_ENDPOINT` in the API's `.env.example`. A password reset code arrives by email only if the API has `MAIL_PROVIDER=smtp`, `SMTP_URL` and `MAIL_FROM` set. Without them, read the code in the API's log.
 
-[eas.json](../eas.json) has `development`, `preview` and `production` build profiles.
+[eas.json](../eas.json) has `development`, `simulator`, `preview` and `production` build profiles.
+
+### Build for an iPhone
+
+EAS builds in the cloud, so no Mac is needed. Installing on an iPhone needs a paid Apple Developer membership. The `development` build runs on an iPhone. For what is still untested, see [F14](FIXES.md#f14-ios).
+
+1. Register the phone once: `npx eas-cli@latest device:create`, then open the link it gives on the iPhone.
+2. Build: `npx eas-cli@latest build --platform ios --profile development`. Sign in with your Apple account when asked.
+3. Install the build on the iPhone from the link or QR code it ends with.
+4. On the iPhone, turn on Settings > Privacy & Security > Developer Mode and restart when asked.
+5. Run `npx expo start` with the phone and the computer on the same Wi-Fi, and open the app. Allow it to find devices on the local network.
+
+The `simulator` profile (`--profile simulator` in step 2) needs no membership, but its build runs only in the iOS Simulator, which needs a Mac.
 
 ## Where to go
 
@@ -66,7 +78,7 @@ The four tabs are Record, History, Feed and Profile.
 | [Find people](../src/app/search.tsx), [their profile](../src/app/users/%5Bid%5D/index.tsx), [followers](../src/app/users/%5Bid%5D/followers.tsx), [following](../src/app/users/%5Bid%5D/following.tsx) | Search, follow and browse. Report or block someone from their profile. |
 | [Profile](../src/app/%28app%29/%28profile%29/profile.tsx) and [edit profile](../src/app/%28app%29/%28profile%29/edit-profile.tsx) | Level, totals, newest stamps, name and username. |
 | [Achievements](../src/app/%28app%29/%28profile%29/achievements/index.tsx) and [one track](../src/app/%28app%29/%28profile%29/achievements/%5Btrack%5D.tsx) | Level, stamps, how far you have come in distance and climb, counts and recent unlocks. One track lists its stops. |
-| [Offline maps](../src/app/%28app%29/%28profile%29/offline-maps.tsx) and [new region](../src/app/%28app%29/%28profile%29/offline-map-new.tsx) | Download map areas and delete them. |
+| [Offline maps](../src/app/%28app%29/%28profile%29/offline-maps.tsx) and [new region](../src/app/%28app%29/%28profile%29/offline-map-new.tsx) | Download map areas and delete them. Android only for now. |
 | [Privacy zones](../src/app/privacy-zones.tsx) | Circles where your route is hidden from others. |
 | [Settings](../src/app/%28app%29/%28profile%29/settings.tsx) and [delete account](../src/app/%28app%29/%28profile%29/delete-account.tsx) | Units, theme, photos on Wi-Fi, battery, Google, sign out, deletion. |
 | [Blocked people](../src/app/%28app%29/%28profile%29/blocked-people.tsx) | Who you blocked, and unblocking them. |
@@ -76,7 +88,7 @@ The four tabs are Record, History, Feed and Profile.
 Take a made-up hike called "Sunrise ridge walk".
 
 1. **Start.** Record needs location set to precise and allowed all the time. Until then a card takes the place of the Start button. [The recorder](../src/tracking/recorder-store.ts) creates the hike in SQLite, with an ID made on the phone, then starts GPS. If GPS does not start, the hike is removed.
-2. **GPS.** A [background task](../src/tracking/location-task.ts) named `trail-hike-location` receives fixes, at most one every 5 seconds after 5 meters of movement. An Android foreground service shows "Recording your hike". The barometer, if the phone has one, is read alongside.
+2. **GPS.** A [background task](../src/tracking/location-task.ts) named `trail-hike-location` receives fixes, after 5 meters of movement. On Android they come at most one every 5 seconds, and a foreground service shows "Recording your hike". On an iPhone recording goes on with the screen locked, but stops if the app is swiped away, and Record says so. The barometer, if the phone has one, is read alongside.
 3. **Save first.** [saveLocations](../src/tracking/save-locations.ts) drops fixes from before the start and ones no newer than the last, and appends the rest to `track_points`.
 4. **Live numbers.** The same batch [recomputes the numbers](../src/tracking/hike-stats.ts) from all saved points, stores them on the hike and only then updates the screen.
 5. **Pause and resume.** Pause stops GPS. The elapsed clock keeps counting pauses. Distance and moving time come from the points.
@@ -140,10 +152,10 @@ Feed, profile numbers, stamps and privacy zones are held in memory only. They ar
 | Deleting a hike or a post, and editing a hike (the server is told later) | Taking a deleted or hidden hike away from others, deleting a comment |
 | Replaying your own hike on the simple map, if its points are on this phone | The 3D replay, and replaying anyone else's hike |
 | Writing a post (it is queued) | Achievements and privacy zones after a restart |
-| GPX import and export | Downloading a map region, place search |
+| GPX import and export | Downloading a map region (Android only), place search |
 | Settings | Deleting the account |
 
-The map draws without signal only where you downloaded a region or recently viewed tiles. Recording works without any map. Regions use the dark style, so the hike map stays dark even in the light theme. A region holds zoom levels 6 to 14, up to 3,000 tiles or 50 MB, and all regions together up to 2 GB. See [offline-area.ts](../src/features/offline-maps/offline-area.ts).
+The map draws without signal only where you downloaded a region or recently viewed tiles. Recording works without any map. An iPhone cannot download regions yet, because the limit of 4 requests at a time that OpenFreeMap asks for is [set on Android only](../plugins/with-map-requests.js). Regions use the dark style, so the hike map stays dark even in the light theme. A region holds zoom levels 6 to 14, up to 3,000 tiles or 50 MB, and all regions together up to 2 GB. See [offline-area.ts](../src/features/offline-maps/offline-area.ts).
 
 ## Sync and retry
 
@@ -222,6 +234,6 @@ Tests sit in a `__tests__/` folder beside the code they test. Files are kebab-ca
 
 ## Platforms
 
-Android comes first. iOS has some settings in [app.json](../app.json) but is not set up and has not been run on an iPhone, see [F14](FIXES.md#f14-ios). There is no web app in this repository.
+The iPhone comes first and Android second. The iPhone build is configured in [app.json](../app.json) and [eas.json](../eas.json) and the `development` build runs on an iPhone. Recording a real hike on it is still untested, see [F14](FIXES.md#f14-ios). There is no web app in this repository.
 
 [Review known issues](FIXES.md) · [See the release sequence](ROADMAP.md)

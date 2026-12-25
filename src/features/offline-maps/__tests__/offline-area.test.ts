@@ -1,5 +1,6 @@
 import {
   areaMeta,
+  canDownloadMaps,
   checkArea,
   dataNote,
   downloadBlocker,
@@ -139,5 +140,12 @@ describe('isOutOfDate', () => {
     expect(isOutOfDate('20261101_080013_pt', '20261101_080013_pt')).toBe(false);
     expect(isOutOfDate(null, '20261108_080011_pt')).toBe(false);
     expect(isOutOfDate('20261101_080013_pt', null)).toBe(false);
+  });
+});
+
+describe('canDownloadMaps', () => {
+  it('allows downloads only where the request limit is enforced', () => {
+    expect(canDownloadMaps('android')).toBe(true);
+    expect(canDownloadMaps('ios')).toBe(false);
   });
 });

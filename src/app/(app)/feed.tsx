@@ -167,6 +167,8 @@ export default function FeedScreen() {
             ) : undefined
           }
           contentContainerStyle={styles.list}
+          // iPhone: lets the last post scroll clear of the floating tab bar.
+          contentInsetAdjustmentBehavior="automatic"
           onEndReached={() => {
             if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage();
           }}

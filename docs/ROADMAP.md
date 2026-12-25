@@ -23,12 +23,13 @@ The feature work of the first plan is built: recording, sync, social, achievemen
 
 ## 3. Prove it on a real phone
 
+- [ ] Build the iPhone development app and get through sign-in, record, upload and replay on it. See [F14](FIXES.md#f14-ios).
 - [ ] Walk a real route and compare distance and climb with a known value, with the screen off (task 50.7). See [F10](FIXES.md#f10-recording-on-a-real-phone).
-- [ ] Record a hike of over two hours with the screen locked and in airplane mode. Note battery use. Swipe the app away, and try a Xiaomi phone's app killer.
+- [ ] Record a hike of over two hours with the screen locked and in airplane mode. Note battery use. On an iPhone first. On Android, also swipe the app away and try a Xiaomi phone's app killer.
 - [ ] Time the live stats on a cheap phone. See [F15](FIXES.md#f15-live-stats-cost).
 - [ ] Read the map in sunlight. See [F17](FIXES.md#f17-map-legibility).
 
-**Exit condition.** Results are written down with the phone model, Android version and numbers.
+**Exit condition.** Results are written down with the phone model, system version and numbers, for an iPhone first.
 
 ## 4. Get ready for other people
 
@@ -41,17 +42,27 @@ The feature work of the first plan is built: recording, sync, social, achievemen
 
 **Exit condition.** A tester away from the developer's Wi-Fi signs up, records, shares and gets a push notification.
 
-## 5. Release on Android
+## 5. Release on iPhone, then Android
+
+iPhone:
+
+- [ ] Add Sign in with Apple. See [F14](FIXES.md#f14-ios).
+- [ ] Release through TestFlight.
+
+Both:
 
 - [ ] Publish the privacy policy and data credits. See [F11](FIXES.md#f11-privacy-policy-and-data-credits).
-- [ ] Finish the [name review](BRAND.md#name) and decide the [final package ID](BRAND.md#identifiers-kept).
+- [ ] Finish the [name review](BRAND.md#name) and check the [app IDs](BRAND.md#identifiers-kept) before the first store upload.
 - [ ] Make the store text and graphics under the name Bakas: a 512 px icon, a 1024 by 500 feature graphic and screenshots.
 - [ ] Prepare a demo account and the background location video.
+Android:
+
+- [ ] Add the Android OAuth client for the new package name. See [F14](FIXES.md#f14-ios).
 - [ ] Publish the Google sign-in consent screen and add the SHA-1 of Play's signing key.
 - [ ] Fill in the data safety form.
 - [ ] Make the release build with EAS and finish task 52.
 
-**Exit condition.** The app is live in Play internal testing with no open P0 or P1 finding.
+**Exit condition.** The app is live in TestFlight, then in Play internal testing, with no open P0 or P1 finding.
 
 ## 6. Tidy up
 
@@ -67,7 +78,7 @@ The feature work of the first plan is built: recording, sync, social, achievemen
 
 Each of these needs a decision before any work. None is planned.
 
-- **iPhone version.** Decide whether iOS is worth a developer account and testing on an iPhone. See [F14](FIXES.md#f14-ios).
+- **Offline maps on iPhone.** Find a way to hold OpenFreeMap's limit of 4 requests there. See [F14](FIXES.md#f14-ios).
 - **Server height profile.** Decide whether the API returns heights for the chart. See [F18](FIXES.md#f18-elevation-chart-and-stats).
 - **Changed-since sync.** Decide how phones learn about server changes and deletions. See [F19](FIXES.md#f19-server-changes-after-sync).
 - **Offline feed cache.** Decide how much to keep on the phone, and whose posts may be stored.

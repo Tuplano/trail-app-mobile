@@ -4,7 +4,7 @@
 
 <h1 align="center">Bakas</h1>
 
-<p align="center">A hike tracker for Android that records without signal and uploads later.</p>
+<p align="center">A hike tracker for iPhone and Android that records without signal and uploads later.</p>
 
 <p align="center">
   <a href="https://github.com/Tuplano/trail-app-mobile/actions/workflows/ci.yml"><img src="https://github.com/Tuplano/trail-app-mobile/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
@@ -36,7 +36,7 @@
 - Imports and exports GPX files.
 - Deletes a hike with its post, or only the post, also without signal. The server is told once the phone is online.
 - Renames a hike and changes who can see it after sharing, also without signal.
-- Downloads map areas for use without signal.
+- Downloads map areas for use without signal (Android only for now).
 - Shares a hike with photos and a caption, as Public, Followers or Only me. Follow people, like and comment.
 - Hides your route inside privacy zones from other people.
 - Awards levels and stamps. Each stamp carries the shape of the trail walked for it, and walking and climbing add up to places and heights on a line.
@@ -73,15 +73,16 @@ The tests run the app's own database code and migrations on Node's SQLite, not o
 
 ## Run it
 
-You need Node, the Android SDK with an emulator or phone, and the API on port 3000. Expo Go will not work, because the app has native modules.
+You need Node and the API on port 3000, plus an Expo account and Apple Developer membership for an iPhone, or the Android SDK with an emulator or phone. Expo Go will not work, because the app has native modules.
 
 ```bash
 npm ci
-npx expo run:android   # first build, and after adding a native library
-npm start              # afterwards
+npx eas-cli@latest build --platform ios --profile development   # iPhone
+npx expo run:android                                            # Android
+npm start                                                       # afterwards
 ```
 
-See [how the app works](docs/APP.md#run-a-local-copy) for the API and environment settings.
+A build is needed the first time and after adding a native library. See [how the app works](docs/APP.md#run-a-local-copy) for the API and environment settings, and [build for an iPhone](docs/APP.md#build-for-an-iphone) for the steps.
 
 ## Checks
 
@@ -120,7 +121,7 @@ To find where to change something, see [code layout](docs/APP.md#code-layout).
 
 Version 1.0.0, not released.
 
-- Android comes first. iOS is not set up.
+- iPhone comes first, Android second. The `development` build runs on an iPhone, but a real hike has not been recorded on it yet, see [F14](docs/FIXES.md#f14-ios).
 - There is no public API host yet, so the app only works where it can reach a developer's copy of the API.
 - No real email is sent yet. The API needs a mail service first, see [password reset](docs/FIXES.md#f07-password-reset).
 - Recording has not been proven on a long real hike.

@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { CaretRight, CircleDashed, GearSix, MapTrifold } from '@/components/ui/icons';
+import { canDownloadMaps } from '@/features/offline-maps/offline-area';
 import { useOfflineAreasStore } from '@/features/offline-maps/offline-areas-store';
 import { usePrivacyZones } from '@/features/privacy-zones/privacy-zones-api';
 import { SettingsRow } from '@/features/settings/settings-row';
@@ -10,7 +11,8 @@ import { useColors } from '@/theme/use-colors';
 
 /**
  * The design's rows at the bottom of Profile: Offline maps (with how many
- * regions are saved), Privacy zones (how many) and Settings.
+ * regions are saved, or that iPhone has none yet), Privacy zones (how many)
+ * and Settings.
  */
 export function ProfileLinks() {
   const colors = useColors();
@@ -25,7 +27,13 @@ export function ProfileLinks() {
         icon={MapTrifold}
         iconColor="accentHi"
         label="Offline maps"
-        meta={loaded ? `${regions} ${regions === 1 ? 'region' : 'regions'}` : undefined}
+        meta={
+          !canDownloadMaps(Platform.OS)
+            ? 'Not on iPhone yet'
+            : loaded
+              ? `${regions} ${regions === 1 ? 'region' : 'regions'}`
+              : undefined
+        }
         right={caret}
         onPress={() => router.push('/offline-maps')}
       />

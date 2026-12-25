@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { type Edge, SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
@@ -16,6 +16,7 @@ import { formatClock } from '@/features/record/format';
 import { LiveTrackMap } from '@/features/record/live-track-map';
 import { LocationAccessCard } from '@/features/record/location-access-card';
 import { MapChips } from '@/features/record/map-chips';
+import { recordNote } from '@/features/record/record-note';
 import { RecordStatsList, RecordStatsRow } from '@/features/record/record-stats';
 import { RecorderStatusLine } from '@/features/record/recorder-status';
 import { useBatteryOptimization } from '@/features/record/use-battery-optimization';
@@ -32,11 +33,13 @@ import { useColors } from '@/theme/use-colors';
 /** How far the bottom panel reaches up over the map, as in the design. */
 const SHEET_OVERLAP = 18;
 
-/** Shown when the hike was picked back up after the app closed. */
-const RESTORED_NOTE = {
-  recording: 'The app closed during your hike, so recording picked up where it left off.',
-  paused: 'The app closed during your hike. Resume when you set off again, or finish it.',
-} as const;
+/**
+ * On iPhone the tab bar floats over the page, and only scrolling pages are
+ * moved clear of it. This one doesn't scroll, so it keeps out of the way
+ * itself, or the bar covers the Start button. Android already ends every tab
+ * page above the bar.
+ */
+const TAB_BAR_EDGES: Edge[] = Platform.OS === 'ios' ? ['bottom'] : [];
 
 /**
  * The recorder, laid out as in the design. Two layouts the hiker can switch
@@ -84,6 +87,7 @@ export default function RecordScreen() {
   };
 
   const finished = status === 'finished';
+  const note = recordNote({ os: Platform.OS, status, restored });
   // Starting or resuming needs full location access. Until then, the card
   // takes the place of the Start/Resume button and walks through each step.
   const { access } = location;
@@ -121,144 +125,148 @@ export default function RecordScreen() {
   );
 
   return (
-    <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.bg }]}>
-      {/* Keeps the hike name field above the keyboard after Finish. */}
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        {layout === 'map' ? (
-          <View style={styles.flex}>
-            {map}
-            <MapChips
-              accuracyM={status === 'recording' ? accuracyM : null}
-              offline={online === false}
-              onShowStats={() => setLayout('stats')}
-            />
-          </View>
-        ) : (
-          <View style={[styles.flex, styles.statsPage]}>
-            <View style={styles.statusRow}>
-              <RecorderStatusLine status={status} />
-              <Pressable
-                onPress={() => setLayout('map')}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.mapToggle,
-                  {
-                    borderColor: colors.line,
-                    backgroundColor: pressed ? colors.hover : 'transparent',
-                  },
-                ]}>
-                <MapTrifold size={16} color={colors.accentHi} />
-                <Text variant="label">Map view</Text>
-              </Pressable>
+    // The outer one leaves room for the tab bar, in the panel's color so the
+    // panel seems to run on behind the bar.
+    <SafeAreaView edges={TAB_BAR_EDGES} style={[styles.flex, { backgroundColor: colors.sheet }]}>
+      <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.bg }]}>
+        {/* Keeps the hike name field above the keyboard after Finish. */}
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          {layout === 'map' ? (
+            <View style={styles.flex}>
+              {map}
+              <MapChips
+                accuracyM={status === 'recording' ? accuracyM : null}
+                offline={online === false}
+                onShowStats={() => setLayout('stats')}
+              />
             </View>
-            <View style={styles.clockBlock}>
-              <Text variant="label" color="muted2" style={styles.caps}>
-                TIME
-              </Text>
-              <Text style={styles.hugeClock}>{formatClock(elapsedS)}</Text>
-            </View>
-            <RecordStatsList stats={stats} />
-            {map}
-          </View>
-        )}
-
-        {/* The panel at the bottom, overlapping the map's lower edge. */}
-        <View style={[styles.sheet, { backgroundColor: colors.sheet, borderTopColor: colors.line }]}>
-          {finished ? (
-            <FinishPanel
-              // A new hike gets a fresh panel (and name field).
-              key={startedAt ?? 'none'}
-              defaultTitle={hikeTitle({ title: null, startedAt: startedAt ?? now })}
-              stats={stats}
-              online={online !== false}
-              saving={saving}
-              error={error}
-              onSave={(title) => run(() => save(title), () => router.navigate('/'))()}
-              onDiscard={run(discard)}
-            />
           ) : (
-            <>
-              {layout === 'map' && (
-                <>
-                  <View style={styles.statusRow}>
-                    <RecorderStatusLine status={status} />
-                    {status !== 'idle' && (
-                      <Text style={[styles.points, { color: colors.muted3 }]}>
-                        {stats.pointCount} pts
-                      </Text>
-                    )}
-                  </View>
-                  <Text style={styles.clock}>{formatClock(elapsedS)}</Text>
-                  <RecordStatsRow stats={stats} />
-                </>
-              )}
-              {restored && (status === 'recording' || status === 'paused') && (
-                <Text variant="small" color="muted">
-                  {RESTORED_NOTE[status]}
+            <View style={[styles.flex, styles.statsPage]}>
+              <View style={styles.statusRow}>
+                <RecorderStatusLine status={status} />
+                <Pressable
+                  onPress={() => setLayout('map')}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [
+                    styles.mapToggle,
+                    {
+                      borderColor: colors.line,
+                      backgroundColor: pressed ? colors.hover : 'transparent',
+                    },
+                  ]}>
+                  <MapTrifold size={16} color={colors.accentHi} />
+                  <Text variant="label">Map view</Text>
+                </Pressable>
+              </View>
+              <View style={styles.clockBlock}>
+                <Text variant="label" color="muted2" style={styles.caps}>
+                  TIME
                 </Text>
-              )}
-              {missingAccess && (
-                <LocationAccessCard
-                  access={missingAccess}
-                  fixing={location.fixing}
-                  onFix={location.fix}
-                />
-              )}
-              {showBatteryCard && <BatteryCard onDismiss={() => setBatteryDismissed(true)} />}
-              {showNotificationsCard && (
-                <NotificationsCard
-                  asking={notifications.asking}
-                  onAllow={notifications.ask}
-                  onDismiss={() => setNotificationsDismissed(true)}
-                />
-              )}
-              <FormError message={error} />
-              {status === 'idle' && !missingAccess && (
-                <Button
-                  label="Start hike"
-                  icon={<Play size={18} weight="fill" color={colors.onAccent} />}
-                  onPress={run(start)}
-                  loading={saving}
-                  disabled={!canGo}
-                  style={styles.bigButton}
-                />
-              )}
-              {status === 'recording' && (
-                <Button
-                  label="Pause"
-                  icon={<Pause size={18} weight="fill" color={colors.onAccent} />}
-                  onPress={run(pause)}
-                  disabled={saving}
-                  style={styles.bigButton}
-                />
-              )}
-              {status === 'paused' && (
-                <View style={styles.pair}>
-                  {!missingAccess && (
+                <Text style={styles.hugeClock}>{formatClock(elapsedS)}</Text>
+              </View>
+              <RecordStatsList stats={stats} />
+              {map}
+            </View>
+          )}
+
+          {/* The panel at the bottom, overlapping the map's lower edge. */}
+          <View style={[styles.sheet, { backgroundColor: colors.sheet, borderTopColor: colors.line }]}>
+            {finished ? (
+              <FinishPanel
+                // A new hike gets a fresh panel (and name field).
+                key={startedAt ?? 'none'}
+                defaultTitle={hikeTitle({ title: null, startedAt: startedAt ?? now })}
+                stats={stats}
+                online={online !== false}
+                saving={saving}
+                error={error}
+                onSave={(title) => run(() => save(title), () => router.navigate('/'))()}
+                onDiscard={run(discard)}
+              />
+            ) : (
+              <>
+                {layout === 'map' && (
+                  <>
+                    <View style={styles.statusRow}>
+                      <RecorderStatusLine status={status} />
+                      {status !== 'idle' && (
+                        <Text style={[styles.points, { color: colors.muted3 }]}>
+                          {stats.pointCount} pts
+                        </Text>
+                      )}
+                    </View>
+                    <Text style={styles.clock}>{formatClock(elapsedS)}</Text>
+                    <RecordStatsRow stats={stats} />
+                  </>
+                )}
+                {note && (
+                  <Text variant="small" color="muted">
+                    {note}
+                  </Text>
+                )}
+                {missingAccess && (
+                  <LocationAccessCard
+                    access={missingAccess}
+                    fixing={location.fixing}
+                    onFix={location.fix}
+                  />
+                )}
+                {showBatteryCard && <BatteryCard onDismiss={() => setBatteryDismissed(true)} />}
+                {showNotificationsCard && (
+                  <NotificationsCard
+                    asking={notifications.asking}
+                    onAllow={notifications.ask}
+                    onDismiss={() => setNotificationsDismissed(true)}
+                  />
+                )}
+                <FormError message={error} />
+                {status === 'idle' && !missingAccess && (
+                  <Button
+                    label="Start hike"
+                    icon={<Play size={18} weight="fill" color={colors.onAccent} />}
+                    onPress={run(start)}
+                    loading={saving}
+                    disabled={!canGo}
+                    style={styles.bigButton}
+                  />
+                )}
+                {status === 'recording' && (
+                  <Button
+                    label="Pause"
+                    icon={<Pause size={18} weight="fill" color={colors.onAccent} />}
+                    onPress={run(pause)}
+                    disabled={saving}
+                    style={styles.bigButton}
+                  />
+                )}
+                {status === 'paused' && (
+                  <View style={styles.pair}>
+                    {!missingAccess && (
+                      <Button
+                        label="Resume"
+                        icon={<Play size={16} weight="fill" color={colors.onAccent} />}
+                        onPress={run(resume)}
+                        disabled={saving || !canGo}
+                        style={[styles.bigButton, styles.half]}
+                      />
+                    )}
                     <Button
-                      label="Resume"
-                      icon={<Play size={16} weight="fill" color={colors.onAccent} />}
-                      onPress={run(resume)}
-                      disabled={saving || !canGo}
+                      label="Finish"
+                      variant="secondary"
+                      icon={<Stop size={16} weight="fill" color={colors.text} />}
+                      onPress={run(finish)}
+                      loading={saving}
                       style={[styles.bigButton, styles.half]}
                     />
-                  )}
-                  <Button
-                    label="Finish"
-                    variant="secondary"
-                    icon={<Stop size={16} weight="fill" color={colors.text} />}
-                    onPress={run(finish)}
-                    loading={saving}
-                    style={[styles.bigButton, styles.half]}
-                  />
-                </View>
-              )}
-            </>
-          )}
-        </View>
-      </KeyboardAvoidingView>
+                  </View>
+                )}
+              </>
+            )}
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
     </SafeAreaView>
   );
 }

@@ -2,8 +2,22 @@
  * The rules for downloading map areas to use without signal. The numbers
  * come from OpenFreeMap's terms (https://openfreemap.org/tos): each download
  * at most 3,000 tiles or 50 MB, with at most 4 requests at a time (that last
- * one is set natively, see plugins/with-map-requests.js).
+ * one is set natively on Android, see plugins/with-map-requests.js; that's
+ * why iPhone can't download yet, see canDownloadMaps).
  */
+
+/**
+ * Whether this phone may download map areas. Only Android can: that's where
+ * the limit of 4 requests at a time is enforced, which OpenFreeMap's terms
+ * require for offline downloads.
+ */
+export function canDownloadMaps(os: string): boolean {
+  return os === 'android';
+}
+
+/** What an iPhone says instead of offering a download. */
+export const NO_DOWNLOADS_NOTE =
+  "Downloading maps isn't available on iPhone yet. Hikes still record without signal.";
 
 /** [west, south, east, north] in degrees, as MapLibre gives a map's visible area. */
 export type Bounds = [west: number, south: number, east: number, north: number];

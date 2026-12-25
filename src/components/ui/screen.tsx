@@ -13,7 +13,10 @@ import { useColors } from '@/theme/use-colors';
 
 type ScreenProps = {
   children: ReactNode;
-  /** Tab screens skip the bottom edge: the tab bar already pads for it. */
+  /**
+   * Tab screens skip the bottom edge: Android ends them above the tab bar, and
+   * on iPhone they scroll behind it (see contentInsetAdjustmentBehavior below).
+   */
   edges?: Edge[];
   contentStyle?: ViewStyle;
   /**
@@ -40,6 +43,8 @@ export function Screen({
         {scroll ? (
           <ScrollView
             contentContainerStyle={[styles.content, contentStyle]}
+            // iPhone: lets the end of the page scroll clear of the floating tab bar.
+            contentInsetAdjustmentBehavior="automatic"
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
             {children}
