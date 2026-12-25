@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "bakas",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "primaryColor": "#A0C374",
     "android": {
       "adaptiveIcon": {

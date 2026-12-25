@@ -28,6 +28,7 @@ The feature work of the first plan is built: recording, sync, social, achievemen
 - [ ] Record a hike of over two hours with the screen locked and in airplane mode. Note battery use. On an iPhone first. On Android, also swipe the app away and try a Xiaomi phone's app killer.
 - [ ] Time the live stats on a cheap phone. See [F15](FIXES.md#f15-live-stats-cost).
 - [ ] Read the map in sunlight. See [F17](FIXES.md#f17-map-legibility).
+- [ ] Check the keyboard, the System theme and large text. See [F24](FIXES.md#f24-keyboard-theme-and-small-screens).
 
 **Exit condition.** Results are written down with the phone model, system version and numbers, for an iPhone first.
 

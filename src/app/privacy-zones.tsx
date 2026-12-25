@@ -1,7 +1,8 @@
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { errorMessage } from '@/api/errors';
@@ -67,6 +68,10 @@ export default function PrivacyZonesScreen() {
   // The zone being edited. Until one is picked, it's the first zone, as in the design.
   const [picked, setPicked] = useState<ZoneDraft | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const headerHeight = useHeaderHeight();
+  // Only the Name field is low enough for the keyboard to cover it. The map's
+  // search box is near the top, and moving the page for it would push it away.
+  const [namingZone, setNamingZone] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -146,7 +151,11 @@ export default function PrivacyZonesScreen() {
   const backToFirst = (except?: string) => {
     const next = zones.find((zone) => zone.id !== except);
     if (next) select(next);
-    else setPicked(null);
+    else {
+      setPicked(null);
+      // The Name field goes away, and may not report losing focus.
+      setNamingZone(false);
+    }
   };
 
   const cancelNew = () => {
@@ -176,129 +185,142 @@ export default function PrivacyZonesScreen() {
   return (
     // The header (with the back button) sits under the status bar already.
     <SafeAreaView edges={['bottom']} style={[styles.page, { backgroundColor: colors.bg }]}>
-      {/* The map stays put; what's under it scrolls, so dragging the map never scrolls the page. */}
-      <View style={styles.top}>
-        <View style={styles.heading}>
-          <Text variant="title">Privacy zones</Text>
-          <Text variant="small" color="muted2">
-            Track points inside a zone are hidden on your public hikes and posts.
-          </Text>
+      {/*
+        The whole page moves up while the zone is being named. Shrinking the
+        part under the map instead would leave it almost no room.
+      */}
+      <KeyboardAvoidingView
+        behavior="position"
+        style={styles.avoiding}
+        contentContainerStyle={styles.page}
+        keyboardVerticalOffset={headerHeight}
+        enabled={namingZone}>
+        {/* The map stays put; what's under it scrolls, so dragging the map never scrolls the page. */}
+        <View style={styles.top}>
+          <View style={styles.heading}>
+            <Text variant="title">Privacy zones</Text>
+            <Text variant="small" color="muted2">
+              Track points inside a zone are hidden on your public hikes and posts.
+            </Text>
+          </View>
+          {ready ? (
+            <ZoneMap
+              cameraRef={cameraRef}
+              initialCenter={initialCenter}
+              zones={zones}
+              draft={draft}
+              onCenterChange={(center, byUser) => {
+                mapCenter.current = center;
+                if (byUser && draft) edit(center);
+              }}
+              overlay={
+                <MapSearch
+                  getNear={() => (mapCenter.current ? [mapCenter.current.lng, mapCenter.current.lat] : null)}
+                  onPick={goTo}
+                  placeholder={draft ? 'Search a place to put the zone' : 'Search a place'}
+                  maxListHeight={ZONE_MAP_HEIGHT - 70}
+                />
+              }
+            />
+          ) : (
+            <View style={[styles.mapPlaceholder, { borderColor: colors.line }]}>
+              <Stripes id="zone-map-loading" size={24} />
+            </View>
+          )}
         </View>
-        {ready ? (
-          <ZoneMap
-            cameraRef={cameraRef}
-            initialCenter={initialCenter}
-            zones={zones}
-            draft={draft}
-            onCenterChange={(center, byUser) => {
-              mapCenter.current = center;
-              if (byUser && draft) edit(center);
-            }}
-            overlay={
-              <MapSearch
-                getNear={() => (mapCenter.current ? [mapCenter.current.lng, mapCenter.current.lat] : null)}
-                onPick={goTo}
-                placeholder={draft ? 'Search a place to put the zone' : 'Search a place'}
-                maxListHeight={ZONE_MAP_HEIGHT - 70}
+
+        <ScrollView
+          contentContainerStyle={styles.below}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}>
+          {draft ? (
+            <>
+              <View style={styles.radius}>
+                <View style={styles.radiusTop}>
+                  <Text variant="small" style={styles.radiusLabel} numberOfLines={1}>
+                    Radius · {zoneName(draft.label, draftIndex)}
+                  </Text>
+                  <Text variant="small" color="accentText" style={styles.tabular}>
+                    {formatLength(draft.radiusM, units)}
+                  </Text>
+                </View>
+                <Slider
+                  value={draft.radiusM}
+                  min={RADIUS_MIN_M}
+                  max={RADIUS_MAX_M}
+                  step={RADIUS_STEP_M}
+                  onChange={(m) => edit({ radiusM: snapRadius(m) })}
+                  disabled={busy}
+                  accessibilityLabel="Zone radius"
+                  valueText={`${formatClimb(draft.radiusM, units)} ${unitNames(units).climb}`}
+                />
+              </View>
+              <TextField
+                label="Name"
+                placeholder="e.g. Home"
+                value={draft.label}
+                onChangeText={(label) => edit({ label })}
+                maxLength={MAX_LABEL_LENGTH}
+                editable={!busy}
+                returnKeyType="done"
+                onFocus={() => setNamingZone(true)}
+                onBlur={() => setNamingZone(false)}
               />
+              <View style={styles.actions}>
+                <Button
+                  label={online ? 'Save zone' : 'Needs signal'}
+                  onPress={save}
+                  loading={saveZone.isPending}
+                  disabled={!changed || !online || removeZone.isPending}
+                  style={styles.action}
+                />
+                {draft.id === null ? (
+                  <Button
+                    label="Cancel"
+                    variant="secondary"
+                    onPress={cancelNew}
+                    disabled={busy}
+                    style={styles.action}
+                  />
+                ) : (
+                  <Button
+                    label="Remove"
+                    variant="secondary"
+                    onPress={confirmRemove}
+                    loading={removeZone.isPending}
+                    disabled={!online || saveZone.isPending}
+                    style={styles.action}
+                  />
+                )}
+              </View>
+            </>
+          ) : null}
+
+          <FormError
+            message={
+              message ??
+              (zonesQuery.isError && !zonesQuery.data ? errorMessage(zonesQuery.error) : null)
             }
           />
-        ) : (
-          <View style={[styles.mapPlaceholder, { borderColor: colors.line }]}>
-            <Stripes id="zone-map-loading" size={24} />
-          </View>
-        )}
-      </View>
+          {zonesQuery.isError && !zonesQuery.data ? (
+            <Button label="Try again" variant="secondary" onPress={() => zonesQuery.refetch()} />
+          ) : null}
 
-      <ScrollView
-        contentContainerStyle={styles.below}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
-        {draft ? (
-          <>
-            <View style={styles.radius}>
-              <View style={styles.radiusTop}>
-                <Text variant="small" style={styles.radiusLabel} numberOfLines={1}>
-                  Radius · {zoneName(draft.label, draftIndex)}
-                </Text>
-                <Text variant="small" color="accentText" style={styles.tabular}>
-                  {formatLength(draft.radiusM, units)}
-                </Text>
-              </View>
-              <Slider
-                value={draft.radiusM}
-                min={RADIUS_MIN_M}
-                max={RADIUS_MAX_M}
-                step={RADIUS_STEP_M}
-                onChange={(m) => edit({ radiusM: snapRadius(m) })}
-                disabled={busy}
-                accessibilityLabel="Zone radius"
-                valueText={`${formatClimb(draft.radiusM, units)} ${unitNames(units).climb}`}
-              />
-            </View>
-            <TextField
-              label="Name"
-              placeholder="e.g. Home"
-              value={draft.label}
-              onChangeText={(label) => edit({ label })}
-              maxLength={MAX_LABEL_LENGTH}
-              editable={!busy}
-              returnKeyType="done"
-            />
-            <View style={styles.actions}>
-              <Button
-                label={online ? 'Save zone' : 'Needs signal'}
-                onPress={save}
-                loading={saveZone.isPending}
-                disabled={!changed || !online || removeZone.isPending}
-                style={styles.action}
-              />
-              {draft.id === null ? (
-                <Button
-                  label="Cancel"
-                  variant="secondary"
-                  onPress={cancelNew}
-                  disabled={busy}
-                  style={styles.action}
-                />
-              ) : (
-                <Button
-                  label="Remove"
-                  variant="secondary"
-                  onPress={confirmRemove}
-                  loading={removeZone.isPending}
-                  disabled={!online || saveZone.isPending}
-                  style={styles.action}
-                />
-              )}
-            </View>
-          </>
-        ) : null}
-
-        <FormError
-          message={
-            message ??
-            (zonesQuery.isError && !zonesQuery.data ? errorMessage(zonesQuery.error) : null)
-          }
-        />
-        {zonesQuery.isError && !zonesQuery.data ? (
-          <Button label="Try again" variant="secondary" onPress={() => zonesQuery.refetch()} />
-        ) : null}
-
-        <ZoneList
-          zones={zones}
-          draft={draft}
-          loading={zonesQuery.isPending}
-          onSelect={select}
-          onAdd={add}
-          addDisabled={busy || !zonesQuery.data || (draft !== null && draft.id === null)}
-        />
-        {zonesQuery.data && zones.length === 0 && !draft ? (
-          <Text variant="small" color="muted2" style={styles.empty}>
-            No zones yet. Add one around places you start hikes from, such as your home.
-          </Text>
-        ) : null}
-      </ScrollView>
+          <ZoneList
+            zones={zones}
+            draft={draft}
+            loading={zonesQuery.isPending}
+            onSelect={select}
+            onAdd={add}
+            addDisabled={busy || !zonesQuery.data || (draft !== null && draft.id === null)}
+          />
+          {zonesQuery.data && zones.length === 0 && !draft ? (
+            <Text variant="small" color="muted2" style={styles.empty}>
+              No zones yet. Add one around places you start hikes from, such as your home.
+            </Text>
+          ) : null}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -306,6 +328,11 @@ export default function PrivacyZonesScreen() {
 const styles = StyleSheet.create({
   page: {
     flex: 1,
+  },
+  // Clipped, so the page moved up doesn't draw over the header.
+  avoiding: {
+    flex: 1,
+    overflow: 'hidden',
   },
   top: {
     gap: 16,

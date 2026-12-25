@@ -14,7 +14,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Appearance, Platform, StyleSheet, View } from 'react-native';
 
 import { queryClient } from '@/api/query-client';
 import { initSentry, withSentry } from '@/config/sentry';
@@ -24,16 +24,18 @@ import { useAuthStore } from '@/features/auth/auth-store';
 import { watchSessionEnd } from '@/features/auth/session-end';
 import { useSettingsStore } from '@/features/settings/settings-store';
 import { ThemeTransition, themeSnapshotTarget } from '@/features/settings/theme-transition';
+import { systemSchemeOverride } from '@/theme/appearance';
 import { palettes } from '@/theme/tokens';
 import { useColors, useScheme } from '@/theme/use-colors';
 // Defines the background location task. It must load at startup, because the
 // OS can wake the app just to deliver GPS fixes, with no screen mounted.
 import '@/tracking/location-task';
 
-// The theme isn't pushed to Android (Appearance.setColorScheme): that makes
-// Android switch night mode and the whole app redraw a second time, which
-// made theme changes slow. Our colours, the status bar and the tab bar take
-// the theme from Settings directly instead (see useScheme).
+// Our colours, the status bar and the tab bar take the theme from Settings
+// directly (see useScheme). iPhone is also told the theme, for the pieces it
+// draws itself (see systemSchemeOverride). Android isn't: telling it makes it
+// switch night mode and the whole app redraw a second time, which made theme
+// changes slow. There, system pieces such as alerts follow the phone.
 
 // Crash reports, as early as possible (does nothing until a Sentry DSN is set).
 initSentry();
@@ -81,6 +83,7 @@ function RootLayout() {
   });
 
   const settingsLoaded = useSettingsStore((s) => s.loaded);
+  const appearance = useSettingsStore((s) => s.settings.appearance);
 
   useEffect(() => {
     useAuthStore.getState().hydrate();
@@ -91,6 +94,13 @@ function RootLayout() {
       .load()
       .catch((error: unknown) => console.warn('Could not read the settings', error));
   }, []);
+
+  // Waits for the saved theme, so a default is never pushed to the phone first.
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    const override = systemSchemeOverride(Platform.OS, appearance);
+    if (override) Appearance.setColorScheme(override);
+  }, [settingsLoaded, appearance]);
 
   // Keep the native splash screen up until we know who is signed in, the
   // theme is read and the fonts are ready. If fonts fail, carry on with the
@@ -109,6 +119,9 @@ function RootLayout() {
   const peopleScreen = {
     headerShown: true,
     title: '',
+    // Without it iOS names the button after the route behind, "(app)". These
+    // screens open from several places, so it can't name one of them.
+    headerBackTitle: 'Back',
     animation: 'default',
     headerStyle: { backgroundColor: colors.bg },
     headerTintColor: colors.accentHi,

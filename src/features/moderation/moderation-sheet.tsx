@@ -18,6 +18,7 @@ import { FormError } from '@/components/ui/form-error';
 import { Flag, Prohibit, Trash } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
+import { sheetBottomPadding, useKeyboardOpen } from '@/components/ui/use-keyboard-open';
 import { SettingsRow } from '@/features/settings/settings-row';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
 import { radius } from '@/theme/tokens';
@@ -82,6 +83,7 @@ export function ModerationPanel({
 }: Props & { busy: boolean; setBusy: (busy: boolean) => void }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardOpen();
   const online = useSyncStatusStore((s) => s.online) !== false;
   const [step, setStep] = useState<'menu' | 'report' | 'sent'>('menu');
   const [reason, setReason] = useState<ReportReason | null>(null);
@@ -155,7 +157,7 @@ export function ModerationPanel({
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.content,
-            { paddingBottom: Math.max(insets.bottom, 14) + 10 },
+            { paddingBottom: sheetBottomPadding(insets.bottom, keyboardOpen) },
           ]}>
           {step === 'menu' && (
             <>

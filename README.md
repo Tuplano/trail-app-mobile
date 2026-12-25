@@ -40,7 +40,7 @@
 - Shares a hike with photos and a caption, as Public, Followers or Only me. Follow people, like and comment.
 - Hides your route inside privacy zones from other people.
 - Awards levels and stamps. Each stamp carries the shape of the trail walked for it, and walking and climbing add up to places and heights on a line.
-- Signs in with email or Google, and resets a forgotten password with a code sent by email. Offers km or miles and a dark or light theme.
+- Signs in with email or Google, and resets a forgotten password with a code sent by email. Offers km or miles, and a dark or light theme or the phone's own.
 
 ## How it keeps a hike safe
 

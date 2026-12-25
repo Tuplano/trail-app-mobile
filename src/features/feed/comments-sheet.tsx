@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorMessage, goneMessage, NO_SIGNAL_MESSAGE } from '@/api/errors';
 import { DotsThree, PaperPlaneRight, Trash, X } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
+import { sheetBottomPadding, useKeyboardOpen } from '@/components/ui/use-keyboard-open';
 import { uuidv7 } from '@/db/ids';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { ModerationPanel } from '@/features/moderation/moderation-sheet';
@@ -61,6 +62,7 @@ export function CommentsSheet({
 }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardOpen();
   const online = useSyncStatusStore((s) => s.online) !== false;
   const comments = useComments(post.postId);
   const add = useAddComment(post.postId);
@@ -264,7 +266,10 @@ export function CommentsSheet({
           <View
             style={[
               styles.compose,
-              { borderTopColor: colors.line2, paddingBottom: Math.max(insets.bottom, 14) + 10 },
+              {
+                borderTopColor: colors.line2,
+                paddingBottom: sheetBottomPadding(insets.bottom, keyboardOpen),
+              },
             ]}>
             <TextInput
               value={draft}

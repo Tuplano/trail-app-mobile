@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
 import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
+import { sheetBottomPadding, useKeyboardOpen } from '@/components/ui/use-keyboard-open';
 import { MAX_TITLE_LENGTH } from '@/db/hike-edits';
 import type { Hike } from '@/db/hikes';
 import { VisibilityPicker } from '@/features/posts/visibility-picker';
@@ -41,6 +42,7 @@ export function EditHikeSheet({
 }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const keyboardOpen = useKeyboardOpen();
   const online = useSyncStatusStore((s) => s.online);
   const [title, setTitle] = useState(hike.title ?? '');
   const [visibility, setVisibility] = useState(hike.visibility);
@@ -90,7 +92,7 @@ export function EditHikeSheet({
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={[
               styles.content,
-              { paddingBottom: Math.max(insets.bottom, 14) + 10 },
+              { paddingBottom: sheetBottomPadding(insets.bottom, keyboardOpen) },
             ]}>
             <Text variant="subheading" accessibilityRole="header">
               Edit hike

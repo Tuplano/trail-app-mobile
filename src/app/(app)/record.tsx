@@ -1,6 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { type Edge, SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui/button';
@@ -110,6 +117,16 @@ export default function RecordScreen() {
     !showBatteryCard &&
     notifications.access === 'ask' &&
     !notificationsDismissed;
+  // What the panel can scroll; the main button stays out of it. With none of
+  // these (stats view, nothing to say) there's no scroll view at all, or the
+  // panel's gap would leave an empty space above the button.
+  const hasDetails =
+    layout === 'map' ||
+    !!note ||
+    !!missingAccess ||
+    showBatteryCard ||
+    showNotificationsCard ||
+    !!error;
   // Before Start and while recording the map shows where the hiker is and
   // follows them; once finished it frames the whole track.
   const here = useHere(!finished, access);
@@ -171,57 +188,84 @@ export default function RecordScreen() {
             </View>
           )}
 
-          {/* The panel at the bottom, overlapping the map's lower edge. */}
-          <View style={[styles.sheet, { backgroundColor: colors.sheet, borderTopColor: colors.line }]}>
+          {/*
+            The panel at the bottom, overlapping the map's lower edge. With
+            large text or a card on a small phone it shrinks to the screen and
+            its contents scroll, while the main button stays put. When it all
+            fits, nothing scrolls.
+          */}
+          <View
+            style={[
+              styles.sheet,
+              !finished && styles.sheetPadding,
+              { backgroundColor: colors.sheet, borderTopColor: colors.line },
+            ]}>
             {finished ? (
-              <FinishPanel
-                // A new hike gets a fresh panel (and name field).
-                key={startedAt ?? 'none'}
-                defaultTitle={hikeTitle({ title: null, startedAt: startedAt ?? now })}
-                stats={stats}
-                online={online !== false}
-                saving={saving}
-                error={error}
-                onSave={(title) => run(() => save(title), () => router.navigate('/'))()}
-                onDiscard={run(discard)}
-              />
+              // Padded inside, so the Save button's glow isn't cut off.
+              <ScrollView
+                style={styles.scroll}
+                contentContainerStyle={styles.sheetPadding}
+                contentInsetAdjustmentBehavior="never"
+                alwaysBounceVertical={false}
+                keyboardShouldPersistTaps="handled">
+                <FinishPanel
+                  // A new hike gets a fresh panel (and name field).
+                  key={startedAt ?? 'none'}
+                  defaultTitle={hikeTitle({ title: null, startedAt: startedAt ?? now })}
+                  stats={stats}
+                  online={online !== false}
+                  saving={saving}
+                  error={error}
+                  onSave={(title) => run(() => save(title), () => router.navigate('/'))()}
+                  onDiscard={run(discard)}
+                />
+              </ScrollView>
             ) : (
               <>
-                {layout === 'map' && (
-                  <>
-                    <View style={styles.statusRow}>
-                      <RecorderStatusLine status={status} />
-                      {status !== 'idle' && (
-                        <Text style={[styles.points, { color: colors.muted3 }]}>
-                          {stats.pointCount} pts
-                        </Text>
-                      )}
-                    </View>
-                    <Text style={styles.clock}>{formatClock(elapsedS)}</Text>
-                    <RecordStatsRow stats={stats} />
-                  </>
+                {hasDetails && (
+                  <ScrollView
+                    style={[styles.scroll, styles.details]}
+                    contentContainerStyle={styles.detailsContent}
+                    // The screen already keeps clear of the tab bar.
+                    contentInsetAdjustmentBehavior="never"
+                    alwaysBounceVertical={false}>
+                    {layout === 'map' && (
+                      <>
+                        <View style={styles.statusRow}>
+                          <RecorderStatusLine status={status} />
+                          {status !== 'idle' && (
+                            <Text style={[styles.points, { color: colors.muted3 }]}>
+                              {stats.pointCount} pts
+                            </Text>
+                          )}
+                        </View>
+                        <Text style={styles.clock}>{formatClock(elapsedS)}</Text>
+                        <RecordStatsRow stats={stats} />
+                      </>
+                    )}
+                    {note && (
+                      <Text variant="small" color="muted">
+                        {note}
+                      </Text>
+                    )}
+                    {missingAccess && (
+                      <LocationAccessCard
+                        access={missingAccess}
+                        fixing={location.fixing}
+                        onFix={location.fix}
+                      />
+                    )}
+                    {showBatteryCard && <BatteryCard onDismiss={() => setBatteryDismissed(true)} />}
+                    {showNotificationsCard && (
+                      <NotificationsCard
+                        asking={notifications.asking}
+                        onAllow={notifications.ask}
+                        onDismiss={() => setNotificationsDismissed(true)}
+                      />
+                    )}
+                    <FormError message={error} />
+                  </ScrollView>
                 )}
-                {note && (
-                  <Text variant="small" color="muted">
-                    {note}
-                  </Text>
-                )}
-                {missingAccess && (
-                  <LocationAccessCard
-                    access={missingAccess}
-                    fixing={location.fixing}
-                    onFix={location.fix}
-                  />
-                )}
-                {showBatteryCard && <BatteryCard onDismiss={() => setBatteryDismissed(true)} />}
-                {showNotificationsCard && (
-                  <NotificationsCard
-                    asking={notifications.asking}
-                    onAllow={notifications.ask}
-                    onDismiss={() => setNotificationsDismissed(true)}
-                  />
-                )}
-                <FormError message={error} />
                 {status === 'idle' && !missingAccess && (
                   <Button
                     label="Start hike"
@@ -322,13 +366,31 @@ const styles = StyleSheet.create({
   },
   sheet: {
     marginTop: -SHEET_OVERLAP,
+    flexShrink: 1,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: 1,
+  },
+  sheetPadding: {
     gap: 16,
     paddingTop: 18,
     paddingHorizontal: 22,
     paddingBottom: 22,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    borderTopWidth: 1,
+  },
+  // A ScrollView grows to fill by default; this one only takes what it needs.
+  scroll: {
+    flexGrow: 0,
+  },
+  // Reaches into the sheet's sides and the gap above the button (and is padded
+  // back), so it doesn't cut off the glow of the buttons on its cards.
+  details: {
+    marginHorizontal: -22,
+    marginBottom: -16,
+  },
+  detailsContent: {
+    gap: 16,
+    paddingHorizontal: 22,
+    paddingBottom: 16,
   },
   points: {
     fontFamily: fonts.mono[400],

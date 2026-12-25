@@ -39,7 +39,7 @@ The lower corners of the adaptive foreground reach a little past Android's 66% s
 
 ## Colors
 
-Moss for actions, a warm sun above the trail. The tokens are in [tokens.ts](../src/theme/tokens.ts). Dark is the default. Settings also offers Light and System. From reading the configuration, not checked on a device: [app.json](../app.json) sets `userInterfaceStyle` to `dark`, which Android applies as night mode, so System may always show dark.
+Moss for actions, a warm sun above the trail. The tokens are in [tokens.ts](../src/theme/tokens.ts). Dark is the default. Settings also offers Light and System. [app.json](../app.json) sets `userInterfaceStyle` to `automatic`, so System can follow the phone. On an iPhone the keyboard, alerts, tab bar and back buttons follow the theme picked. On Android, system pieces such as alerts follow the phone instead. Not checked on a device.
 
 | Token | Dark | Light | Role |
 | --- | --- | --- | --- |

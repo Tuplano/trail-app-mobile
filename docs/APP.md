@@ -92,7 +92,7 @@ Take a made-up hike called "Sunrise ridge walk".
 3. **Save first.** [saveLocations](../src/tracking/save-locations.ts) drops fixes from before the start and ones no newer than the last, and appends the rest to `track_points`.
 4. **Live numbers.** The same batch [recomputes the numbers](../src/tracking/hike-stats.ts) from all saved points, stores them on the hike and only then updates the screen.
 5. **Pause and resume.** Pause stops GPS. The elapsed clock keeps counting pauses. Distance and moving time come from the points.
-6. **Finish.** GPS stops and the panel asks for a name. "Save hike" queues it in the outbox. "Discard" deletes the hike at once, with no second question, in the same way as [deleting a saved hike](#delete-a-hike). If the app closes before either, the hike is queued without a name when the app opens again.
+6. **Finish.** GPS stops and the panel asks for a name. "Save hike" queues it in the outbox. "Discard" asks first, then deletes the hike in the same way as [deleting a saved hike](#delete-a-hike). If the app closes before either, the hike is queued without a name when the app opens again.
 7. **Upload.** [uploadHike](../src/sync/upload-hike.ts) creates the hike on the server under the same ID, asks how far the server already got, sends the rest 500 points at a time and then tells it to finish. If the server lists missing ranges, those are sent and finish is repeated. Every step is safe to repeat.
 8. **Processing.** The API runs the same rules on the points, using a height map where it covers the hike, and works out XP and stamps. Each new peak reached gives a stamp of its own, which only you see.
 9. **Final numbers.** The app [asks for them](../src/sync/server-stats.ts), saves distance, moving time and climb over its own estimate, and the hike screen says "Final stats from the server". The elevation chart still comes from the phone's points, see [F18](FIXES.md#f18-elevation-chart-and-stats).
@@ -155,7 +155,7 @@ Feed, profile numbers, stamps and privacy zones are held in memory only. They ar
 | GPX import and export | Downloading a map region (Android only), place search |
 | Settings | Deleting the account |
 
-The map draws without signal only where you downloaded a region or recently viewed tiles. Recording works without any map. An iPhone cannot download regions yet, because the limit of 4 requests at a time that OpenFreeMap asks for is [set on Android only](../plugins/with-map-requests.js). Regions use the dark style, so the hike map stays dark even in the light theme. A region holds zoom levels 6 to 14, up to 3,000 tiles or 50 MB, and all regions together up to 2 GB. See [offline-area.ts](../src/features/offline-maps/offline-area.ts).
+The map draws without signal only where you downloaded a region or recently viewed tiles. Recording works without any map. An iPhone cannot download regions yet, because the limit of 4 requests at a time that OpenFreeMap asks for is [set on Android only](../plugins/with-map-requests.js). Regions use the dark style, so the hike map stays dark even in the light theme, and the track and dots on it keep the dark colors. A region holds zoom levels 6 to 14, up to 3,000 tiles or 50 MB, and all regions together up to 2 GB. See [offline-area.ts](../src/features/offline-maps/offline-area.ts).
 
 ## Sync and retry
 

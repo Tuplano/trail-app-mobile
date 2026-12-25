@@ -14,8 +14,8 @@ export default function AppTabs() {
     <NativeTabs
       backgroundColor={colors.bg}
       indicatorColor={colors.tint}
-      // Every colour is set here, because the system's own tab colours follow
-      // the phone's theme, not the one picked in Settings.
+      // Every colour is set here, because on Android the system's own tab colours
+      // follow the phone's theme, not the one picked in Settings.
       labelStyle={{ default: { color: colors.muted }, selected: { color: colors.text } }}
       iconColor={{ default: colors.muted, selected: colors.accentText }}
       rippleColor={colors.hover}

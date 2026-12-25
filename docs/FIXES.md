@@ -227,7 +227,7 @@ Working on it turned up a related problem, found by reading the API: the name fi
 
 ## F14 iOS
 
-**P1 · Partly done.** The iPhone now comes first. Set up: the bundle ID and URL scheme, the export-compliance answer and the Google sign-in plugin in [app.json](../app.json), the iOS Google client in [google.ts](../src/config/google.ts), a `simulator` profile in [eas.json](../eas.json), a warning on Record not to swipe the app away, and offline downloads hidden where they cannot be limited. The `development` profile builds on EAS and runs on an iPhone. That first run showed the floating tab bar covering the Start button on Record, now fixed.
+**P1 · Partly done.** The iPhone now comes first. Set up: the bundle ID and URL scheme, the export-compliance answer and the Google sign-in plugin in [app.json](../app.json), the iOS Google client in [google.ts](../src/config/google.ts), a `simulator` profile in [eas.json](../eas.json), a warning on Record not to swipe the app away, and offline downloads hidden where they cannot be limited. The `development` profile builds on EAS and runs on an iPhone. That first run showed the floating tab bar covering the Start button on Record, now fixed. Problems with the keyboard, the System theme and back button titles are fixed in code, see [F24](#f24-keyboard-theme-and-small-screens).
 
 Still open:
 
@@ -281,7 +281,7 @@ A long rest costs more, growing with the square of the fixes, from [collapseStop
 
 ## F17 Map legibility
 
-**P2 · Open.** The map is hard to read. The dark OpenFreeMap style is very faint in [screenshots](images/recording.png). The [hike map](../src/features/record/live-track-map.tsx) always uses it, even in the light theme, because offline regions are downloaded in that style. Not checked in sunlight.
+**P2 · Open.** The map is hard to read. The dark OpenFreeMap style is very faint in [screenshots](images/recording.png). The [hike map](../src/features/record/live-track-map.tsx) always uses it, even in the light theme, because offline regions are downloaded in that style. The track, the dots and the Recenter button now stay readable on it in the light theme, not checked on a phone. Not checked in sunlight.
 
 **Risk.** A hiker cannot see trails or roads around them outdoors.
 
@@ -374,3 +374,15 @@ Working on the fix turned up more of the same. Each was reproduced in a test:
 **Check.** Done: [session-end-recording.test.ts](../src/tracking/__tests__/session-end-recording.test.ts) ends A's session after Finish, while recording and during each recorder step, then signs in B or A and checks Record, GPS and the database. [session-end.test.ts](../src/features/auth/__tests__/session-end.test.ts) covers the rest of memory, with a real rejected refresh. The cases for every problem above fail on the old code. Still to do: on a phone, finish a hike and confirm that Sign out asks to save or discard it first. Then end the login on the server while recording with the screen locked, and confirm that the points continue after signing back in. Repeat it, sign in as another test account, and confirm that Record is empty and the "Recording your hike" notification is gone.
 
 [Roadmap milestone 1](ROADMAP.md#1-protect-data-and-accounts). Mobile task 51.35.
+
+## F24 Keyboard, theme and small screens
+
+**P1 · Fixed in code, 25 Dec 2026. Not checked on a phone.** The keyboard covered the Name field on Privacy zones, and on Android any field low on an ordinary screen. Settings → System was always dark. The hike map's line and Recenter button were hard to see in the light theme. Discard deleted a finished hike with one tap. On an iPhone, back buttons could read "(app)" and the comment field kept a gap above the keyboard. With large text or on a small phone, Record's panel could push Start hike off the screen.
+
+**Risk.** A hiker cannot see what they type or reach Start, or loses a hike by mistake.
+
+**Change.** [Screen](../src/components/ui/screen.tsx) and [Privacy zones](../src/app/privacy-zones.tsx) move clear of the keyboard, the [app config](../app.json) lets the theme follow the phone, the [Record panel](../src/app/%28app%29/record.tsx) scrolls above its main button and Discard asks first. The config change needs a new build.
+
+**Check.** Done: tests for the [theme sent to the phone](../src/theme/__tests__/appearance.test.ts) and the [sheet padding](../src/components/ui/__tests__/use-keyboard-open.test.ts). No screen is tested, see [F16](#f16-screen-and-end-to-end-tests). Still to do, on an iPhone and a small Android phone: type in the lowest field of each screen, switch the phone between light and dark with System picked, and set the largest text size and confirm that Start hike stays on screen.
+
+[Roadmap milestone 3](ROADMAP.md#3-prove-it-on-a-real-phone).

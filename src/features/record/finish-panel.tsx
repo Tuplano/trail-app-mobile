@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/form-error';
@@ -28,7 +28,8 @@ type FinishPanelProps = {
 
 /**
  * Shown after Finish, as in the design: name the hike, check its numbers,
- * then save it (it uploads) or discard it (it's deleted).
+ * then save it (it uploads) or discard it (it's deleted, after an
+ * "are you sure").
  */
 export function FinishPanel({
   defaultTitle,
@@ -42,6 +43,15 @@ export function FinishPanel({
   const colors = useColors();
   const [title, setTitle] = useState(defaultTitle);
   const units = useUnits();
+
+  // There is no way back from Discard, and it sits right next to Save.
+  const confirmDiscard = () => {
+    const message = "The hike and its route are deleted and can't be brought back.";
+    Alert.alert('Discard this hike?', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: onDiscard },
+    ]);
+  };
 
   return (
     <View style={styles.panel}>
@@ -78,7 +88,7 @@ export function FinishPanel({
         <Button
           label="Discard"
           variant="secondary"
-          onPress={onDiscard}
+          onPress={confirmDiscard}
           disabled={saving}
           style={styles.discard}
         />

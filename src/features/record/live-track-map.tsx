@@ -7,12 +7,12 @@ import {
   Map as MapView,
 } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { Button } from '@/components/ui/button';
+import { Text } from '@/components/ui/text';
 import { FALLBACK_CENTER, FOLLOW_ZOOM, MAP_STYLE_URLS } from '@/config/map';
 import type { PathPoint } from '@/db/track-points';
-import { radius } from '@/theme/tokens';
+import { palettes, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
 import { type CameraMove, cameraMove } from './follow-camera';
@@ -23,6 +23,12 @@ const FIT_PADDING = { top: 40, right: 40, bottom: 40, left: 40 };
 
 /** How zoomed out the map opens before it knows where the hiker is. */
 const UNKNOWN_ZOOM = 10;
+
+/**
+ * For everything drawn on the map. The map is dark in both themes, and the
+ * light theme's darker moss would hardly show on it.
+ */
+const mapColors = palettes.dark;
 
 /**
  * The hike's track drawn on a map.
@@ -144,7 +150,7 @@ export function LiveTrackMap({
               id="hike-track-casing"
               type="line"
               style={{
-                lineColor: colors.accent,
+                lineColor: mapColors.accent,
                 lineOpacity: 0.28,
                 lineWidth: 10,
                 lineCap: 'round',
@@ -155,7 +161,7 @@ export function LiveTrackMap({
               id="hike-track-line"
               type="line"
               style={{
-                lineColor: colors.accentHi,
+                lineColor: mapColors.accentHi,
                 lineWidth: 3.5,
                 lineCap: 'round',
                 lineJoin: 'round',
@@ -171,8 +177,8 @@ export function LiveTrackMap({
               type="circle"
               style={{
                 circleRadius: 5,
-                circleColor: colors.bg,
-                circleStrokeColor: colors.text,
+                circleColor: mapColors.bg,
+                circleStrokeColor: mapColors.text,
                 circleStrokeWidth: 2,
               }}
             />
@@ -186,8 +192,8 @@ export function LiveTrackMap({
               type="circle"
               style={{
                 circleRadius: 5,
-                circleColor: colors.accentText,
-                circleStrokeColor: colors.bg,
+                circleColor: mapColors.accentText,
+                circleStrokeColor: mapColors.bg,
                 circleStrokeWidth: 2,
               }}
             />
@@ -199,25 +205,39 @@ export function LiveTrackMap({
             <Layer
               id="you-are-here-halo"
               type="circle"
-              style={{ circleRadius: 14, circleColor: colors.accent, circleOpacity: 0.28 }}
+              style={{ circleRadius: 14, circleColor: mapColors.accent, circleOpacity: 0.28 }}
             />
             <Layer
               id="you-are-here-dot"
               type="circle"
               style={{
                 circleRadius: 6,
-                circleColor: colors.accentHi,
-                circleStrokeColor: colors.text,
+                circleColor: mapColors.accentHi,
+                circleStrokeColor: mapColors.text,
                 circleStrokeWidth: 2,
               }}
             />
           </GeoJSONSource>
         )}
       </MapView>
+      {/* Like "Stats view": solid enough to read over the map in either theme. */}
       {live && !following && position && (
-        <View style={[styles.recenter, { bottom: 12 + bottomInset }]}>
-          <Button label="Recenter" variant="secondary" onPress={recenter} />
-        </View>
+        <Pressable
+          onPress={recenter}
+          accessibilityRole="button"
+          hitSlop={4}
+          style={({ pressed }) => [
+            styles.recenter,
+            {
+              bottom: 12 + bottomInset,
+              backgroundColor: pressed ? colors.raised : colors.glass,
+              borderColor: colors.line,
+            },
+          ]}>
+          <Text variant="label" color="text">
+            Recenter
+          </Text>
+        </Pressable>
       )}
     </View>
   );
@@ -237,5 +257,11 @@ const styles = StyleSheet.create({
   recenter: {
     position: 'absolute',
     right: 12,
+    // 44 high to the finger with the hitSlop; grows with large text.
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    borderWidth: 1,
   },
 });
