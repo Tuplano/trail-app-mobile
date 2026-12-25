@@ -11,8 +11,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { errorMessage, NO_SIGNAL_MESSAGE } from '@/api/errors';
 import { Prohibit } from '@/components/ui/icons';
+import { loadMore, LoadMoreFooter } from '@/components/ui/load-more';
 import { Notice } from '@/components/ui/notice';
 import { Text } from '@/components/ui/text';
+import { usePullToRefresh } from '@/components/ui/use-pull-to-refresh';
 import { PersonRow } from '@/features/people/person-row';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
 import { fonts } from '@/theme/tokens';
@@ -29,6 +31,7 @@ import { unblockQuestion } from './moderation-rules';
 export function BlockedList() {
   const colors = useColors();
   const list = useBlockedPeople();
+  const pull = usePullToRefresh(list.refetch);
   const online = useSyncStatusStore((s) => s.online) !== false;
   // A ref, because a second quick tap comes before the screen shows it's busy.
   const working = useRef(false);
@@ -123,20 +126,14 @@ export function BlockedList() {
           </Text>
         }
         ListEmptyComponent={empty}
-        ListFooterComponent={
-          list.isFetchingNextPage ? (
-            <ActivityIndicator color={colors.accent} style={styles.spinner} />
-          ) : undefined
-        }
+        ListFooterComponent={<LoadMoreFooter list={list} />}
         contentContainerStyle={styles.list}
-        onEndReached={() => {
-          if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
-        }}
+        onEndReached={() => loadMore(list)}
         onEndReachedThreshold={0.6}
         refreshControl={
           <RefreshControl
-            refreshing={list.isRefetching && !list.isFetchingNextPage}
-            onRefresh={() => void list.refetch()}
+            refreshing={pull.refreshing}
+            onRefresh={pull.onRefresh}
             tintColor={colors.accent}
             colors={[colors.accent]}
             progressBackgroundColor={colors.surface}

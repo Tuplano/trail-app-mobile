@@ -12,8 +12,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/errors';
 import { DotsThree } from '@/components/ui/icons';
+import { loadMore, LoadMoreFooter } from '@/components/ui/load-more';
 import { Notice } from '@/components/ui/notice';
 import { Text } from '@/components/ui/text';
+import { usePullToRefresh } from '@/components/ui/use-pull-to-refresh';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { CommentsSheet, type CommentsFor } from '@/features/feed/comments-sheet';
 import { feedPosts } from '@/features/feed/feed-cache';
@@ -45,10 +47,8 @@ export default function UserProfileScreen() {
   const [moderating, setModerating] = useState<ModerationTarget | null>(null);
   const myId = useAuthStore((s) => s.user?.id);
 
-  const refresh = () => {
-    void profile.refetch();
-    void posts.refetch();
-  };
+  const refresh = () => Promise.all([profile.refetch(), posts.refetch()]);
+  const pull = usePullToRefresh(refresh);
 
   // Blocked from here, or from the comments on one of their posts: nothing is
   // left on this screen, so it closes.
@@ -170,20 +170,14 @@ export default function UserProfileScreen() {
         )}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
-        ListFooterComponent={
-          posts.isFetchingNextPage ? (
-            <ActivityIndicator color={colors.accent} style={styles.spinner} />
-          ) : undefined
-        }
+        ListFooterComponent={<LoadMoreFooter list={posts} />}
         contentContainerStyle={styles.list}
-        onEndReached={() => {
-          if (posts.hasNextPage && !posts.isFetchingNextPage) void posts.fetchNextPage();
-        }}
+        onEndReached={() => loadMore(posts)}
         onEndReachedThreshold={0.6}
         refreshControl={
           <RefreshControl
-            refreshing={(profile.isRefetching || posts.isRefetching) && !posts.isFetchingNextPage}
-            onRefresh={refresh}
+            refreshing={pull.refreshing}
+            onRefresh={pull.onRefresh}
             tintColor={colors.accent}
             colors={[colors.accent]}
             progressBackgroundColor={colors.surface}

@@ -12,8 +12,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { queryClient } from '@/api/query-client';
 import { MagnifyingGlass } from '@/components/ui/icons';
+import { loadMore, LoadMoreFooter } from '@/components/ui/load-more';
 import { Notice } from '@/components/ui/notice';
 import { Text } from '@/components/ui/text';
+import { usePullToRefresh } from '@/components/ui/use-pull-to-refresh';
 import type { UnsentPost } from '@/db/posts';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { CommentsSheet, type CommentsFor } from '@/features/feed/comments-sheet';
@@ -46,6 +48,7 @@ export default function FeedScreen() {
   const [commentsFor, setCommentsFor] = useState<CommentsFor | null>(null);
   const [moderating, setModerating] = useState<ModerationTarget | null>(null);
   const feed = useFeed();
+  const pull = usePullToRefresh(feed.refetch);
   const unsent = useUnsentPosts();
   const me = useAuthStore((s) => s.user);
   const online = useSyncStatusStore((s) => s.online) !== false;
@@ -148,22 +151,16 @@ export default function FeedScreen() {
         renderItem={renderRow}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
-        ListFooterComponent={
-          feed.isFetchingNextPage ? (
-            <ActivityIndicator color={colors.accent} style={styles.spinner} />
-          ) : undefined
-        }
+        ListFooterComponent={<LoadMoreFooter list={feed} />}
         contentContainerStyle={styles.list}
         // iPhone: lets the last post scroll clear of the floating tab bar.
         contentInsetAdjustmentBehavior="automatic"
-        onEndReached={() => {
-          if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage();
-        }}
+        onEndReached={() => loadMore(feed)}
         onEndReachedThreshold={0.6}
         refreshControl={
           <RefreshControl
-            refreshing={feed.isRefetching && !feed.isFetchingNextPage}
-            onRefresh={() => void feed.refetch()}
+            refreshing={pull.refreshing}
+            onRefresh={pull.onRefresh}
             tintColor={colors.accent}
             colors={[colors.accent]}
             progressBackgroundColor={colors.surface}

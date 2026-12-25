@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errorMessage, goneMessage, NO_SIGNAL_MESSAGE } from '@/api/errors';
 import { Avatar } from '@/components/ui/avatar';
 import { DotsThree, PaperPlaneRight, Trash, X } from '@/components/ui/icons';
+import { loadMore, LoadMoreFooter } from '@/components/ui/load-more';
 import { Text } from '@/components/ui/text';
 import { sheetBottomPadding, useKeyboardOpen } from '@/components/ui/use-keyboard-open';
 import { uuidv7 } from '@/db/ids';
@@ -187,7 +188,9 @@ export function CommentsSheet({
             keyExtractor={(c) => c.id}
             style={styles.list}
             contentContainerStyle={styles.listContent}
-            onEndReached={() => comments.hasNextPage && comments.fetchNextPage()}
+            onEndReached={() => loadMore(comments)}
+            onEndReachedThreshold={0.6}
+            ListFooterComponent={<LoadMoreFooter list={comments} />}
             ListEmptyComponent={
               comments.isPending ? (
                 <ActivityIndicator color={colors.accent} />

@@ -2,8 +2,10 @@ import { ActivityIndicator, FlatList, RefreshControl, StyleSheet } from 'react-n
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { goneMessage } from '@/api/errors';
+import { loadMore, LoadMoreFooter } from '@/components/ui/load-more';
 import { Notice } from '@/components/ui/notice';
 import { Text } from '@/components/ui/text';
+import { usePullToRefresh } from '@/components/ui/use-pull-to-refresh';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
 import { useColors } from '@/theme/use-colors';
@@ -19,6 +21,7 @@ import { PersonRow } from './person-row';
 export function FollowList({ userId, kind }: { userId: string; kind: FollowListKind }) {
   const colors = useColors();
   const list = useFollowList(userId, kind);
+  const pull = usePullToRefresh(list.refetch);
   const online = useSyncStatusStore((s) => s.online) !== false;
   const myId = useAuthStore((s) => s.user?.id);
   const people = list.data?.pages.flatMap((page) => page.items) ?? [];
@@ -61,20 +64,14 @@ export function FollowList({ userId, kind }: { userId: string; kind: FollowListK
           </Text>
         }
         ListEmptyComponent={empty}
-        ListFooterComponent={
-          list.isFetchingNextPage ? (
-            <ActivityIndicator color={colors.accent} style={styles.spinner} />
-          ) : undefined
-        }
+        ListFooterComponent={<LoadMoreFooter list={list} />}
         contentContainerStyle={styles.list}
-        onEndReached={() => {
-          if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
-        }}
+        onEndReached={() => loadMore(list)}
         onEndReachedThreshold={0.6}
         refreshControl={
           <RefreshControl
-            refreshing={list.isRefetching && !list.isFetchingNextPage}
-            onRefresh={() => void list.refetch()}
+            refreshing={pull.refreshing}
+            onRefresh={pull.onRefresh}
             tintColor={colors.accent}
             colors={[colors.accent]}
             progressBackgroundColor={colors.surface}
