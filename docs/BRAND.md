@@ -25,11 +25,12 @@ The mark is mountains with a trail cut through them, and a sun. It is drawn by [
 
 ## Files
 
-There is no SVG master file in the repository. The only vector source is the traced path in the component.
+The vector source of the mark is the traced path in the component. The website's SVG files are copies of it.
 
 | File | What it is |
 | --- | --- |
 | [icon.png](../assets/images/icon.png) | 1024 px, opaque. Mark on `#0D120D`. |
+| [mark.svg](../site/mark.svg) and [icon.svg](../site/icon.svg) | The mark and the browser icon of the website. Change them with the component. |
 | [android-icon-foreground.png](../assets/images/android-icon-foreground.png) | 1024 px, transparent. The mark for the Android adaptive icon. |
 | [android-icon-background.png](../assets/images/android-icon-background.png) | 1024 px, solid `#0D120D`. |
 | [android-icon-monochrome.png](../assets/images/android-icon-monochrome.png) | 1024 px, white on transparent, for themed icons. The sun merges with the mountains. |

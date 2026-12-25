@@ -78,10 +78,11 @@ The four tabs are Record, History, Feed and Profile.
 | [Find people](../src/app/search.tsx), [their profile](../src/app/users/%5Bid%5D/index.tsx), [followers](../src/app/users/%5Bid%5D/followers.tsx), [following](../src/app/users/%5Bid%5D/following.tsx) | Search, follow and browse. Report or block someone from their profile. |
 | [Profile](../src/app/%28app%29/%28profile%29/profile.tsx) and [edit profile](../src/app/%28app%29/%28profile%29/edit-profile.tsx) | Level, totals, newest stamps, name and username. |
 | [Achievements](../src/app/%28app%29/%28profile%29/achievements/index.tsx) and [one track](../src/app/%28app%29/%28profile%29/achievements/%5Btrack%5D.tsx) | Level, stamps, how far you have come in distance and climb, counts and recent unlocks. One track lists its stops. |
-| [Offline maps](../src/app/%28app%29/%28profile%29/offline-maps.tsx) and [new region](../src/app/%28app%29/%28profile%29/offline-map-new.tsx) | Download map areas and delete them. Android only for now. |
+| [Offline maps](../src/app/%28app%29/%28profile%29/offline-maps.tsx) and [new region](../src/app/%28app%29/%28profile%29/offline-map-new.tsx) | Download map areas and delete them. |
 | [Privacy zones](../src/app/privacy-zones.tsx) | Circles where your route is hidden from others. |
-| [Settings](../src/app/%28app%29/%28profile%29/settings.tsx) and [delete account](../src/app/%28app%29/%28profile%29/delete-account.tsx) | Units, theme, photos on Wi-Fi, battery, Google, sign out, deletion. |
+| [Settings](../src/app/%28app%29/%28profile%29/settings.tsx) and [delete account](../src/app/%28app%29/%28profile%29/delete-account.tsx) | Units, theme, photos on Wi-Fi, battery, Google, sign out, deletion. Links to the website's privacy policy and support page. |
 | [Blocked people](../src/app/%28app%29/%28profile%29/blocked-people.tsx) | Who you blocked, and unblocking them. |
+| [Map and data credits](../src/app/%28app%29/%28profile%29/map-credits.tsx) | Who the maps, mountain names and heights come from. The text is in [credits.ts](../src/config/credits.ts). |
 
 ## Follow one hike
 
@@ -152,7 +153,7 @@ Feed, profile numbers, stamps and privacy zones are held in memory only. They ar
 | Deleting a hike or a post, and editing a hike (the server is told later) | Taking a deleted or hidden hike away from others, deleting a comment |
 | Replaying your own hike on the simple map, if its points are on this phone | The 3D replay, and replaying anyone else's hike |
 | Writing a post (it is queued) | Achievements and privacy zones after a restart |
-| GPX import and export | Downloading a map region (Android only), place search |
+| GPX import and export | Downloading a map region, place search |
 | Settings | Deleting the account |
 
 The map draws without signal only where you downloaded a region or recently viewed tiles. Recording works without any map. [OpenFreeMap's terms](https://openfreemap.org/tos) allow downloads with at most 4 requests at a time, which is [set on Android](../plugins/with-map-requests.js), or with MapLibre's own download at its default settings, which the iPhone uses. An iPhone pauses a download while the app is in the background. Downloading on an iPhone has not been tried yet. Regions are downloaded for the dark style, so the hike map stays dark even in the light theme, and the track and dots on it keep the dark colors. A region holds zoom levels 6 to 14, up to 3,000 tiles or 50 MB, and all regions together up to 2 GB. See [offline-area.ts](../src/features/offline-maps/offline-area.ts).
@@ -198,6 +199,17 @@ Each hike carries its owner's ID. History, counts and the outbox show and upload
 
 The battery tips link to dontkillmyapp.com and open in your browser only if you tap them.
 
+## Publish the website
+
+[site/](../site/) is the public website: a home page, the privacy policy and support. It is plain HTML and CSS with no build step, no scripts and no requests to other sites. It is not published yet. The app opens two of its pages, see [links.ts](../src/config/links.ts).
+
+1. On Vercel, import this repository.
+2. Set Framework Preset to Other and Root Directory to `site`. Leave the build command empty.
+3. Deploy, then open `/privacy` and `/support` in a private window.
+4. If the address is not `https://bakas.vercel.app`, replace it in [links.ts](../src/config/links.ts) and in the canonical and `og:` tags of the three pages. [A test](../src/config/__tests__/links.test.ts) fails if the app and the pages disagree.
+
+When the app or the server starts to store, send or show something new, change [the policy](../site/privacy/index.html) and its date in the same piece of work.
+
 ## Shared distance rules
 
 Distance, climb and moving time come from one set of rules that lives in the API. The app keeps a copy in [tracking/geo](../src/tracking/geo/). Change the rules in the API, then run `npm run sync:geo`. [The script](../scripts/sync-geo.js) with `-- --check` reports a stale copy. CI does not check this, because it has no copy of the API.
@@ -226,6 +238,7 @@ The intent is that each layer uses only the layers below it, so recording and up
 | How a hike is edited | [hike-edits.ts](../src/db/hike-edits.ts) and [upload-hike-edit.ts](../src/sync/upload-hike-edit.ts) |
 | How a post is deleted | [post-deletions.ts](../src/db/post-deletions.ts) and [upload-post-delete.ts](../src/sync/upload-post-delete.ts) |
 | The replay | [features/replay](../src/features/replay/), and its map colors and credits in [replay-map.ts](../src/config/replay-map.ts) |
+| The website and privacy policy | [site](../site/), see [publish the website](#publish-the-website) |
 | Reporting and blocking | [features/moderation](../src/features/moderation/) |
 | A table or query | [src/db](../src/db/). Schema changes are new entries in `MIGRATIONS`. |
 | Number and date formats | [format.ts](../src/features/record/format.ts) and [hike-summary.ts](../src/features/history/hike-summary.ts) |

@@ -27,6 +27,8 @@ export { InfoIcon as Info } from 'phosphor-react-native/src/icons/Info';
 export { PlusIcon as Plus } from 'phosphor-react-native/src/icons/Plus';
 export { ShareNetworkIcon as ShareNetwork } from 'phosphor-react-native/src/icons/ShareNetwork';
 export { XIcon as X } from 'phosphor-react-native/src/icons/X';
+export { ShieldCheckIcon as ShieldCheck } from 'phosphor-react-native/src/icons/ShieldCheck';
+export { QuestionIcon as Question } from 'phosphor-react-native/src/icons/Question';
 export { WifiHighIcon as WifiHigh } from 'phosphor-react-native/src/icons/WifiHigh';
 export { BatteryChargingIcon as BatteryCharging } from 'phosphor-react-native/src/icons/BatteryCharging';
 export { SignOutIcon as SignOut } from 'phosphor-react-native/src/icons/SignOut';

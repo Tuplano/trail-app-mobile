@@ -10,6 +10,7 @@ import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
 import { useSignUp } from '@/features/auth/auth-api';
 import { ContinueWithGoogle } from '@/features/auth/continue-with-google';
+import { PrivacyNote } from '@/features/auth/privacy-note';
 import { describeAuthError, type FieldErrors, validateSignUp } from '@/features/auth/validation';
 
 export default function SignUpScreen() {
@@ -126,6 +127,7 @@ export default function SignUpScreen() {
           style={styles.submit}
         />
         <ContinueWithGoogle disabled={signUp.isPending} />
+        <PrivacyNote start="By creating an account" />
         <Text variant="small" color="muted2" style={styles.switch}>
           Already have an account?{' '}
           <Link href="/sign-in" replace>

@@ -25,6 +25,7 @@ export default function ProfileLayout() {
       <Stack.Screen name="settings" options={{ title: '', headerBackTitle: 'Profile' }} />
       <Stack.Screen name="edit-profile" options={{ title: '', headerBackTitle: 'Profile' }} />
       <Stack.Screen name="blocked-people" options={{ title: '', headerBackTitle: 'Settings' }} />
+      <Stack.Screen name="map-credits" options={{ title: '', headerBackTitle: 'Settings' }} />
       <Stack.Screen name="delete-account" options={{ title: '', headerBackTitle: 'Settings' }} />
       <Stack.Screen name="offline-maps" options={{ title: '', headerBackTitle: 'Profile' }} />
       <Stack.Screen name="achievements/index" options={{ title: '', headerBackTitle: 'Profile' }} />

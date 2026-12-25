@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bakas: hike tracker that works without signal</title>
+    <meta name="description" content="Bakas records your route, distance and climb on your phone, even where there is no signal. Coming to iPhone.">
+    <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#0d120d" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f5f7ef" media="(prefers-color-scheme: light)">
+    <link rel="canonical" href="https://bakas.vercel.app/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Bakas">
+    <meta property="og:url" content="https://bakas.vercel.app/">
+    <meta property="og:title" content="Every hike leaves a trace">
+    <meta property="og:description" content="Bakas records your route, distance and climb on your phone, even where there is no signal. Coming to iPhone.">
+    <meta property="og:image" content="https://bakas.vercel.app/images/og.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Bakas. Every hike leaves a trace. A phone shows a hike being recorded on a map, with sample data.">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="preload" href="/fonts/Baloo2-800ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/" aria-current="page"><img src="/mark.svg" alt="" width="83" height="56">Bakas</a>
+      <nav aria-label="Main">
+        <a href="/support">Support</a>
+        <a href="/privacy">Privacy</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="copy">
+          <h1>Every hike leaves a trace.</h1>
+          <p class="lead">Bakas records your route, distance and climb on your phone, even where there is no signal.</p>
+          <p class="status"><b>Coming to iPhone</b> <span>Android later.</span></p>
+          <p class="meaning"><i>Bakas</i> is Filipino for a trace, a track or a footprint.</p>
+        </div>
+        <div class="shot">
+          <svg class="way" viewBox="0 0 1000 520" aria-hidden="true"><path class="route halo" d="M30 470C40 463 70 433 90 430C110 427 129 457 150 452C171 447 197 420 215 400C233 380 241 343 260 330C279 317 308 315 330 322C352 329 369 362 390 372C411 382 435 388 455 380C475 372 492 344 510 322C528 300 538 268 560 250C582 232 613 215 640 215C667 215 693 252 720 250C747 248 777 222 800 200C823 178 838 135 860 120C882 105 908 120 930 110C952 100 980 68 990 60"/><path class="route walk" d="M30 470C40 463 70 433 90 430C110 427 129 457 150 452C171 447 197 420 215 400C233 380 241 343 260 330C279 317 308 315 330 322C352 329 369 362 390 372C411 382 435 388 455 380C475 372 492 344 510 322C528 300 538 268 560 250C582 232 613 215 640 215C667 215 693 252 720 250C747 248 777 222 800 200C823 178 838 135 860 120C882 105 908 120 930 110C952 100 980 68 990 60"/><circle cx="30" cy="470" r="9" fill="var(--bg)" stroke="var(--text)" stroke-width="4"/></svg>
+          <div class="phone"><img src="/images/recording.webp" width="720" height="1560" alt="Recording a hike: the route so far on a dark map, 1 hour 23 minutes, 5.37 km, 523 m of climb, and a Pause button."></div>
+        </div>
+      </section>
+      <p class="sample">The app’s screens on this page show sample data, not real people or real hikes.</p>
+
+      <section class="band split">
+        <div>
+          <h2>No signal?<br>It keeps recording.</h2>
+          <p class="intro">Trails and mobile data rarely go together. Bakas is made to work without the internet and catch up later.</p>
+          <ol class="steps">
+            <li><h3>Saved on your phone first</h3><p>GPS works without mobile data. Each point is saved on your phone as you walk.</p></li>
+            <li><h3>Lock the screen and walk</h3><p>Recording goes on with your phone in your pocket. On an iPhone, don’t swipe Bakas away: that stops the recording.</p></li>
+            <li><h3>Uploaded when you’re back online</h3><p>Open Bakas when you have signal and your hike uploads to your account. If the connection drops, it continues from where it stopped.</p></li>
+          </ol>
+          <p class="note">You need the internet once, to sign in.</p>
+        </div>
+        <div class="card"><img src="/images/history.webp" width="840" height="1000" loading="lazy" alt="The History screen with sample hikes. Each one shows its distance, moving time, climb and the word Synced."></div>
+      </section>
+
+      <section class="band next split flip">
+        <div>
+          <h2>Look back at the whole day</h2>
+          <p class="intro">Finish a hike and it stays in your History, with its map and its numbers.</p>
+          <ul class="facts">
+            <li><strong>Route and distance</strong> Your path on the map, and how far you walked.</li>
+            <li><strong>Moving time and pace</strong> The time you were walking, without the stops.</li>
+            <li><strong>Climb</strong> How many meters you went up in all.</li>
+            <li><strong>Elevation chart</strong> The shape of the hike, from the lowest point to the highest.</li>
+          </ul>
+        </div>
+        <div class="card"><img src="/images/hike.webp" width="840" height="1244" loading="lazy" alt="A sample hike named Sunrise ridge walk: its route on a map, 8.37 km, 2 hours 7 minutes, 524 m of climb, and an elevation chart from 206 to 734 m."></div>
+      </section>
+
+      <section class="replay">
+        <h2>Play your hike back over 3D mountains</h2>
+        <p class="intro">The whole route draws itself over the terrain in 30 seconds, however long the walk took. The mountains need signal. Without it, your own hikes play on a simple map.</p>
+        <svg class="ridge" viewBox="0 0 1200 320" preserveAspectRatio="none" aria-hidden="true"><path class="far" d="M0 210C20 200 87 155 120 150C153 145 165 193 200 180C235 167 293 78 330 70C367 62 385 117 420 130C455 143 493 147 540 150C587 153 653 165 700 150C747 135 787 67 820 60C853 53 868 112 900 110C932 108 975 47 1010 50C1045 53 1078 122 1110 130C1142 138 1185 105 1200 100V320H0Z"/><path class="near" d="M0 300C13 294 55 267 80 262C105 257 124 282 150 272C176 262 210 215 235 205C260 195 276 225 300 214C324 203 357 150 380 140C403 130 417 162 440 152C463 142 498 87 520 78C542 69 555 100 575 96C595 92 619 55 640 56C661 57 680 98 700 104C720 110 735 81 760 92C785 103 822 158 850 168C878 178 903 140 930 150C957 160 985 215 1010 226C1035 237 1048 204 1080 214C1112 224 1180 274 1200 286V320H0Z"/><path class="todo" d="M0 300C13 294 55 267 80 262C105 257 124 282 150 272C176 262 210 215 235 205C260 195 276 225 300 214C324 203 357 150 380 140C403 130 417 162 440 152C463 142 498 87 520 78C542 69 555 100 575 96C595 92 619 55 640 56C661 57 680 98 700 104C720 110 735 81 760 92C785 103 822 158 850 168C878 178 903 140 930 150C957 160 985 215 1010 226C1035 237 1048 204 1080 214C1112 224 1180 274 1200 286"/><path class="done" d="M0 300C13 294 55 267 80 262C105 257 124 282 150 272C176 262 210 215 235 205C260 195 276 225 300 214C324 203 357 150 380 140C403 130 417 162 440 152C463 142 498 87 520 78C542 69 555 100 575 96C595 92 619 55 640 56"/></svg>
+      </section>
+
+      <section class="band">
+        <h2>Collect stamps shaped like your route</h2>
+        <p class="intro">Reach a mountain on our map and you get its stamp, with the line you walked to get there. Longer hikes, bigger climbs and early starts earn others.</p>
+        <ul class="stamps">
+          <li><img src="/images/stamp-peak-pulag.svg" alt="Example stamp: Mount Pulag, a round stamp with the route to the top." width="200" height="200" loading="lazy"></li>
+          <li><img src="/images/stamp-distance-4.svg" alt="Example stamp: Sagada, a stop on the distance track." width="200" height="200" loading="lazy"></li>
+          <li><img src="/images/stamp-sunrise.svg" alt="Example stamp: Sunrise Hiker." width="200" height="200" loading="lazy"></li>
+          <li><img src="/images/stamp-peak-halcon.svg" alt="Example stamp: Mount Halcon, a round stamp with a different route." width="200" height="200" loading="lazy"></li>
+          <li><img src="/images/stamp-climb-1500m.svg" alt="Example stamp: Mountain Day, for climbing 1,500 m in one hike." width="200" height="200" loading="lazy"></li>
+          <li><img src="/images/stamp-night-owl.svg" alt="Example stamp: Night Owl, for a hike in the dark." width="200" height="200" loading="lazy"></li>
+        </ul>
+        <p class="note">Example stamps with made-up routes and dates.</p>
+      </section>
+
+      <section class="band next split">
+        <div>
+          <h2>Private until you share it</h2>
+          <p class="intro">Every hike starts as Only me. You choose who can see it, one hike at a time.</p>
+          <dl class="levels">
+            <div><dt>Only me</dt><dd>Other people can’t see it.</dd></div>
+            <div><dt>Followers</dt><dd>People who follow you can see it. Anyone with an account can follow you.</dd></div>
+            <div><dt>Public</dt><dd>Anyone can see it.</dd></div>
+          </dl>
+          <p class="note">A privacy zone hides the part of your route near home, or any place you pick, from everyone but you. The distance and time still count the whole walk. <a href="/privacy">Read the privacy policy</a>.</p>
+        </div>
+        <div class="pair">
+          <figure><p>What you see</p><svg viewBox="0 0 300 320" role="img" aria-label="Your view: the whole route, with a dashed circle around its start near home."><g class="contour"><path d="M-10 60C60 10 120 60 180 30S260 -10 300 20"/><path d="M-10 120C50 80 90 130 150 110S250 60 310 90"/><path d="M-10 250C60 220 110 280 170 262S260 230 310 262"/><path d="M-10 296C60 270 120 316 190 298S270 284 310 300"/></g><circle class="zone" cx="213" cy="197" r="52"/><g><path class="route halo" d="M205 193C200 197 183 208 177 215C170 222 167 227 164 235C160 243 160 255 156 261C153 268 148 272 143 274C138 276 132 277 125 273C117 269 106 257 99 250C91 243 84 237 80 230C76 223 76 216 75 209C75 202 77 194 78 188C79 182 82 178 81 173C81 168 81 163 75 157C69 151 51 144 44 137C37 131 36 130 33 121C30 112 27 95 26 84C24 74 22 66 23 60C23 53 26 49 29 45C33 42 35 39 44 40C53 42 72 52 86 54C99 55 113 50 127 50C141 49 157 56 169 53C181 50 192 37 200 32C208 28 212 26 218 27C224 28 232 32 236 38C241 44 244 54 247 64C250 73 252 87 253 92"/><path class="route walk" d="M205 193C200 197 183 208 177 215C170 222 167 227 164 235C160 243 160 255 156 261C153 268 148 272 143 274C138 276 132 277 125 273C117 269 106 257 99 250C91 243 84 237 80 230C76 223 76 216 75 209C75 202 77 194 78 188C79 182 82 178 81 173C81 168 81 163 75 157C69 151 51 144 44 137C37 131 36 130 33 121C30 112 27 95 26 84C24 74 22 66 23 60C23 53 26 49 29 45C33 42 35 39 44 40C53 42 72 52 86 54C99 55 113 50 127 50C141 49 157 56 169 53C181 50 192 37 200 32C208 28 212 26 218 27C224 28 232 32 236 38C241 44 244 54 247 64C250 73 252 87 253 92"/></g><circle class="ring" cx="205" cy="193" r="7"/><circle class="dot" cx="253" cy="92" r="8"/></svg></figure>
+          <figure><p>What others see</p><svg viewBox="0 0 300 320" role="img" aria-label="What others see: the same route with the part inside the circle missing."><defs><mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="320"><path d="M0 0H300V320H0Z" fill="#fff"/><circle cx="213" cy="197" r="52" fill="#000"/></mask></defs><g class="contour"><path d="M-10 60C60 10 120 60 180 30S260 -10 300 20"/><path d="M-10 120C50 80 90 130 150 110S250 60 310 90"/><path d="M-10 250C60 220 110 280 170 262S260 230 310 262"/><path d="M-10 296C60 270 120 316 190 298S270 284 310 300"/></g><g mask="url(#cut)"><path class="route halo" d="M205 193C200 197 183 208 177 215C170 222 167 227 164 235C160 243 160 255 156 261C153 268 148 272 143 274C138 276 132 277 125 273C117 269 106 257 99 250C91 243 84 237 80 230C76 223 76 216 75 209C75 202 77 194 78 188C79 182 82 178 81 173C81 168 81 163 75 157C69 151 51 144 44 137C37 131 36 130 33 121C30 112 27 95 26 84C24 74 22 66 23 60C23 53 26 49 29 45C33 42 35 39 44 40C53 42 72 52 86 54C99 55 113 50 127 50C141 49 157 56 169 53C181 50 192 37 200 32C208 28 212 26 218 27C224 28 232 32 236 38C241 44 244 54 247 64C250 73 252 87 253 92"/><path class="route walk" d="M205 193C200 197 183 208 177 215C170 222 167 227 164 235C160 243 160 255 156 261C153 268 148 272 143 274C138 276 132 277 125 273C117 269 106 257 99 250C91 243 84 237 80 230C76 223 76 216 75 209C75 202 77 194 78 188C79 182 82 178 81 173C81 168 81 163 75 157C69 151 51 144 44 137C37 131 36 130 33 121C30 112 27 95 26 84C24 74 22 66 23 60C23 53 26 49 29 45C33 42 35 39 44 40C53 42 72 52 86 54C99 55 113 50 127 50C141 49 157 56 169 53C181 50 192 37 200 32C208 28 212 26 218 27C224 28 232 32 236 38C241 44 244 54 247 64C250 73 252 87 253 92"/></g><circle class="dot" cx="253" cy="92" r="8"/></svg></figure>
+        </div>
+      </section>
+
+      <section class="band also">
+        <h2>Also in Bakas</h2>
+        <ul>
+          <li><strong>Offline maps.</strong> Download the map of an area before you go.</li>
+          <li><strong>GPX in and out.</strong> Import routes from other apps, and export yours.</li>
+          <li><strong>Kilometers or miles.</strong> Change it any time in Settings.</li>
+          <li><strong>Light and dark.</strong> Pick one, or follow your phone.</li>
+        </ul>
+      </section>
+    </main>
+    <footer class="bottom">
+      <div class="links">
+        <a href="/privacy">Privacy</a>
+        <a href="/support">Support</a>
+        <a href="mailto:cultcultr098@gmail.com">cultcultr098@gmail.com</a>
+      </div>
+      <p>Maps in the app and in these pictures: <a href="https://openfreemap.org">OpenFreeMap</a>, © <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Mountain names also come from OpenStreetMap.</p>
+    </footer>
+  </body>
+</html>

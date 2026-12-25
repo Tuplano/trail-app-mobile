@@ -52,7 +52,7 @@ iPhone:
 
 Both:
 
-- [ ] Publish the privacy policy and data credits. See [F11](FIXES.md#f11-privacy-policy-and-data-credits).
+- [ ] Publish the website with the privacy policy, after adding the names of the hosting, photo storage and email companies. The app's links and data credits are built. See [F11](FIXES.md#f11-privacy-policy-and-data-credits).
 - [ ] Finish the [name review](BRAND.md#name) and check the [app IDs](BRAND.md#identifiers-kept) before the first store upload.
 - [ ] Make the store text and graphics under the name Bakas: a 512 px icon, a 1024 by 500 feature graphic and screenshots.
 - [ ] Prepare a demo account and the background location video.

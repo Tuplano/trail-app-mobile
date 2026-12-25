@@ -36,7 +36,7 @@
 - Imports and exports GPX files.
 - Deletes a hike with its post, or only the post, also without signal. The server is told once the phone is online.
 - Renames a hike and changes who can see it after sharing, also without signal.
-- Downloads map areas for use without signal (Android only for now).
+- Downloads map areas for use without signal.
 - Shares a hike with photos and a caption, as Public, Followers or Only me. Follow people, like and comment.
 - Hides your route inside privacy zones from other people.
 - Awards levels and stamps. Each stamp carries the shape of the trail walked for it, and walking and climbing add up to places and heights on a line.
@@ -105,7 +105,8 @@ src/
   api/          API client and generated types
   components/   shared UI and the tab bar
   theme/        colors, type and radii
-  config/       API address, maps, Sentry
+  config/       API address, maps, credits, website links, Sentry
+site/           website: home, privacy policy and support
 ```
 
 To find where to change something, see [code layout](docs/APP.md#code-layout).

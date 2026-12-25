@@ -1,14 +1,17 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { FormError } from '@/components/ui/form-error';
 import {
   BatteryCharging,
   CircleDashed,
   GoogleLogo,
+  MapTrifold,
   Prohibit,
+  Question,
+  ShieldCheck,
   SignOut,
   Trash,
   WifiHigh,
@@ -16,6 +19,7 @@ import {
 import { Screen } from '@/components/ui/screen';
 import { Text } from '@/components/ui/text';
 import { Toggle } from '@/components/ui/toggle';
+import { PRIVACY_POLICY_URL, SUPPORT_URL } from '@/config/links';
 import type { Appearance, Settings } from '@/db/settings';
 import { signOut } from '@/features/auth/auth-api';
 import { useAuthStore } from '@/features/auth/auth-store';
@@ -36,8 +40,10 @@ import { useColors } from '@/theme/use-colors';
 
 /**
  * Settings, laid out as in the design: units, appearance, photos on Wi-Fi
- * only, privacy zones, blocked people (not in the design), battery optimization (Android), Google sign-in, sign
- * out and account deletion. The design's Recorder choice was left out.
+ * only, privacy zones, blocked people (not in the design), battery optimization
+ * (Android), Google sign-in, sign out and account deletion. The privacy policy,
+ * help and credits aren't in the design either. The design's Recorder choice
+ * was left out.
  */
 export default function SettingsScreen() {
   const colors = useColors();
@@ -77,6 +83,14 @@ export default function SettingsScreen() {
 
   const openBattery = () => {
     openBatterySettings().catch((e: unknown) => console.warn('Could not open battery settings', e));
+  };
+
+  const openPage = (url: string) => {
+    setError(null);
+    Linking.openURL(url).catch((e: unknown) => {
+      console.warn('Could not open a page', e);
+      setError(`Couldn't open the page. Its address is ${url}`);
+    });
   };
 
   const card = { backgroundColor: colors.surface, borderColor: colors.line2 };
@@ -157,7 +171,32 @@ export default function SettingsScreen() {
           detail={signOutBlocked ?? undefined}
           disabled={signOutBlocked !== null}
           onPress={signOut}
+          last
         />
+      </View>
+
+      <View style={[styles.card, styles.list, card]}>
+        <SettingsRow
+          icon={ShieldCheck}
+          label="Privacy policy"
+          accessibilityRole="link"
+          onPress={() => openPage(PRIVACY_POLICY_URL)}
+        />
+        <SettingsRow
+          icon={Question}
+          label="Help and support"
+          accessibilityRole="link"
+          onPress={() => openPage(SUPPORT_URL)}
+        />
+        <SettingsRow
+          icon={MapTrifold}
+          label="Map and data credits"
+          onPress={() => router.push('/map-credits')}
+          last
+        />
+      </View>
+
+      <View style={[styles.card, styles.list, card]}>
         <SettingsRow
           icon={Trash}
           label="Delete account"

@@ -191,13 +191,19 @@ Working on it turned up a related problem, found by reading the API: the name fi
 
 ## F11 Privacy policy and data credits
 
-**P1 · Open.** The app links to no privacy policy. A draft exists outside the repository. The server uses Copernicus elevation data, and the app shows no credit for it. Map tiles are credited on the map itself, and the replay also credits its height tiles. Start from [settings](../src/app/%28app%29/%28profile%29/settings.tsx) and [sign up](../src/app/sign-up.tsx).
+**P1 · Built, 26 Dec 2026. Not published, not checked on a phone.** The app linked to no privacy policy, and nothing credited the Copernicus elevation data the server uses.
 
 **Risk.** The app collects background location, and stores require a policy. The elevation data's license asks for a credit.
 
-**Suggested change.** Publish the policy, link it from sign up and Settings, and add a credits line. The policy must say that a copy of reported posts and comments is kept for up to a year, see [F08](#f08-report-and-block). It must also say that a replay asks OpenFreeMap for the map and Amazon (AWS) for the height tiles of the hike's area. Both see the phone's internet address and roughly where the hike was, but no account.
+**Change.** The [privacy policy](../site/privacy/index.html) and a [support page](../site/support/index.html) are part of the website in [site/](../site/). [Settings](../src/app/%28app%29/%28profile%29/settings.tsx) opens both, and has a [credits screen](../src/app/%28app%29/%28profile%29/map-credits.tsx) with the license's own words. [Sign up](../src/app/sign-up.tsx) and [sign in](../src/app/sign-in.tsx) link to the policy and state the minimum age of 13.
 
-**Check.** It fails if the policy and the Copernicus credit cannot be reached from the installed app.
+Left to do:
+
+- Publish the site, see [publish the website](APP.md#publish-the-website). Until then the links in the app lead nowhere.
+- Add to the policy, before release: the names of the hosting, photo storage and email companies, how long server backups and logs keep deleted data, and whether Sentry and NestJS Observe are on.
+- Fill in the privacy forms of the App Store and Google Play so they match the policy.
+
+**Check.** Done: [links.test.ts](../src/config/__tests__/links.test.ts) and [credits.test.ts](../src/config/__tests__/credits.test.ts). Still to do: open the policy, the support page and the credits from the installed app. It fails if any of them cannot be reached.
 
 [Roadmap milestone 5](ROADMAP.md#5-release-on-iphone-then-android). Mobile task 51.9.
 

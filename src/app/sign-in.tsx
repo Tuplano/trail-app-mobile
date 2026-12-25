@@ -11,6 +11,7 @@ import { TextField } from '@/components/ui/text-field';
 import { useSignIn } from '@/features/auth/auth-api';
 import { ContinueWithGoogle } from '@/features/auth/continue-with-google';
 import { usePasswordResetStore } from '@/features/auth/password-reset-store';
+import { PrivacyNote } from '@/features/auth/privacy-note';
 import { describeAuthError, type FieldErrors, validateSignIn } from '@/features/auth/validation';
 
 export default function SignInScreen() {
@@ -84,6 +85,7 @@ export default function SignInScreen() {
         </Text>
         <Button label="Sign in" onPress={submit} loading={signIn.isPending} style={styles.submit} />
         <ContinueWithGoogle disabled={signIn.isPending} />
+        <PrivacyNote start="If you create an account with Google," />
         <Text variant="small" color="muted2" style={styles.switch}>
           New here?{' '}
           <Link href="/sign-up" replace>

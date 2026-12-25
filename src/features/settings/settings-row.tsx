@@ -36,7 +36,7 @@ export function SettingsRow({
   onPress?: () => void;
   disabled?: boolean;
   last?: boolean;
-  accessibilityRole?: 'button' | 'switch';
+  accessibilityRole?: 'button' | 'switch' | 'link';
   accessibilityState?: { checked?: boolean; disabled?: boolean };
 }) {
   const colors = useColors();
