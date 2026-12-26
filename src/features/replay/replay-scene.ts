@@ -41,7 +41,7 @@ export type SceneOptions = {
   onReady: () => void;
   /** Land heights along the route, when the map has them. */
   onHeights: (profile: number[]) => void;
-  /** The 3D view can't be shown. */
+  /** The 3D map can't be shown. */
   onFail: (why: string) => void;
 };
 

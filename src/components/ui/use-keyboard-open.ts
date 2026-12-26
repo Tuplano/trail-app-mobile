@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Keyboard, Platform } from 'react-native';
+import { Dimensions, Keyboard, type KeyboardMetrics, Platform } from 'react-native';
 
 /** True while the on-screen keyboard is up. */
 export function useKeyboardOpen(): boolean {
@@ -21,6 +21,33 @@ export function useKeyboardOpen(): boolean {
   }, []);
 
   return open;
+}
+
+/** The keyboard's upper edge, in points from the top of the window; null while it is away. */
+export function useKeyboardTop(): number | null {
+  const [top, setTop] = useState(() => edgeOf(Keyboard.metrics()));
+
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (event) =>
+      setTop(edgeOf(event.endCoordinates)),
+    );
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setTop(null),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  return top;
+}
+
+function edgeOf(keyboard: KeyboardMetrics | null | undefined): number | null {
+  if (!keyboard) return null;
+  // iPhone gives 0 for the edge with "Prefer Cross-Fade Transitions" on.
+  return keyboard.screenY || Dimensions.get('window').height - keyboard.height;
 }
 
 /**

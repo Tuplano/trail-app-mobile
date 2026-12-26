@@ -1,10 +1,34 @@
 import type { LngLat } from '@maplibre/maplibre-react-native';
 
-/** How the 3D view opens: tilted, facing north, with the nearby mountains in sight. */
-export const OPENING = { zoom: 13.3, pitch: 62, bearing: 0 } as const;
+/** How the 3D map opens: tilted, facing north, so the mountains ahead are in sight. */
+export const OPENING = { pitch: 62, bearing: 0 } as const;
 
 /** Further out the mountains are flat, closer in the ground is a blur. */
 export const ZOOM_RANGE = { minZoom: 9, maxZoom: 17 } as const;
+
+/** Up to this zoom level both maps show the same. */
+const SAME_ZOOM = 13;
+/** Closer in, each level of the flat map is this much of one in 3D. */
+const CLOSE_SHARE = 0.4;
+
+/**
+ * The 3D map's zoom level for one of the flat map. Close in, the 3D map stays
+ * further back: at the flat map's following zoom (16) the slope the hiker
+ * stands on would fill the screen, and hide the mountains.
+ */
+export function to3DZoom(flatZoom: number): number {
+  const zoom = flatZoom <= SAME_ZOOM ? flatZoom : SAME_ZOOM + (flatZoom - SAME_ZOOM) * CLOSE_SHARE;
+  return Math.min(Math.max(zoom, ZOOM_RANGE.minZoom), ZOOM_RANGE.maxZoom);
+}
+
+/** Closer than this the flat map has nothing more to show. */
+const CLOSEST_FLAT_ZOOM = 20;
+
+/** The other way round, so going to 3D and back ends where it began. */
+export function toFlatZoom(zoom: number): number {
+  if (zoom <= SAME_ZOOM) return zoom;
+  return Math.min(SAME_ZOOM + (zoom - SAME_ZOOM) / CLOSE_SHARE, CLOSEST_FLAT_ZOOM);
+}
 
 /** MapLibre's world is 512 points wide at zoom 0. */
 const WORLD_POINTS = 512;

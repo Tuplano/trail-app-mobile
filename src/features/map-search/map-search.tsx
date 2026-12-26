@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 
-import { MagnifyingGlass, MapPin, XCircle } from '@/components/ui/icons';
+import { MagnifyingGlass, MapPin, X, XCircle } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
 import { fonts, radius } from '@/theme/tokens';
@@ -23,13 +23,18 @@ import { usePlaceSearch } from './use-place-search';
  * pick it from the list, and the map moves there through `onPick`. Not in
  * the design; styled like the map's other floating labels.
  *
- * Place it inside the map's frame; it floats at the top.
+ * Place it inside the map's frame; it floats at the top. With `onClose` it can
+ * be put away: a close button sits beside the box.
  */
 export function MapSearch({
   getNear,
   onPick,
   placeholder = 'Search a place',
   maxListHeight = 200,
+  autoFocus = false,
+  onClear,
+  onClose,
+  onListOpen,
 }: {
   /** The map's center, [longitude, latitude]: nearer places are listed first. */
   getNear: () => [number, number] | null;
@@ -37,6 +42,12 @@ export function MapSearch({
   placeholder?: string;
   /** Keeps the list inside a small map. */
   maxListHeight?: number;
+  autoFocus?: boolean;
+  /** The text was emptied. */
+  onClear?: () => void;
+  onClose?: () => void;
+  /** Whether the list (or a message in its place) is open, covering that part of the map. */
+  onListOpen?: (open: boolean) => void;
 }) {
   const colors = useColors();
   const [query, setQuery] = useState('');
@@ -63,42 +74,63 @@ export function MapSearch({
   const clear = () => {
     setQuery('');
     setOpen(false);
+    onClear?.();
   };
+
+  const listOpen = open && view.kind !== 'idle';
+  useEffect(() => onListOpen?.(listOpen), [listOpen, onListOpen]);
 
   const panel = { backgroundColor: colors.glass, borderColor: colors.line };
 
   return (
     <View style={styles.wrap} pointerEvents="box-none">
-      <View style={[styles.field, panel]}>
-        <MagnifyingGlass size={16} color={colors.muted2} />
-        <TextInput
-          value={query}
-          onChangeText={(value) => {
-            setQuery(value);
-            setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          placeholder={placeholder}
-          placeholderTextColor={colors.faint}
-          selectionColor={colors.accent}
-          accessibilityLabel="Search a place on the map"
-          autoCorrect={false}
-          returnKeyType="search"
-          onSubmitEditing={() => places[0] && pick(places[0])}
-          style={[styles.input, { color: colors.text }]}
-        />
-        {query.length > 0 && (
+      <View style={styles.top}>
+        <View style={[styles.field, onClose && styles.tallField, panel]}>
+          <MagnifyingGlass size={16} color={colors.muted2} />
+          <TextInput
+            value={query}
+            onChangeText={(value) => {
+              setQuery(value);
+              setOpen(true);
+              if (value === '') onClear?.();
+            }}
+            autoFocus={autoFocus}
+            onFocus={() => setOpen(true)}
+            placeholder={placeholder}
+            placeholderTextColor={colors.faint}
+            selectionColor={colors.accent}
+            accessibilityLabel="Search a place on the map"
+            autoCorrect={false}
+            returnKeyType="search"
+            onSubmitEditing={() => places[0] && pick(places[0])}
+            style={[styles.input, { color: colors.text }]}
+          />
+          {query.length > 0 && (
+            <Pressable
+              onPress={clear}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={13}>
+              <XCircle size={18} weight="fill" color={colors.faint} />
+            </Pressable>
+          )}
+        </View>
+        {onClose && (
           <Pressable
-            onPress={clear}
+            onPress={onClose}
             accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            hitSlop={8}>
-            <XCircle size={18} weight="fill" color={colors.faint} />
+            accessibilityLabel="Close search"
+            style={({ pressed }) => [
+              styles.close,
+              panel,
+              pressed && { backgroundColor: colors.raised },
+            ]}>
+            <X size={18} color={colors.text} />
           </Pressable>
         )}
       </View>
 
-      {open && view.kind !== 'idle' ? (
+      {listOpen ? (
         <View style={[styles.list, panel, { maxHeight: maxListHeight }]}>
           {view.kind === 'results' ? (
             <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled>
@@ -152,7 +184,13 @@ const styles = StyleSheet.create({
     right: 10,
     gap: 6,
   },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   field: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -161,11 +199,23 @@ const styles = StyleSheet.create({
     borderRadius: radius.input,
     borderWidth: 1,
   },
+  // As high as the close button beside it.
+  tallField: {
+    height: 44,
+  },
   input: {
     flex: 1,
     fontFamily: fonts.sans[400],
     fontSize: 14,
     paddingVertical: 0,
+  },
+  close: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   list: {
     borderRadius: radius.input,

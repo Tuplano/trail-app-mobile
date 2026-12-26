@@ -24,13 +24,14 @@ import { formatClock } from '@/features/record/format';
 import { isGoodGps } from '@/features/record/gps-fix';
 import { LiveTrackMap } from '@/features/record/live-track-map';
 import { LocationAccessCard } from '@/features/record/location-access-card';
-import { MapChips } from '@/features/record/map-chips';
+import { RecordMap } from '@/features/record/record-map';
 import { recordNote } from '@/features/record/record-note';
 import { RecordStatsList, RecordStatsRow } from '@/features/record/record-stats';
 import { RecorderStatusLine } from '@/features/record/recorder-status';
 import { useBatteryOptimization } from '@/features/record/use-battery-optimization';
 import { useHere } from '@/features/record/use-here';
 import { useLocationAccess } from '@/features/record/use-location-access';
+import { useMapSwitch } from '@/features/record/use-map-switch';
 import { useNow } from '@/features/record/use-now';
 import { VehicleCard } from '@/features/record/vehicle-card';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
@@ -53,7 +54,7 @@ const TAB_BAR_EDGES: Edge[] = Platform.OS === 'ios' ? ['bottom'] : [];
 
 /**
  * The recorder, laid out as in the design. Two layouts the hiker can switch
- * between: the map filling the screen with the numbers in a panel below, or
+ * between: the map (flat or in 3D) with the numbers in a panel below, or
  * big numbers with a small map. After Finish, the panel asks for a name and
  * whether to save or discard the hike.
  */
@@ -120,6 +121,7 @@ export default function RecordScreen() {
   // takes the place of the Start/Resume button and walks through each step.
   const { access } = location;
   const canGo = access === 'ready';
+  const maps = useMapSwitch({ shown: layout === 'map', allow3D: !finished, online });
   // Before Start and while recording the map shows where the hiker is and
   // follows them; once finished it frames the whole track.
   const here = useHere(!finished, { standing: status === 'idle', recheck: access });
@@ -163,17 +165,6 @@ export default function RecordScreen() {
     showBatteryCard ||
     showNotificationsCard ||
     !!error;
-  const map = (
-    <LiveTrackMap
-      path={path}
-      live={!finished}
-      recording={status === 'recording'}
-      here={here}
-      style={layout === 'map' ? styles.fullMap : styles.miniMap}
-      // The bottom panel overlaps the full map by 18.
-      bottomInset={layout === 'map' ? SHEET_OVERLAP : 0}
-    />
-  );
 
   return (
     // The outer one leaves room for the tab bar, in the panel's color so the
@@ -183,17 +174,22 @@ export default function RecordScreen() {
         {/* Keeps the hike name field above the keyboard after Finish. */}
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          // Not while searching on the map: that is at the top already, and
+          // the panel would squash the map.
+          enabled={finished}>
           {layout === 'map' ? (
-            <View style={styles.flex}>
-              {map}
-              <MapChips
-                accuracyM={chipAccuracyM}
-                offline={online === false}
-                onShowStats={() => setLayout('stats')}
-                onShow3D={finished ? undefined : () => router.push('/record-3d')}
-              />
-            </View>
+            <RecordMap
+              maps={maps}
+              path={path}
+              live={!finished}
+              recording={status === 'recording'}
+              here={here}
+              accuracyM={chipAccuracyM}
+              offline={online === false}
+              bottomInset={SHEET_OVERLAP}
+              onShowStats={() => setLayout('stats')}
+            />
           ) : (
             // Scrolls only when a tall card in the panel leaves too little
             // room, or the numbers would run under it.
@@ -226,7 +222,13 @@ export default function RecordScreen() {
                 <Text style={styles.hugeClock}>{formatClock(elapsedS)}</Text>
               </View>
               <RecordStatsList stats={stats} />
-              {map}
+              <LiveTrackMap
+                path={path}
+                live={!finished}
+                recording={status === 'recording'}
+                here={here}
+                style={styles.miniMap}
+              />
             </ScrollView>
           )}
 
@@ -370,12 +372,6 @@ export default function RecordScreen() {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
-  },
-  fullMap: {
-    flex: 1,
-    minHeight: 0,
-    borderRadius: 0,
-    borderWidth: 0,
   },
   miniMap: {
     flex: 1,

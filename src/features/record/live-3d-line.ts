@@ -2,7 +2,7 @@ import type { LngLat } from '@maplibre/maplibre-react-native';
 
 import type { PathPoint } from '@/db/track-points';
 
-/** The most points the 3D view's line has. The whole line goes to its web page with each update. */
+/** The most points the 3D map's line has. The whole line goes to its web page with each update. */
 const MAX_POINTS = 1500;
 
 /** The newest part of the line, near the hiker, keeps all its points. */
@@ -14,7 +14,7 @@ const DECIMALS = 1e6;
 const short = (degrees: number) => Math.round(degrees * DECIMALS) / DECIMALS;
 
 /**
- * The hike's line for the 3D view, with fewer points when it is long. Only for
+ * The hike's line for the 3D map, with fewer points when it is long. Only for
  * drawing: distance and climb are measured from all of them.
  *
  * It keeps every 2nd, 4th or 8th… point, counted from the start. So the same

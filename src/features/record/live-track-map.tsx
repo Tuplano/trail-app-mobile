@@ -5,13 +5,13 @@ import {
   Layer,
   Map as MapView,
 } from '@maplibre/maplibre-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { Text } from '@/components/ui/text';
-import { FALLBACK_CENTER, FOLLOW_ZOOM, MAP_STYLES } from '@/config/map';
+import { FALLBACK_CENTER, FOLLOW_ZOOM, MAP_STYLES, UNKNOWN_ZOOM } from '@/config/map';
 import type { PathPoint } from '@/db/track-points';
+import type { Place } from '@/features/map-search/place-search';
 import { palettes, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
@@ -19,14 +19,14 @@ import { type CameraMove, cameraMove } from './follow-camera';
 import { GlidingDot, GlidingTip } from './gliding-dot';
 import { dotTarget, type Glide, nextGlide, settledCount } from './glide';
 import type { Here } from './gps-fix';
+import type { MapHandle, MapLook, MapTarget } from './map-look';
+import { PlacePin } from './place-pin';
+import { RecenterButton } from './recenter-button';
 import { atLeastSpan, boundsOf, lineOrNothing, NOTHING, toLngLat, toPointFeature } from './track-shape';
 import { useInView } from './use-in-view';
 
 /** Space around the track when the whole hike is shown. */
 const FIT_PADDING = { top: 40, right: 40, bottom: 40, left: 40 };
-
-/** How zoomed out the map opens before it knows where the hiker is. */
-const UNKNOWN_ZOOM = 10;
 
 /**
  * For everything drawn on the map. The map is dark in both themes, and the
@@ -49,8 +49,11 @@ const mapColors = palettes.dark;
  * where dragging should scroll the page rather than move the map.
  * `bottomInset` lifts the logo, attribution and Recenter button, e.g. above
  * a panel that overlaps the map's lower edge.
+ *
+ * The rest is for a map that takes turns with a 3D one, see SwitchMap.
  */
 export function LiveTrackMap({
+  ref,
   path,
   live,
   recording = false,
@@ -58,7 +61,13 @@ export function LiveTrackMap({
   style,
   gestures = true,
   bottomInset = 0,
+  place = null,
+  look = null,
+  onDrawn,
+  onLook,
+  onRecenter,
 }: {
+  ref?: Ref<MapHandle>;
   path: readonly PathPoint[];
   live: boolean;
   recording?: boolean;
@@ -66,6 +75,15 @@ export function LiveTrackMap({
   style?: ViewStyle;
   gestures?: boolean;
   bottomInset?: number;
+  /** A searched place, marked with its name. */
+  place?: Place | null;
+  /** Where the other map was looking; this one opens there. Only the first value counts. */
+  look?: MapLook | null;
+  /** The first view is on screen. */
+  onDrawn?: () => void;
+  /** Where the map looks, each time it has moved. */
+  onLook?: (look: MapLook) => void;
+  onRecenter?: () => void;
 }) {
   const colors = useColors();
   // Always the dark style, even in the light theme: offline regions are
@@ -73,10 +91,12 @@ export function LiveTrackMap({
   // draws on a trail with no signal.
   const mapStyle = MAP_STYLES.dark;
   const cameraRef = useRef<CameraRef>(null);
-  const [following, setFollowing] = useState(true);
+  const [opened] = useState(look);
+  const [following, setFollowing] = useState(opened?.following ?? true);
   // Camera moves made before the map has loaded are lost: it applies its
   // starting view once loaded, over them. So moves wait for this.
   const [mapLoaded, setMapLoaded] = useState(false);
+  const goOnceLoaded = useRef<MapTarget | null>(null);
 
   // The library's own ways to animate don't fit: its location dot can't sit on
   // the smoothed line, and its Animated values redraw at every frame from JS.
@@ -137,16 +157,30 @@ export function LiveTrackMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, mapLoaded, glide]);
 
+  useImperativeHandle(ref, () => ({
+    goTo: (target) => {
+      setFollowing(false);
+      if (mapLoaded) cameraRef.current?.flyTo({ ...target, duration: 800 });
+      else goOnceLoaded.current = target;
+    },
+  }));
+
   const recenter = () => {
     setFollowing(true);
+    goOnceLoaded.current = null;
+    if (position) onLook?.({ center: position, zoom: FOLLOW_ZOOM, following: true });
+    onRecenter?.();
     move(cameraMove({ here: position, following: true, placed: placed.current, recenter: true }));
   };
 
-  // Opens on the hiker when already known, else zoomed out over a default
-  // area until the first position arrives (then it jumps in).
-  const initialViewState = position
-    ? { center: position, zoom: FOLLOW_ZOOM }
-    : { center: FALLBACK_CENTER, zoom: UNKNOWN_ZOOM };
+  // Opens where the other map was, or on the hiker when already known, else
+  // zoomed out over a default area until the first position arrives (then it
+  // jumps in).
+  const initialViewState = opened
+    ? { center: opened.center, zoom: opened.zoom }
+    : position
+      ? { center: position, zoom: FOLLOW_ZOOM }
+      : { center: FALLBACK_CENTER, zoom: UNKNOWN_ZOOM };
 
   return (
     <View style={[styles.frame, { borderColor: colors.line2 }, style]}>
@@ -162,10 +196,19 @@ export function LiveTrackMap({
         doubleTapHoldZoom={gestures}
         touchRotate={gestures}
         touchPitch={gestures}
-        onDidFinishLoadingMap={() => setMapLoaded(true)}
+        onDidFinishLoadingMap={() => {
+          setMapLoaded(true);
+          if (goOnceLoaded.current) cameraRef.current?.jumpTo(goOnceLoaded.current);
+          goOnceLoaded.current = null;
+          onDrawn?.();
+        }}
         // Dragging or zooming the map stops following, until Recenter.
         onRegionWillChange={(e) => {
           if (live && e.nativeEvent.userInteraction) setFollowing(false);
+        }}
+        onRegionDidChange={(e) => {
+          const { center, zoom, userInteraction } = e.nativeEvent;
+          onLook?.({ center, zoom, following: following && !(live && userInteraction) });
         }}>
         <Camera
           ref={cameraRef}
@@ -235,26 +278,13 @@ export function LiveTrackMap({
             />
           </GeoJSONSource>
         )}
+        {live && <PlacePin place={place} />}
         {live && <GlidingDot glide={glide} inView={inView} />}
       </MapView>
-      {/* Like "Stats view": solid enough to read over the map in either theme. */}
       {live && !following && position && (
-        <Pressable
-          onPress={recenter}
-          accessibilityRole="button"
-          hitSlop={4}
-          style={({ pressed }) => [
-            styles.recenter,
-            {
-              bottom: 12 + bottomInset,
-              backgroundColor: pressed ? colors.raised : colors.glass,
-              borderColor: colors.line,
-            },
-          ]}>
-          <Text variant="label" color="text">
-            Recenter
-          </Text>
-        </Pressable>
+        <View style={[styles.recenter, { bottom: 8 + bottomInset }]}>
+          <RecenterButton onPress={recenter} />
+        </View>
       )}
     </View>
   );
@@ -271,14 +301,10 @@ const styles = StyleSheet.create({
   map: {
     flex: 1,
   },
+  // Padded by the button's hitSlop, which Android cuts off at the edge.
   recenter: {
     position: 'absolute',
-    right: 12,
-    // 44 high to the finger with the hitSlop; grows with large text.
-    minHeight: 36,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    borderRadius: 18,
-    borderWidth: 1,
+    right: 8,
+    padding: 4,
   },
 });

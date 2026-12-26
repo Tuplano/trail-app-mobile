@@ -69,8 +69,7 @@ The four tabs are Record, History, Feed and Profile.
 | --- | --- |
 | [Sign in](../src/app/sign-in.tsx) and [sign up](../src/app/sign-up.tsx) | Email and password, or Google. |
 | [Forgot password](../src/app/forgot-password.tsx) and [new password](../src/app/reset-password.tsx) | Get a 6-digit code by email, then choose a new password with it. |
-| [Record](../src/app/%28app%29/record.tsx) | Start, pause, finish and save a hike, with a live map and numbers. |
-| [3D view](../src/app/record-3d.tsx) | The mountains around you, with your line and how high you are. From the "3D" button on Record's map. See [see the mountains around you](#see-the-mountains-around-you). |
+| [Record](../src/app/%28app%29/record.tsx) | Start, pause, finish and save a hike, with a live map and numbers. The map switches between 2D and 3D and can search for a place. See [see the mountains around you](#see-the-mountains-around-you). |
 | [History](../src/app/%28app%29/%28history%29/index.tsx) | Finished hikes on this phone with their upload state. Import a GPX file. |
 | [Hike](../src/app/%28app%29/%28history%29/hikes/%5Bid%5D.tsx) | Route, numbers, elevation chart, XP earned, share, GPX export, edit, and delete the post or the hike. Tap the map to play the hike. |
 | [Replay](../src/app/replay/%5BhikeId%5D.tsx) | A hike played back in 30 seconds over 3D mountains, or on a simple map. See [replay a hike](#replay-a-hike). |
@@ -121,15 +120,19 @@ The "⋯" on someone else's post, comment or profile opens a sheet with both. A 
 
 ### See the mountains around you
 
-"3D" on Record's map, before Start, while recording and while paused, opens a full-screen view of real mountains around you. It shows your line, your dot and how high you are, and during a hike the distance and climb too. One finger drags it, two zoom, turn and tilt it. It follows you until you drag it, and Recenter brings you back.
+"3D" on Record's map turns it into real mountains, in the same place, before Start, while recording and while paused. The clock, the numbers and the buttons below stay. "2D" turns it back. You keep looking at the same place, and the map goes on following you if it did. Close to the ground the 3D map stands a little further back, or one slope would fill it. A chip shows how high you are. One finger drags the 3D map, two zoom, turn and tilt it. On both maps dragging stops the following, and Recenter brings you back.
 
-- **Recording does not depend on it.** The view only reads what the recorder already shows on Record. Closing it, or a page that fails, changes nothing about the hike.
-- **The vehicle warning shows here too**, with the same choices as on Record. "Finish hike" goes back to Record, to name the hike.
-- **In the background the 3D page is taken down** and built again when you return. It uses much memory, and an iPhone closes apps that do that in the background, which would stop the recording.
-- **Height** is the land's height at your spot in the height tiles, not the GPS altitude, which is less reliable. It shows a dash while unknown.
-- **Without signal** it says that it needs internet, and Record's own map is one tap away. What has loaded stays if the signal goes, and missing parts are asked for again every 15 seconds. If only the mountains are missing, a note says so.
+Underneath they are two maps, on purpose. The flat one is native and light, works without signal and is what you start with. The 3D one is a web page that exists only while you look at it.
 
-[The scene](../src/features/record/live-3d-scene.ts) runs in a web page of its own, made like the replay's below, and both share [the mountains](../src/features/replay/map-mountains.ts). The page gets your spot, the line and the colors, never an account, a token or the API's address. A line of more than 1,500 points is [thinned for drawing](../src/features/record/live-3d-line.ts). It draws only when something changes. The logic is covered by tests and the scene was checked in a desktop browser, but not on a phone.
+- **No blank moment.** The new map loads behind the one you see, which goes away once the new one is drawn.
+- **Recording does not depend on it.** Both maps only read what the recorder already has. Switching, or a page that fails, changes nothing about the hike.
+- **The 3D page is taken down** in the background, on another tab, in the stats view and at Finish. It uses much memory, and an iPhone closes apps that do that in the background, which would stop the recording. When you come back you see the flat map, and 3D loads again if you had chosen it. After Finish the map is flat.
+- **Without signal,** or if nothing shows within 12 seconds or the page crashes, the flat map stays or comes back with a short note. What has loaded in 3D stays if the signal goes, and missing parts are asked for again every 15 seconds. If only the mountains are missing, a note says so.
+- **Height** is the land's height at your spot in the height tiles, not the GPS altitude, which is less reliable. There is no chip while it is unknown.
+
+The magnifier beside it opens a [place search](../src/features/map-search/map-search.tsx). Picking a place moves the map there, stops the following and marks the place with its name, in 2D and 3D. The mark goes when you clear or close the search, or tap Recenter. It needs signal. Recording is not affected.
+
+[The rules of the switch](../src/features/record/map-switch.ts) are plain functions, and [the map itself](../src/features/record/switch-map.tsx) knows nothing of the recorder, so other screens can use both. [The 3D scene](../src/features/record/live-3d-scene.ts) runs in a web page of its own, made like the replay's below, and both share [the mountains](../src/features/replay/map-mountains.ts). The page gets your spot, the line, the searched place and the colors, never an account, a token or the API's address. A line of more than 1,500 points is [thinned for drawing](../src/features/record/live-3d-line.ts). It draws only when something changes. The logic is covered by tests and the scene was checked in a desktop browser, but not on a phone.
 
 ### Replay a hike
 
@@ -165,7 +168,7 @@ Feed, profile numbers, stamps and privacy zones are held in memory only. They ar
 | Recording, pausing, finishing and saving | The first upload and final numbers |
 | History and hike screens, for hikes on this phone | Loading the feed, comments, likes, follows and search, reporting, blocking |
 | Deleting a hike or a post, and editing a hike (the server is told later) | Taking a deleted or hidden hike away from others, deleting a comment |
-| Replaying your own hike on the simple map, if its points are on this phone | The 3D replay, the 3D view on Record, and replaying anyone else's hike |
+| Replaying your own hike on the simple map, if its points are on this phone | The 3D replay, the 3D map on Record, and replaying anyone else's hike |
 | Writing a post (it is queued) | Achievements and privacy zones after a restart |
 | GPX import and export | Downloading a map region, place search |
 | Settings | Deleting the account |
@@ -204,9 +207,9 @@ Each hike carries its owner's ID. History, counts and the outbox show and upload
 | --- | --- | --- |
 | Your own API | Signed in | Account details, hikes with their points, posts, comments, privacy zones, who you block, what you report and why, the phone's model name, the app version and a push token if there is one. |
 | The API's photo storage | Posting photos | The photo files, sent straight to a link the API hands out. |
-| [OpenFreeMap](../src/config/map.ts) | Showing or downloading a map, a replay's and the 3D view's too, and when Profile or Offline maps checks the map version | Requests for the tiles of the area shown, which shows roughly where you are looking. |
-| [Terrain Tiles on AWS](../src/config/replay-map.ts) | Only while a 3D replay or the 3D view on Record is open | Requests for the height tiles around the hike or around you, which shows roughly where that is. No account, name or token. |
-| [Photon](../src/features/map-search/place-search.ts) | Only when you search for a place | What you typed and the map's center, rounded to four decimals. |
+| [OpenFreeMap](../src/config/map.ts) | Showing or downloading a map, a replay's and the 3D map's too, and when Profile or Offline maps checks the map version | Requests for the tiles of the area shown, which shows roughly where you are looking. |
+| [Terrain Tiles on AWS](../src/config/replay-map.ts) | Only while a 3D replay or the 3D map on Record is open | Requests for the height tiles around the hike or the part of the map you look at, which shows roughly where that is. No account, name or token. |
+| [Photon](../src/features/map-search/place-search.ts) | Only when you search for a place | What you typed and roughly the middle of the map: rounded to two decimals, about 1 km, because on Record that is where you are. |
 | Google | Only when you tap a Google button | A sign-in request. A Google profile picture, if your account has one, is loaded from the address Google gave. |
 | [Sentry](../src/config/sentry.ts) | Only if a DSN is set | Errors and crashes. The app turns off default personal data and removes request bodies and URL queries. |
 | [Expo push](../src/features/notifications/push-token.ts) | After you allow notifications | A request for a push token. Current builds have no Firebase setup, so none is issued. See [F12](FIXES.md#f12-push-notifications). |
@@ -254,7 +257,7 @@ The intent is that each layer uses only the layers below it, so recording and up
 | How a hike is edited | [hike-edits.ts](../src/db/hike-edits.ts) and [upload-hike-edit.ts](../src/sync/upload-hike-edit.ts) |
 | How a post is deleted | [post-deletions.ts](../src/db/post-deletions.ts) and [upload-post-delete.ts](../src/sync/upload-post-delete.ts) |
 | The replay | [features/replay](../src/features/replay/), and its map colors and credits in [replay-map.ts](../src/config/replay-map.ts) |
-| The 3D view on Record | The `live-3d-` files in [features/record](../src/features/record/), and [map-mountains.ts](../src/features/replay/map-mountains.ts), which the replay shares |
+| The map on Record | [record-map.tsx](../src/features/record/record-map.tsx) for what floats over it, [map-switch.ts](../src/features/record/map-switch.ts) for the 2D/3D rules, [switch-map.tsx](../src/features/record/switch-map.tsx) for the two maps in one, and [live-track-map.tsx](../src/features/record/live-track-map.tsx) for the flat one. For 3D, the `live-3d-` files beside them and [map-mountains.ts](../src/features/replay/map-mountains.ts), which the replay shares |
 | The website and privacy policy | [site](../site/), see [publish the website](#publish-the-website) |
 | Reporting and blocking | [features/moderation](../src/features/moderation/) |
 | A table or query | [src/db](../src/db/). Schema changes are new entries in `MIGRATIONS`. |

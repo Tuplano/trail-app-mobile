@@ -1,6 +1,7 @@
 import type { LngLat } from '@maplibre/maplibre-react-native';
 import { type GeoJSONSource, Map as MapLibreMap, type MapLibreEvent } from 'maplibre-gl';
 
+import { FOLLOW_ZOOM } from '@/config/map';
 import { TERRAIN_MAX_ZOOM } from '@/config/replay-map';
 import {
   addMountains,
@@ -16,8 +17,17 @@ import { highestIn, tileSpot } from '@/features/replay/terrain-heights';
 import { drapeBreak } from '@/features/replay/walked-line';
 
 import { type Glide, glideAt, nextGlide } from './glide';
-import { isInFront, OPENING, pointsApart, ZOOM_RANGE } from './live-3d-camera';
+import {
+  isInFront,
+  OPENING,
+  pointsApart,
+  to3DZoom,
+  toFlatZoom,
+  ZOOM_RANGE,
+} from './live-3d-camera';
 import type { Live3DColors } from './live-3d-colors';
+import { latestLook, type MapLook, type MapTarget } from './map-look';
+import type { Ground } from './map-switch';
 import { lineOrNothing } from './track-shape';
 
 /**
@@ -30,7 +40,7 @@ const MAX_GLIDE_MS = 800;
 /** At most 25 steps a second, like the flat map's dot. */
 const STEP_MS = 40;
 
-const RECENTER_MS = 800;
+const FLIGHT_MS = 800;
 /** Back to the hiker after turning or zooming moved the map a little. */
 const SETTLE_MS = 250;
 
@@ -40,29 +50,41 @@ const RETRY_MS = 15_000;
 /** One tile this far out, about 20 km wide, tells how high the mountains around are. */
 const AROUND_ZOOM = 11;
 
+/** A searched place, marked with its name. */
+export type Pin = { spot: LngLat; name: string };
+
 export type Live3DSceneOptions = {
   container: HTMLElement;
+  /** The elements that mark the hiker and a searched place; the pin's last child holds its name. */
   dot: HTMLElement;
-  spot: LngLat;
+  pin: HTMLElement;
+  /** Where it opens. */
+  look: MapLook;
+  /** Where the hiker is, or null while unknown. */
+  spot: LngLat | null;
   colors: Live3DColors;
-  /** Parts covered by the app's buttons and numbers, in points. */
-  covered: { top: number; bottom: number };
+  /** How much of the lower edge the app covers, in points. */
+  bottomInset: number;
   /** The phone asks for less motion: the dot and the camera jump. */
   still: boolean;
   /** The first view is on screen. */
   onReady: () => void;
-  /** How high the land is where the hiker is, and whether the mountains could load. */
-  onGround: (heightM: number | null, mountains: boolean) => void;
-  /** Whether the map follows the hiker: dragging it stops that. */
-  onFollowing: (following: boolean) => void;
-  /** The 3D view can't be shown. */
+  onGround: (ground: Ground) => void;
+  /** Where it looks now. Dragging it stops it following the hiker. */
+  onLook: (look: MapLook) => void;
+  /** The 3D map can't be shown. */
   onFail: (why: string) => void;
 };
 
 export type Live3DScene = {
-  /** The hike's line so far, and where the hiker is. */
-  sync: (line: LngLat[], spot: LngLat) => void;
+  /** The hike's line so far, where the hiker is, and the searched place. */
+  sync: (line: LngLat[], spot: LngLat | null, pin: Pin | null) => void;
+  /** Back to the hiker, and following them again. */
   recenter: () => void;
+  /** Flies to a place, and stops following. Not before it is ready. */
+  goTo: (target: MapTarget) => void;
+  /** Looks there at once: where the flat map had got to while this one loaded. */
+  lookAt: (look: MapLook) => void;
   remove: () => void;
 };
 
@@ -71,8 +93,8 @@ export type Live3DScene = {
  * live-3d-page.tsx. Fingers move it. It draws only when something changes.
  */
 export function startLive3DScene(options: Live3DSceneOptions): Live3DScene {
-  const { container, dot, spot, colors, covered, still } = options;
-  const { onReady, onGround, onFollowing, onFail } = options;
+  const { container, dot, pin, look, spot, colors, bottomInset, still } = options;
+  const { onReady, onGround, onLook, onFail } = options;
   startWorkersFromMemory();
 
   const map = new MapLibreMap({
@@ -80,23 +102,23 @@ export function startLive3DScene(options: Live3DSceneOptions): Live3DScene {
     ...MAP_BASICS,
     ...OPENING,
     ...ZOOM_RANGE,
-    center: spot,
+    center: look.center,
+    zoom: to3DZoom(look.zoom),
     keyboard: false,
     pixelRatio: sharpness(),
   });
-  map.setPadding({ ...covered, left: 0, right: 0 });
+  map.setPadding({ top: 0, bottom: bottomInset, left: 0, right: 0 });
 
   let removed = false;
   let ready = false;
-  let following = true;
+  let following = look.following;
   /** The most fingers in the touch going on; 0 without one. */
   let fingers = 0;
 
-  let glide: Glide = nextGlide(null, { spot, lineAt: null }, [], {
-    now: performance.now(),
-    still: true,
-  });
+  let glide: Glide | null = null;
+  /** Where the dot is, or null while nobody knows. */
   let shown = spot;
+  let pinned: LngLat | null = null;
   let frame = 0;
   let steppedAt = -Infinity;
   let line: LngLat[] = [];
@@ -112,11 +134,29 @@ export function startLive3DScene(options: Live3DSceneOptions): Live3DScene {
     following = next;
     map.touchZoomRotate.enable(next ? { around: 'center' } : undefined);
   }
-  setFollowing(true);
+  setFollowing(following);
+
+  let told = look;
+  /** Tells the app where the map looks, if that is news. */
+  function tell(target?: MapTarget) {
+    const { lng, lat } = map.getCenter();
+    const now = target ?? { center: [lng, lat], zoom: toFlatZoom(map.getZoom()) };
+    const next = latestLook(told, { ...now, following });
+    if (next === told) return;
+    told = next;
+    onLook(next);
+  }
+
+  function fly({ center, zoom }: MapTarget) {
+    const camera = { center, zoom: to3DZoom(zoom) };
+    if (still) map.jumpTo(camera);
+    else map.flyTo({ ...camera, duration: FLIGHT_MS });
+    void colorAround(center);
+  }
 
   /** Keeps the hiker in the middle, unless fingers or a camera flight have the map. */
   function follow(ms = 0) {
-    if (!following || fingers > 0 || map.isMoving()) return;
+    if (!following || !shown || fingers > 0 || map.isMoving()) return;
     const { lng, lat } = map.getCenter();
     const off = pointsApart([lng, lat], shown, map.getZoom());
     if (Math.hypot(off.x, off.y) < 0.5) return;
@@ -125,7 +165,7 @@ export function startLive3DScene(options: Live3DSceneOptions): Live3DScene {
   }
 
   function step() {
-    if (removed) return;
+    if (removed || !glide) return;
     const now = performance.now();
     const there = now >= glide.startedAt + glide.durationMs;
     if (there || now - steppedAt >= STEP_MS) {
@@ -154,18 +194,23 @@ export function startLive3DScene(options: Live3DSceneOptions): Live3DScene {
     }
     if (removed || mine !== asked) return;
     heightM = next;
-    if (ready) onGround(heightM, mountains);
+    if (ready) onGround({ heightM, mountains });
   }
 
-  let colored = false;
-  /** Suits the land's colours to the mountains around; until then high land is all rock. */
-  async function colorAround() {
-    const { x, y } = tileSpot(spot[0], spot[1], AROUND_ZOOM);
+  /** The place whose land still has to be coloured, or null once it is. */
+  let toColor: LngLat | null = null;
+  /** Suits the land's colours to the mountains around a place; until then high land is all rock. */
+  async function colorAround(at: LngLat) {
+    toColor = at;
+    const { x, y } = tileSpot(at[0], at[1], AROUND_ZOOM);
     try {
       const pixels = await tilePixels({ x, y, zoom: AROUND_ZOOM });
-      if (removed) return;
+      if (removed || toColor !== at) return;
       colorLand(map, [highestIn(pixels)]);
-      colored = true;
+      toColor = null;
+      if (mountains) return;
+      mountains = true;
+      if (ready) onGround({ heightM, mountains });
     } catch {
       retryLater();
     }
@@ -181,8 +226,8 @@ export function startLive3DScene(options: Live3DSceneOptions): Live3DScene {
       const tiles = [...missing.values()];
       missing.clear();
       for (const { source, tile } of tiles) map.refreshTiles(source, [tile]);
-      if (!colored) void colorAround();
-      if (heightM === null) void measure(glide.to[glide.to.length - 1].spot);
+      if (toColor) void colorAround(toColor);
+      if (heightM === null && glide) void measure(glide.to[glide.to.length - 1].spot);
     }, RETRY_MS);
   }
 
@@ -203,20 +248,29 @@ export function startLive3DScene(options: Live3DSceneOptions): Live3DScene {
     if (!removed) onFail('The graphics were lost');
   });
 
-  // The dot is an element over the map, moved right after each drawn frame,
-  // so it never hides behind a hill.
-  map.on('render', () => {
+  /** Puts an element over its place on the map, or hides it. */
+  function place(element: HTMLElement, at: LngLat | null) {
     const { lng, lat } = map.getCenter();
-    const inFront = isInFront(shown, {
-      center: [lng, lat],
-      zoom: map.getZoom(),
-      pitch: map.getPitch(),
-      bearing: map.getBearing(),
-      height: container.clientHeight,
-    });
-    const { x, y } = map.project(shown);
-    dot.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
-    dot.style.opacity = inFront ? '1' : '0';
+    const inFront =
+      at !== null &&
+      isInFront(at, {
+        center: [lng, lat],
+        zoom: map.getZoom(),
+        pitch: map.getPitch(),
+        bearing: map.getBearing(),
+        height: container.clientHeight,
+      });
+    element.style.opacity = inFront ? '1' : '0';
+    if (!inFront) return;
+    const { x, y } = map.project(at);
+    element.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+  }
+
+  // The dot and the pin are elements over the map, moved right after each
+  // drawn frame, so they never hide behind a hill.
+  map.on('render', () => {
+    place(pin, pinned);
+    place(dot, shown);
   });
 
   // One finger drags the map away from the hiker. Two turn, tilt or zoom it,
@@ -224,9 +278,13 @@ export function startLive3DScene(options: Live3DSceneOptions): Live3DScene {
   map.on('drag', (event: MapLibreEvent) => {
     if (!following || !event.originalEvent || fingers > 1) return;
     setFollowing(false);
-    onFollowing(false);
+    tell();
   });
-  map.on('moveend', () => follow(SETTLE_MS));
+  map.on('moveend', () => {
+    if (removed) return;
+    tell();
+    follow(SETTLE_MS);
+  });
   const onTouch = (event: TouchEvent) => {
     fingers = event.touches.length === 0 ? 0 : Math.max(fingers, event.touches.length);
     if (fingers === 0) follow(SETTLE_MS);
@@ -257,16 +315,22 @@ export function startLive3DScene(options: Live3DSceneOptions): Live3DScene {
     });
     drawLine();
 
-    whenShown(map, Promise.all([colorAround(), measure(spot)]), () => removed, () => {
+    const heights = Promise.all([colorAround(look.center), spot && measure(spot)]);
+    whenShown(map, heights, () => removed, () => {
       ready = true;
       onReady();
-      onGround(heightM, mountains);
+      onGround({ heightM, mountains });
     });
   });
 
   return {
-    sync(nextLine, nextSpot) {
+    sync(nextLine, nextSpot, nextPin) {
       line = nextLine;
+      pinned = nextPin && nextPin.spot;
+      pin.lastElementChild!.textContent = nextPin && nextPin.name;
+      map.triggerRepaint();
+      if (!nextSpot) return;
+      const first = shown === null;
       const next = nextGlide(glide, { spot: nextSpot, lineAt: null }, [], {
         now: performance.now(),
         still,
@@ -275,15 +339,33 @@ export function startLive3DScene(options: Live3DSceneOptions): Live3DScene {
         glide = { ...next, durationMs: Math.min(next.durationMs, MAX_GLIDE_MS) };
         void measure(nextSpot);
       }
+      // Like the flat map, when it learns where the hiker is.
+      if (first && following) {
+        map.jumpTo({ center: nextSpot, zoom: to3DZoom(FOLLOW_ZOOM) });
+        void colorAround(nextSpot);
+      }
       cancelAnimationFrame(frame);
       step();
     },
     recenter() {
+      if (!shown) return;
       setFollowing(true);
-      onFollowing(true);
-      const camera = { center: shown, zoom: OPENING.zoom };
-      if (still) map.jumpTo(camera);
-      else map.flyTo({ ...camera, duration: RECENTER_MS });
+      const target = { center: shown, zoom: FOLLOW_ZOOM };
+      tell(target);
+      fly(target);
+    },
+    goTo(target) {
+      if (!ready) return;
+      setFollowing(false);
+      tell(target);
+      fly(target);
+    },
+    lookAt(next) {
+      setFollowing(next.following);
+      told = next;
+      const center = next.following && shown ? shown : next.center;
+      map.jumpTo({ center, zoom: to3DZoom(next.zoom) });
+      void colorAround(center);
     },
     remove() {
       removed = true;

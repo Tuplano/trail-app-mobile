@@ -1,4 +1,4 @@
-import { isInFront, pointsApart } from '../live-3d-camera';
+import { isInFront, pointsApart, to3DZoom, toFlatZoom } from '../live-3d-camera';
 
 const center: [number, number] = [120.9, 16.6];
 
@@ -35,5 +35,24 @@ describe('isInFront', () => {
 
   it('is always true from right above', () => {
     expect(isInFront(south, { ...camera, pitch: 0 })).toBe(true);
+  });
+});
+
+describe('the zoom of both maps', () => {
+  it('is the same from afar, and further back in 3D close in', () => {
+    expect(to3DZoom(11)).toBe(11);
+    expect(to3DZoom(13)).toBe(13);
+    expect(to3DZoom(16)).toBeCloseTo(14.2);
+  });
+
+  it('comes back as it was', () => {
+    for (const zoom of [9, 12.4, 13, 14.7, 16, 18.5]) {
+      expect(toFlatZoom(to3DZoom(zoom))).toBeCloseTo(zoom);
+    }
+  });
+
+  it('stays within what each map can show', () => {
+    expect(to3DZoom(3)).toBe(9);
+    expect(toFlatZoom(17)).toBe(20);
   });
 });

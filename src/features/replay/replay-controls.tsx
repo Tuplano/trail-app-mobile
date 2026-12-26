@@ -100,10 +100,10 @@ export function ReplayControls({
 }
 
 /**
- * The hike's numbers side by side. Read when touched. Not a live region: in a
- * replay it changes ten times a second.
+ * The hike's numbers side by side. Read when touched. Not a live region: it
+ * changes ten times a second.
  */
-export function NumbersRow({ numbers }: { numbers: readonly ReplayNumber[] }) {
+function NumbersRow({ numbers }: { numbers: readonly ReplayNumber[] }) {
   return (
     <View
       accessible={numbers.length > 0}

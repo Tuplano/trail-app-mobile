@@ -18,7 +18,7 @@ import { MAP_WORKER } from './map-worker.generated';
 import { landRamp, terrariumHeight, tileSpot } from './terrain-heights';
 
 /**
- * What the 3D replay and the 3D view on Record share: the plain dark map with
+ * What the 3D replay and the 3D map on Record share: the plain dark map with
  * real mountains, land colours, a sky and place names. Runs inside their web
  * pages (replay-map-3d.tsx and live-3d-page.tsx).
  */

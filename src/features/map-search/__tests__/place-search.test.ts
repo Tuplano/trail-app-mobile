@@ -1,4 +1,4 @@
-import { photonUrl, RESULT_LIMIT, searchView, toPlaces } from '../place-search';
+import { listHeight, photonUrl, RESULT_LIMIT, searchView, toPlaces } from '../place-search';
 
 /** Trimmed from a real Photon answer for "Mt Pulag". */
 const PULAG = {
@@ -40,10 +40,10 @@ describe('photonUrl', () => {
     expect(url.searchParams.has('lat')).toBe(false);
   });
 
-  it('ranks places near the map first, sending only a rounded position', () => {
+  it('ranks places near the map first, sending the position only to about 1 km', () => {
     const url = new URL(photonUrl('Camp 2', [120.886912345, 16.596612345]));
-    expect(url.searchParams.get('lon')).toBe('120.8869');
-    expect(url.searchParams.get('lat')).toBe('16.5966');
+    expect(url.searchParams.get('lon')).toBe('120.89');
+    expect(url.searchParams.get('lat')).toBe('16.60');
   });
 });
 
@@ -94,6 +94,19 @@ describe('toPlaces', () => {
       ],
     };
     expect(toPlaces(town)[0].detail).toBe('Philippines');
+  });
+});
+
+describe('listHeight', () => {
+  it('ends above the keyboard, or inside the map', () => {
+    expect(listHeight({ listTop: 60, mapHeight: 400, keyboardTop: 230 })).toBe(162);
+    expect(listHeight({ listTop: 60, mapHeight: 210, keyboardTop: 290 })).toBe(142);
+    expect(listHeight({ listTop: 60, mapHeight: 210, keyboardTop: null })).toBe(142);
+  });
+
+  it('stays readable on a tiny map and modest on a large one', () => {
+    expect(listHeight({ listTop: 60, mapHeight: 120, keyboardTop: null })).toBe(92);
+    expect(listHeight({ listTop: 60, mapHeight: 600, keyboardTop: null })).toBe(200);
   });
 });
 

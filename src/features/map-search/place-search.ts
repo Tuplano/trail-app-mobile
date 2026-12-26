@@ -11,6 +11,9 @@ export const RESULT_LIMIT = 5;
 /** Fewer letters than this match too much to be useful. */
 export const MIN_QUERY_LENGTH = 3;
 
+/** How much of the map's center is sent, see photonUrl. */
+const NEAR_DECIMALS = 2;
+
 /** A place to move the map to. */
 export type Place = {
   id: string;
@@ -27,6 +30,10 @@ export type Place = {
  * The search address. `near` ([longitude, latitude], usually the map's
  * center) ranks places close to it first, so "Camp 2" finds the one on
  * your mountain.
+ *
+ * Only two decimals of it are sent, about 1 km. On Record the map's center is
+ * where the hiker stands, and a search service has no need to know that. For
+ * ranking places it is plenty.
  */
 export function photonUrl(query: string, near?: [number, number] | null): string {
   const params = new URLSearchParams({
@@ -36,8 +43,8 @@ export function photonUrl(query: string, near?: [number, number] | null): string
     lang: 'en',
   });
   if (near) {
-    params.set('lon', near[0].toFixed(4));
-    params.set('lat', near[1].toFixed(4));
+    params.set('lon', near[0].toFixed(NEAR_DECIMALS));
+    params.set('lat', near[1].toFixed(NEAR_DECIMALS));
   }
   return `${PHOTON_URL}?${params.toString()}`;
 }
@@ -97,6 +104,30 @@ export type SearchView =
   | { kind: 'none'; query: string }
   | { kind: 'offline' }
   | { kind: 'error' };
+
+/** Between the search box and what's around it. */
+const LIST_GAP = 8;
+const TALLEST_LIST = 200;
+/** Two places still show; with even less room the map is too small to search on. */
+const SHORTEST_LIST = 92;
+
+/**
+ * How tall the list under the search box may be, so that it ends above the
+ * keyboard and inside the map. Everything in points from the map's top.
+ */
+export function listHeight({
+  listTop,
+  mapHeight,
+  keyboardTop,
+}: {
+  listTop: number;
+  mapHeight: number;
+  /** Null while there is no keyboard. */
+  keyboardTop: number | null;
+}): number {
+  const room = Math.min(mapHeight, keyboardTop ?? mapHeight) - listTop - LIST_GAP;
+  return Math.min(Math.max(room, SHORTEST_LIST), TALLEST_LIST);
+}
 
 /** What to show under the search box. */
 export function searchView({
