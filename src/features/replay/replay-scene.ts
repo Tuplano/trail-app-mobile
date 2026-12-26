@@ -27,12 +27,19 @@ import {
   tileSpot,
 } from './terrain-heights';
 import { momentAt, type Replay, routeLines, spotsAlong, walkedLines } from './timeline';
+import { drapeBreak, walkedLine } from './walked-line';
 
 /** How many places along the route get their height from the map. */
 const PROFILE_SPOTS = 400;
 
 /** The line behind the dot is redrawn this often; the dot itself on every frame. */
 const TRAIL_EVERY_MS = 80;
+/**
+ * Less often while the camera zooms: then MapLibre paints the ground again
+ * along with the line (its pictures are of another zoom), which takes long
+ * enough to see the replay stutter.
+ */
+const TRAIL_EVERY_ZOOMING_MS = 300;
 
 /**
  * Mountains and heights get this long. After it the replay starts without
@@ -92,14 +99,16 @@ export function startScene(options: SceneOptions): Scene {
   let clock: PlayClock = { playing: false, at: 0, since: 0 };
   let frame = 0;
   let trailAt = -Infinity;
+  let showWalked: ShowWalked | null = null; // There once the style is.
 
   function draw(now: number) {
     const progress = progressAt(clock, now);
+    const zoomBefore = map.getZoom();
     map.jumpTo(jumpFor(cameraAt(replay, overview, progress, { turning })));
-    const trail = map.getSource<GeoJSONSource>('walked');
-    if (trail && (!clock.playing || progress >= 1 || now - trailAt > TRAIL_EVERY_MS)) {
+    const every = map.getZoom() === zoomBefore ? TRAIL_EVERY_MS : TRAIL_EVERY_ZOOMING_MS;
+    if (showWalked && (!clock.playing || progress >= 1 || now - trailAt > every)) {
       trailAt = now;
-      trail.setData(asLines(walkedLines(replay, momentAt(replay, progress))));
+      showWalked(progress);
     }
     return progress;
   }
@@ -128,7 +137,7 @@ export function startScene(options: SceneOptions): Scene {
   });
 
   map.once('style.load', () => {
-    dressMap(map, replay, colors);
+    showWalked = dressMap(map, replay, colors);
     draw(performance.now());
     const heights = routeHeights(replay)
       .then((profile) => {
@@ -203,8 +212,11 @@ const landColors = (heights: readonly number[]): ExpressionSpecification => [
   ),
 ];
 
+/** Draws the line behind the dot up to `progress`. */
+type ShowWalked = (progress: number) => void;
+
 /** Adds the mountains, the sky and the route to the plain dark map. */
-function dressMap(map: MapLibreMap, replay: Replay, colors: ReplayColors) {
+function dressMap(map: MapLibreMap, replay: Replay, colors: ReplayColors): ShowWalked {
   const layers = map.getStyle().layers;
   const heights: RasterDEMSourceSpecification = {
     type: 'raster-dem',
@@ -267,7 +279,7 @@ function dressMap(map: MapLibreMap, replay: Replay, colors: ReplayColors) {
 
   const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
   map.addSource('route', { type: 'geojson', data: asLines(routeLines(replay)) });
-  map.addSource('walked', { type: 'geojson', data: asLines([]) });
+  map.addLayer(drapeBreak('drape-break'));
   map.addLayer({
     id: 'route',
     type: 'line',
@@ -275,13 +287,45 @@ function dressMap(map: MapLibreMap, replay: Replay, colors: ReplayColors) {
     layout,
     paint: { 'line-color': colors.ahead, 'line-opacity': 0.6, 'line-width': 3 },
   });
+  return addWalkedLine(map, replay, colors);
+}
+
+const WALKED_WIDTH = 6;
+
+/**
+ * The line behind the dot, from walked-line.ts. Should that not work on this
+ * phone, it is an ordinary map line: slower on terrain, but the replay plays.
+ */
+function addWalkedLine(map: MapLibreMap, replay: Replay, colors: ReplayColors): ShowWalked {
+  const id = 'walked';
+  try {
+    const line = walkedLine({
+      id,
+      points: replay.points,
+      color: colors.walked,
+      width: WALKED_WIDTH,
+    });
+    map.addLayer(line);
+    if (line.failure) throw new Error(line.failure);
+    // MapLibre reports a layer it refuses as an event, without throwing.
+    if (!map.getLayer(id)) throw new Error('The map refused the layer');
+    return (progress) => line.show(progress, map.getZoom());
+  } catch (error) {
+    console.warn('The replay draws its line the slower way:', error);
+    if (map.getLayer(id)) map.removeLayer(id);
+  }
+
+  map.addSource(id, { type: 'geojson', data: asLines([]) });
   map.addLayer({
-    id: 'walked',
+    id,
     type: 'line',
-    source: 'walked',
-    layout,
-    paint: { 'line-color': colors.walked, 'line-width': 6 },
+    source: id,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': colors.walked, 'line-width': WALKED_WIDTH },
   });
+  const source = map.getSource<GeoJSONSource>(id)!;
+  return (progress) =>
+    void source.setData(asLines(walkedLines(replay, momentAt(replay, progress))));
 }
 
 /** The land's height at equal steps along the route, or null when parts are missing. */
