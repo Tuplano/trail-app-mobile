@@ -1,8 +1,9 @@
 import { createHike, getHike, getUnfinishedHikes, setHikeStatus } from '@/db/hikes';
 import { prepareDatabase } from '@/db/migrations';
 import { createTestDb } from '@/db/__tests__/test-db';
-import { addTrackPoints } from '@/db/track-points';
+import { addTrackPoints, getTrackPath } from '@/db/track-points';
 
+import { computeStats } from '../hike-stats';
 import { findHikeToRestore } from '../restore-recording';
 
 /** The signed-in account in these tests: hikes and posts belong to an account. */
@@ -48,6 +49,33 @@ describe('findHikeToRestore', () => {
     expect(hike!.path).toHaveLength(3);
     expect(hike!.stats.pointCount).toBe(3);
     expect(hike!.stats.distanceM).toBeCloseTo(22.2, 0);
+  });
+
+  it('smooths what it shows and leaves the saved points raw; a stale hike is saved smoothed', async () => {
+    const db = await freshDb();
+    const zigzag = (start: number) =>
+      Array.from({ length: 20 }, (_, i) => ({
+        ...point(i, start),
+        lng: 121 + (i % 2) * 0.00005,
+      }));
+    const stale = await createHike(db, USER, 1_000_000);
+    await addTrackPoints(db, stale.id, zigzag(1_000_000));
+    const current = await createHike(db, USER, 3_000_000);
+    await addTrackPoints(db, current.id, zigzag(3_000_000));
+    const raw = await getTrackPath(db, current.id);
+
+    const shown = await findHikeToRestore(db, USER);
+
+    expect(await getTrackPath(db, current.id)).toEqual(raw);
+    expect(shown!.stats.distanceM).toBeLessThan(computeStats(raw).distanceM - 5);
+
+    // The same walk, so the same smoothed numbers, now for good.
+    const saved = await getTrackPath(db, stale.id);
+    const { distanceM } = (await getHike(db, stale.id))!;
+    expect(distanceM).toBeCloseTo(shown!.stats.distanceM, 6);
+    expect(distanceM).toBe(computeStats(saved).distanceM);
+    await findHikeToRestore(db, USER); // the next launch
+    expect(await getTrackPath(db, stale.id)).toEqual(saved);
   });
 
   it('finishes older unfinished hikes left by crashes, ending at their last point', async () => {

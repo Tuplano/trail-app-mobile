@@ -1,6 +1,6 @@
 import { uuidv7 } from './ids';
 import { addTrackPoints, type NewTrackPoint } from './track-points';
-import type { Db } from './types';
+import type { Db, Tx } from './types';
 
 export type HikeStatus = 'recording' | 'paused' | 'finished';
 export type SyncStatus = 'pending' | 'syncing' | 'synced' | 'failed';
@@ -296,7 +296,7 @@ export async function createHike(
   return hike;
 }
 
-export async function getHike(db: Db, id: string): Promise<Hike | null> {
+export async function getHike(db: Tx, id: string): Promise<Hike | null> {
   const row = await db.getFirstAsync<HikeRow>('SELECT * FROM hikes WHERE id = ?', [id]);
   return row ? toHike(row) : null;
 }
@@ -386,18 +386,22 @@ export async function getUnfinishedHikes(
 }
 
 /**
- * Saves the live stats computed on the phone. Doesn't change
+ * Saves the live stats computed on the phone, unless the hike is finished (or
+ * gone): a batch of fixes still being worked out when Finish is tapped must not
+ * replace the final numbers. Returns whether it saved them. Doesn't change
  * client_updated_at: stats follow from the points, which sync uploads anyway.
  */
 export async function setHikeStats(
-  db: Db,
+  db: Tx,
   id: string,
   stats: Pick<Hike, 'distanceM' | 'elevationGainM' | 'movingTimeS'>,
-): Promise<void> {
-  await db.runAsync(
-    'UPDATE hikes SET distance_m = ?, elevation_gain_m = ?, moving_time_s = ? WHERE id = ?',
+): Promise<boolean> {
+  const result = await db.runAsync(
+    `UPDATE hikes SET distance_m = ?, elevation_gain_m = ?, moving_time_s = ?
+     WHERE id = ? AND status != 'finished'`,
     [stats.distanceM, stats.elevationGainM, stats.movingTimeS, id],
   );
+  return result.changes > 0;
 }
 
 /**
@@ -464,9 +468,11 @@ export async function deleteHike(db: Db, id: string): Promise<void> {
 /**
  * Saves a recorder state change. Finishing also records when the hike ended.
  * Which changes are allowed is the recorder's job (see recorder-store.ts).
+ * To finish a recorded hike use finishHike() (tracking/finish-hike.ts), which
+ * also saves its smoothed track.
  */
 export async function setHikeStatus(
-  db: Db,
+  db: Tx,
   id: string,
   status: HikeStatus,
   now: number = Date.now(),

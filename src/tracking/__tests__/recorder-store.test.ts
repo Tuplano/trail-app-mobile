@@ -2,12 +2,12 @@ import { createHike, getHike, setHikeStatus } from '@/db/hikes';
 import { prepareDatabase } from '@/db/migrations';
 import { createTestDb } from '@/db/__tests__/test-db';
 import { getDueItems } from '@/db/outbox';
-import { addTrackPoints } from '@/db/track-points';
+import { addTrackPoints, getTrackPath } from '@/db/track-points';
 import type { Db } from '@/db/types';
 import { useAuthStore } from '@/features/auth/auth-store';
 import { requestSync } from '@/sync/sync';
 
-import { EMPTY_STATS } from '../hike-stats';
+import { computeTrack, EMPTY_STATS } from '../hike-stats';
 import { useLiveTrackStore } from '../live-track-store';
 import { LocationPermissionError, requireLocationAccess } from '../location-permission';
 import { ensureLocationUpdates, startLocationUpdates, stopLocationUpdates } from '../location-task';
@@ -171,6 +171,43 @@ describe('recorder store', () => {
     await first;
     expect(recorder().status).toBe('recording');
     expect(await hikeCount()).toBe(1);
+  });
+
+  it('shows the track exactly as it was saved on Finish', async () => {
+    const db = await mockDb;
+    await recorder().start();
+    const hikeId = recorder().hikeId!;
+    await addTrackPoints(
+      db,
+      hikeId,
+      Array.from({ length: 20 }, (_, i) => ({
+        recordedAt: i * 10_000,
+        lat: 14.6 + i * 0.0001,
+        lng: 121 + (i % 2) * 0.00005,
+      })),
+    );
+
+    await recorder().finish();
+
+    const { stats, path } = useLiveTrackStore.getState();
+    expect({ stats, path }).toEqual(computeTrack(await getTrackPath(db, hikeId)));
+    expect(await getHike(db, hikeId)).toMatchObject({
+      distanceM: stats.distanceM,
+      movingTimeS: stats.movingTimeS,
+    });
+  });
+
+  it('stays recording when finishing fails', async () => {
+    const db = await mockDb;
+    await recorder().start();
+    const hikeId = recorder().hikeId!;
+    mockDb = Promise.resolve({
+      ...db,
+      withTransactionAsync: () => Promise.reject(new Error('disk full')),
+    });
+    await expect(recorder().finish()).rejects.toThrow('disk full');
+    expect(recorder()).toMatchObject({ status: 'recording', hikeId, saving: false });
+    expect((await getHike(db, hikeId))?.status).toBe('recording');
   });
 
   it('stays where it was when saving fails', async () => {

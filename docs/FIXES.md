@@ -179,7 +179,7 @@ Working on it turned up a related problem, found by reading the API: the name fi
 
 ## F10 Recording on a real phone
 
-**P1 · Open.** Recording is unproven on a real phone. The long field test (task 28, reopened) was about 14 minutes on an emulator with a simulated walk. A real walk against a known distance and climb, with the barometer and the screen off (task 50.7), has not started. The live map was tried on a Xiaomi phone in task 25. The code is in [location-task.ts](../src/tracking/location-task.ts), [pressure.ts](../src/tracking/pressure.ts) and [battery-optimization.ts](../src/tracking/battery-optimization.ts).
+**P1 · Open.** Recording is unproven on a real phone. The long field test (task 28, reopened) was about 14 minutes on an emulator with a simulated walk. A real walk against a known distance and climb, with the barometer and the screen off (task 50.7), has not started. The live map was tried on a Xiaomi phone in task 25. On an iPhone, a walk in a town drew a zigzag up to about 10 m beside a straight road. Recording now asks for the iPhone's best accuracy and [smooths the track](../src/tracking/smooth-track.ts), which is tested on simulated walks only. The code is in [location-task.ts](../src/tracking/location-task.ts), [pressure.ts](../src/tracking/pressure.ts) and [battery-optimization.ts](../src/tracking/battery-optimization.ts).
 
 **Risk.** The main promise, a complete and accurate record, may not hold on a long hike.
 
@@ -262,6 +262,8 @@ Still open:
 | 5,760, moving (about 8 hours at one fix per 5 s) | about 8 ms |
 | 720, all in one spot | about 12 ms |
 | 1,440, all in one spot | about 46 ms |
+
+Taking out the GPS wobble ([smoothTrack](../src/tracking/smooth-track.ts), added later) comes on top: about 5 ms for 10,000 points on a desktop computer.
 
 A long rest costs more, growing with the square of the fixes, from [collapseStops](../src/tracking/geo/stops.ts). The 5 m distance filter should keep that rare.
 

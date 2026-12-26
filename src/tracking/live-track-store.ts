@@ -7,7 +7,7 @@ import { EMPTY_STATS, type HikeStats } from './hike-stats';
 type LiveTrackState = {
   /** The recording hike's stats, as of the last saved GPS point. */
   stats: HikeStats;
-  /** The recording hike's saved points, in order, for the live map. */
+  /** The recording hike's smoothed and measured track, in order, for the live map. */
   path: PathPoint[];
   /** How accurate the latest GPS fix was, in meters; null until one arrives. */
   accuracyM: number | null;

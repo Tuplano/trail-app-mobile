@@ -3,11 +3,14 @@ import { getTrackPath, type PathPoint } from '@/db/track-points';
 import type { Db } from '@/db/types';
 
 import { computeHikeStats } from './geo/hike-stats';
+import { smoothTrack } from './smooth-track';
 
 /**
  * The numbers the Record screen and History show for a hike. They come from
  * the shared rules (src/tracking/geo, copied from the API), the same code
- * the server runs when it processes the hike, so the two agree.
+ * the server runs when it processes the hike, so the two agree. Both run them on
+ * smoothed positions: while recording the phone smooths them each time
+ * (computeLiveTrack), and finishing saves them that way (finish-hike.ts).
  */
 export type HikeStats = {
   /** Fixes saved on the phone (before the rules drop any). */
@@ -26,7 +29,10 @@ export const EMPTY_STATS: HikeStats = {
   movingTimeS: 0,
 };
 
-/** Stats for a hike's saved points, in recording order. */
+/**
+ * Stats for a hike's points as they are, in recording order. For finished,
+ * downloaded and imported hikes: their points must not be smoothed (again).
+ */
 export function computeStats(points: readonly PathPoint[]): HikeStats {
   return computeTrack(points).stats;
 }
@@ -51,16 +57,27 @@ export function computeTrack(points: readonly PathPoint[]): { stats: HikeStats; 
 }
 
 /**
- * Recomputes a hike's stats from all its saved points and stores them on the
- * hike. Recomputing (instead of adding to the old numbers) means they can
- * never drift from the points, even after a crash between two writes.
- * Returns the measured track too (see computeTrack), for the live map.
+ * computeTrack for a hike that isn't finished yet. Its saved points are still
+ * as the GPS gave them, so the wobble is taken out first.
+ */
+export function computeLiveTrack(
+  points: readonly PathPoint[],
+): { stats: HikeStats; path: PathPoint[] } {
+  return computeTrack(smoothTrack(points));
+}
+
+/**
+ * Recomputes an unfinished hike's stats from all its saved points and stores
+ * them on the hike. Recomputing (instead of adding to the old numbers) means
+ * they can never drift from the points, even after a crash between two writes.
+ * Returns the measured track too (see computeTrack), for the live map. Null if
+ * the hike was finished meanwhile: its numbers are final, and its points may
+ * already be the smoothed ones.
  */
 export async function refreshHikeStats(
   db: Db,
   hikeId: string,
-): Promise<{ stats: HikeStats; path: PathPoint[] }> {
-  const track = computeTrack(await getTrackPath(db, hikeId));
-  await setHikeStats(db, hikeId, track.stats);
-  return track;
+): Promise<{ stats: HikeStats; path: PathPoint[] } | null> {
+  const track = computeLiveTrack(await getTrackPath(db, hikeId));
+  return (await setHikeStats(db, hikeId, track.stats)) ? track : null;
 }

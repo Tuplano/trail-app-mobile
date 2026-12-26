@@ -6,6 +6,7 @@ import {
   getLastTrackPoint,
   getTrackPoints,
   type NewTrackPoint,
+  setTrackPositions,
 } from '../track-points';
 import type { Db } from '../types';
 
@@ -62,6 +63,34 @@ describe('createHike', () => {
   it('returns null for an unknown id', async () => {
     const db = await freshDb();
     expect(await getHike(db, 'nope')).toBeNull();
+  });
+});
+
+describe('setTrackPositions', () => {
+  it('moves only the given points of this hike, over more than one batch', async () => {
+    const db = await freshDb();
+    const { id } = await createHike(db, USER);
+    const other = await createHike(db, USER);
+    const fixes = Array.from({ length: 1201 }, (_, i) => fix(i));
+    await addTrackPoints(db, id, fixes);
+    await addTrackPoints(db, other.id, [fix(0), fix(1)]);
+
+    // All but the first one.
+    const moved = fixes.map((_, seq) => ({ seq, lat: -seq / 100, lng: seq / 10 })).slice(1);
+    await db.withTransactionAsync((tx) => setTrackPositions(tx, id, moved));
+
+    const points = await getTrackPoints(db, id, 0, 2000);
+    expect(points).toEqual(
+      fixes.map((f, seq) => ({ ...f, seq, ...(seq > 0 && { lat: -seq / 100, lng: seq / 10 }) })),
+    );
+    expect(await getTrackPoints(db, other.id)).toEqual([fix(0), fix(1)].map((f, seq) => ({ ...f, seq })));
+  });
+
+  it('does nothing for no positions', async () => {
+    const db = await freshDb();
+    const { id } = await createHike(db, USER);
+    await db.withTransactionAsync((tx) => setTrackPositions(tx, id, []));
+    expect(await getTrackPoints(db, id)).toEqual([]);
   });
 });
 

@@ -14,6 +14,7 @@ import { queueFinishedHikes } from '@/sync/queue-hikes';
 import { removeHike } from '@/sync/remove-hike';
 import { requestSync } from '@/sync/sync';
 
+import { finishHike } from './finish-hike';
 import { useLiveTrackStore } from './live-track-store';
 import { requireLocationAccess } from './location-permission';
 import {
@@ -255,9 +256,10 @@ export const useRecorderStore = create<RecorderState>()((set, get) => {
       }),
 
     finish: () =>
-      moveHikeTo('finished', async (hikeId) => {
-        const endedAt = Date.now();
-        await setHikeStatus(await getDb(), hikeId, 'finished', endedAt);
+      moveHikeTo('finished', async (hikeId, isCurrent) => {
+        const { endedAt, stats, path } = await finishHike(await getDb(), hikeId);
+        // What was saved, which can include a last batch the screen hasn't shown yet.
+        if (isCurrent()) useLiveTrackStore.getState().update(stats, path);
         await stopGpsQuietly();
         // Not queued here: the hike uploads once the hiker taps Save. If the
         // app closes before that, the hike is still saved as finished, and

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 
-import { createHike, getHike } from '@/db/hikes';
+import { createHike, getHike, setHikeStatus } from '@/db/hikes';
 import { prepareDatabase } from '@/db/migrations';
 import { createTestDb } from '@/db/__tests__/test-db';
 import { addTrackPoints, type PathPoint } from '@/db/track-points';
@@ -89,7 +89,7 @@ describe('refreshHikeStats', () => {
     const { id } = await createHike(db, USER);
     await addTrackPoints(db, id, [at(0, 0, 100), at(10, 10, 120), at(20, 20, 140)]);
 
-    const { stats, path } = await refreshHikeStats(db, id);
+    const { stats, path } = (await refreshHikeStats(db, id))!;
     expect(stats).toMatchObject({ pointCount: 3, elevationGainM: 40, movingTimeS: 20 });
     expect(path.map((p) => p.altitudeM)).toEqual([100, 120, 140]);
     expect(path.map((p) => p.accuracyM)).toEqual([5, 5, 5]);
@@ -98,5 +98,16 @@ describe('refreshHikeStats', () => {
       movingTimeS: 20,
       distanceM: stats.distanceM,
     });
+  });
+
+  it("doesn't touch the numbers of a hike that was finished meanwhile", async () => {
+    const db = createTestDb();
+    await prepareDatabase(db);
+    const { id } = await createHike(db, USER);
+    await addTrackPoints(db, id, [at(0, 0), at(10, 10), at(20, 20)]);
+    await setHikeStatus(db, id, 'finished');
+
+    expect(await refreshHikeStats(db, id)).toBeNull();
+    expect(await getHike(db, id)).toMatchObject({ distanceM: 0, movingTimeS: 0 });
   });
 });

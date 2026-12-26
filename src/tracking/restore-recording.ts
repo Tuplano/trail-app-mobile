@@ -1,8 +1,9 @@
-import { getUnfinishedHikes, setHikeStatus } from '@/db/hikes';
+import { getUnfinishedHikes } from '@/db/hikes';
 import { getLastTrackPoint, getTrackPath, type PathPoint } from '@/db/track-points';
 import type { Db } from '@/db/types';
 
-import { computeTrack, type HikeStats } from './hike-stats';
+import { finishHike } from './finish-hike';
+import { computeLiveTrack, type HikeStats } from './hike-stats';
 
 /** An unfinished hike found in the database, with what the screen needs. */
 export type HikeToRestore = {
@@ -28,9 +29,9 @@ export async function findHikeToRestore(
   const [current, ...stale] = await getUnfinishedHikes(db, userId);
   for (const hike of stale) {
     const last = await getLastTrackPoint(db, hike.id);
-    await setHikeStatus(db, hike.id, 'finished', last?.recordedAt ?? hike.startedAt);
+    await finishHike(db, hike.id, last?.recordedAt ?? hike.startedAt);
   }
   if (!current) return null;
 
-  return { ...current, ...computeTrack(await getTrackPath(db, current.id)) };
+  return { ...current, ...computeLiveTrack(await getTrackPath(db, current.id)) };
 }

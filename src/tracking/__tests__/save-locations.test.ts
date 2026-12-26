@@ -6,6 +6,7 @@ import { createTestDb } from '@/db/__tests__/test-db';
 import { getTrackPoints } from '@/db/track-points';
 import type { Db } from '@/db/types';
 
+import { finishHike } from '../finish-hike';
 import { saveLocations, toTrackPoint } from '../save-locations';
 
 /** The signed-in account in these tests: hikes and posts belong to an account. */
@@ -173,6 +174,72 @@ describe('saveLocations', () => {
       stats: null,
       path: null,
     });
+  });
+
+  /** Saves `late`, letting `meanwhile` run just before the first query `at` matches. */
+  async function saveWhile(
+    db: Db,
+    late: LocationObject[],
+    at: RegExp,
+    meanwhile: () => Promise<unknown>,
+  ) {
+    let ran = false;
+    const first = async (sql: string) => {
+      if (ran || !at.test(sql)) return;
+      ran = true;
+      await meanwhile();
+    };
+    const slowed = {
+      ...db,
+      getAllAsync: async (sql: string, ...params: never[]) => {
+        await first(sql);
+        return db.getAllAsync(sql, ...params);
+      },
+      runAsync: async (sql: string, ...params: never[]) => {
+        await first(sql);
+        return db.runAsync(sql, ...params);
+      },
+      withTransactionAsync: async (task: never) => {
+        await first('BEGIN');
+        return db.withTransactionAsync(task);
+      },
+    } as Db;
+    const result = await saveLocations(slowed, late);
+    expect(ran).toBe(true);
+    return result;
+  }
+
+  it.each([
+    ['before its fixes are saved', /BEGIN/, 4],
+    ['before its stats are worked out', /FROM track_points/, 5],
+    ['before its stats are saved', /UPDATE hikes SET distance_m/, 5],
+  ])('changes nothing in a hike finished %s', async (_, at, count) => {
+    const db = await freshDb();
+    const { id } = await createHike(db, USER, 500);
+    // A zigzag, so smoothing it once or twice gives different numbers.
+    const zigzag = (i: number) =>
+      fix(i * 10_000, { longitude: 121 + (i % 2) * 0.00005 });
+    await saveLocations(db, [zigzag(1), zigzag(2), zigzag(3), zigzag(4)]);
+
+    let finished: unknown;
+    const late = await saveWhile(db, [zigzag(5)], at, async () => {
+      await finishHike(db, id, 60_000);
+      finished = [await getHike(db, id), await getTrackPoints(db, id)];
+    });
+
+    expect(late).toMatchObject({ saved: count - 4, stats: null, path: null });
+    expect([await getHike(db, id), await getTrackPoints(db, id)]).toEqual(finished);
+    expect(await getTrackPoints(db, id)).toHaveLength(count);
+  });
+
+  it('keeps the points when working out the stats fails', async () => {
+    const db = await freshDb();
+    const { id } = await createHike(db, USER, 500);
+    const failing = saveWhile(db, [fix(1000)], /UPDATE hikes SET distance_m/, async () => {
+      throw new Error('disk full');
+    });
+    await expect(failing).rejects.toThrow('disk full');
+    expect(await getTrackPoints(db, id)).toHaveLength(1);
   });
 
   it('does nothing for an empty batch', async () => {

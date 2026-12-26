@@ -65,7 +65,11 @@ export async function startLocationUpdates(): Promise<void> {
 
 async function startGps(): Promise<void> {
   await Location.startLocationUpdatesAsync(LOCATION_TASK, {
-    accuracy: Location.Accuracy.High, // GPS; Highest/BestForNavigation cost more battery
+    // An iPhone's best GPS; High only promises to be within 10 m there, which
+    // drew zigzags along straight streets. It costs an iPhone somewhat more
+    // battery. On Android High and Highest are the same. BestForNavigation is
+    // meant for a phone on a charger.
+    accuracy: Location.Accuracy.Highest,
     distanceInterval: 5, // meters between fixes
     timeInterval: 5000, // Android: at most one fix every 5 s
     activityType: Location.ActivityType.Fitness, // iOS: tuned for walking

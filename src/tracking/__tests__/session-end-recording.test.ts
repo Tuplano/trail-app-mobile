@@ -36,7 +36,7 @@ jest.mock('@/db/database', () => ({
 
 const mockGps = { on: false, hold: null as Promise<void> | null };
 jest.mock('expo-location', () => ({
-  Accuracy: { High: 4 },
+  Accuracy: { Highest: 5 },
   ActivityType: { Fitness: 3 },
   startLocationUpdatesAsync: async () => {
     await mockGps.hold;

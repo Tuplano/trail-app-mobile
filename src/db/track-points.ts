@@ -22,8 +22,8 @@ type TrackPointRow = {
   pressure_hpa: number | null;
 };
 
-/** Points per INSERT. SQLite caps bound values per statement; 500 × 8 stays far below it. */
-const INSERT_BATCH = 500;
+/** Points per statement. SQLite caps bound values per statement; 500 × 8 stays far below it. */
+const WRITE_BATCH = 500;
 
 /**
  * Appends points to a hike, numbering them after the ones already saved
@@ -35,8 +35,8 @@ export async function addTrackPoints(
   hikeId: string,
   points: readonly NewTrackPoint[],
 ): Promise<void> {
-  for (let start = 0; start < points.length; start += INSERT_BATCH) {
-    const batch = points.slice(start, start + INSERT_BATCH);
+  for (let start = 0; start < points.length; start += WRITE_BATCH) {
+    const batch = points.slice(start, start + WRITE_BATCH);
     // VALUES columns are named column1…column8; column1 is the point's
     // position in this batch, added to the hike's next free seq.
     const values = batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
@@ -65,6 +65,27 @@ export async function addTrackPoints(
 }
 
 /**
+ * Moves points that are already saved; everything else about them stays. For
+ * finishing a hike (see tracking/finish-hike.ts), inside its transaction: this
+ * takes several statements, and half a smoothed track must never be kept.
+ */
+export async function setTrackPositions(
+  tx: Tx,
+  hikeId: string,
+  positions: readonly Pick<TrackPoint, 'seq' | 'lat' | 'lng'>[],
+): Promise<void> {
+  for (let start = 0; start < positions.length; start += WRITE_BATCH) {
+    const batch = positions.slice(start, start + WRITE_BATCH);
+    await tx.runAsync(
+      `UPDATE track_points SET lat = p.column2, lng = p.column3
+       FROM (VALUES ${batch.map(() => '(?, ?, ?)').join(', ')}) AS p
+       WHERE hike_id = ? AND seq = p.column1`,
+      [...batch.flatMap((p) => [p.seq, p.lat, p.lng]), hikeId],
+    );
+  }
+}
+
+/**
  * Just what stats need from a point: where, when, how high, how sure the GPS
  * was (the shared rules ignore steps smaller than a fix's accuracy), and the
  * air pressure (the rules take the climb from it when there is one).
@@ -75,7 +96,7 @@ export type PathPoint = Pick<
 >;
 
 /** All of a hike's points in order, with only the columns stats need. */
-export async function getTrackPath(db: Db, hikeId: string): Promise<PathPoint[]> {
+export async function getTrackPath(db: Tx, hikeId: string): Promise<PathPoint[]> {
   const rows = await db.getAllAsync<
     Pick<
       TrackPointRow,
@@ -106,7 +127,7 @@ export async function countTrackPoints(db: Db, hikeId: string): Promise<number> 
 }
 
 /** The hike's newest saved point, or null if it has none yet. */
-export async function getLastTrackPoint(db: Db, hikeId: string): Promise<TrackPoint | null> {
+export async function getLastTrackPoint(db: Tx, hikeId: string): Promise<TrackPoint | null> {
   const row = await db.getFirstAsync<TrackPointRow>(
     `SELECT seq, recorded_at, lat, lng, altitude_m, accuracy_m, speed_mps, pressure_hpa
      FROM track_points WHERE hike_id = ? ORDER BY seq DESC LIMIT 1`,

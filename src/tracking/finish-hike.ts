@@ -1,0 +1,65 @@
+import { getHike, setHikeStats, setHikeStatus } from '@/db/hikes';
+import { getTrackPath, type PathPoint, setTrackPositions } from '@/db/track-points';
+import type { Db } from '@/db/types';
+
+import { computeTrack, type HikeStats } from './hike-stats';
+import { smoothTrack } from './smooth-track';
+
+export type FinishedTrack = {
+  /** When the hike ended (epoch ms). */
+  endedAt: number;
+  /** The stats and path as saved, so the screen can show exactly those. */
+  stats: HikeStats;
+  path: PathPoint[];
+};
+
+/**
+ * Finishes a hike: the only way the app should do it. While recording, the
+ * phone keeps every position as the GPS gave it. Here they are replaced, once,
+ * by the smoothed ones the Record screen was already showing. From then on
+ * the history, map, GPX export, replay and upload all read the same points,
+ * so the server works out the same numbers.
+ *
+ * Positions, stats and status are saved together or not at all. Smoothing
+ * twice would flatten the route, so a hike that is already finished is left
+ * as it is.
+ */
+export async function finishHike(
+  db: Db,
+  hikeId: string,
+  endedAt: number = Date.now(),
+): Promise<FinishedTrack> {
+  let finished: FinishedTrack | null = null;
+  await db.withTransactionAsync(async (tx) => {
+    const hike = await getHike(tx, hikeId);
+    if (!hike) throw new Error(`Hike ${hikeId} not found`);
+    const saved = await getTrackPath(tx, hikeId);
+    if (hike.status === 'finished') {
+      finished = { endedAt: hike.endedAt ?? endedAt, ...computeTrack(saved) };
+      return;
+    }
+
+    const { points, track } = smoothAndMeasure(saved);
+    // Seqs run 0, 1, 2… with no gaps, so a point's place in the list is its seq.
+    const moved = points.flatMap(({ lat, lng }, seq) =>
+      points[seq] === saved[seq] ? [] : [{ seq, lat, lng }],
+    );
+    await setTrackPositions(tx, hikeId, moved);
+    // Before the status: a finished hike's stats can't be changed this way.
+    await setHikeStats(tx, hikeId, track.stats);
+    await setHikeStatus(tx, hikeId, 'finished', endedAt);
+    finished = { endedAt, ...track };
+  });
+  return finished!;
+}
+
+/** A hike must always be able to finish: if smoothing goes wrong, it keeps the raw points. */
+function smoothAndMeasure(saved: PathPoint[]) {
+  try {
+    const points = smoothTrack(saved);
+    return { points, track: computeTrack(points) };
+  } catch (error) {
+    console.warn('Could not smooth the track, keeping it as recorded', error);
+    return { points: saved, track: computeTrack(saved) };
+  }
+}

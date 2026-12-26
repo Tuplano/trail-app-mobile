@@ -7,10 +7,12 @@ import { AppState } from 'react-native';
 /**
  * How often the dot moves: every 2 s and 2 m at most, enough for walking.
  * Never shows Android's "turn on Location Accuracy" dialog: only opening the
- * Record tab shouldn't pop that up.
+ * Record tab shouldn't pop that up. Highest is an iPhone's best GPS instead of
+ * "within 10 m", so the dot agrees with the recorded line; on Android it is
+ * the same as High.
  */
 const WATCH_OPTIONS: Location.LocationOptions = {
-  accuracy: Location.Accuracy.High,
+  accuracy: Location.Accuracy.Highest,
   timeInterval: 2000,
   distanceInterval: 2,
   mayShowUserSettingsDialog: false,
