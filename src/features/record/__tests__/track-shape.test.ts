@@ -1,4 +1,4 @@
-import { atLeastSpan, boundsOf, toLineString, toLngLat, toPointFeature } from '../track-shape';
+import { atLeastSpan, boundsOf, lineOrNothing, NOTHING, toLineString, toLngLat, toPointFeature } from '../track-shape';
 
 const path = [
   { lat: 14.6, lng: 121.0 },
@@ -19,6 +19,14 @@ describe('toPointFeature', () => {
       properties: {},
       geometry: { type: 'Point', coordinates: [121.0, 14.6] },
     });
+  });
+});
+
+describe('lineOrNothing', () => {
+  it('needs two points for a line', () => {
+    expect(lineOrNothing([])).toBe(NOTHING);
+    expect(lineOrNothing(path.slice(0, 1))).toBe(NOTHING);
+    expect(lineOrNothing(path)).toEqual(toLineString(path));
   });
 });
 

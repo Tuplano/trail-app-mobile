@@ -10,6 +10,33 @@ import type { LatLng } from './geo/types';
  * length of switchbacks about right.
  */
 const ACCELERATION_MPS2 = 1.5;
+/**
+ * The same, up to a fix that comes with a speed and heading. Lower, because
+ * the phone itself then tells of a turn, so less has to be left open. In
+ * simulated walks this took about another third off the zigzag on a street. Lower
+ * still would do more, but cuts the corners of switchbacks.
+ */
+const GUIDED_ACCELERATION_MPS2 = 0.6;
+
+/** Slower than this, in m/s, a phone's heading points anywhere. */
+const MIN_HEADING_SPEED_MPS = 0.5;
+/** A fix less accurate than this, in meters, has no speed or heading worth using. */
+const MAX_HEADING_ACCURACY_M = 20;
+/**
+ * How far off the phone's own speed may be, in m/s each way: at least this
+ * much, and this share of the speed. A share, because a heading that is off
+ * by some degrees points further astray the faster the hiker goes.
+ */
+const SPEED_NOISE_MPS = 0.5;
+const SPEED_NOISE_SHARE = 0.2;
+/**
+ * How well a heading must agree with the way the fixes around it went, as the
+ * cosine of the angle between them: 0.5 is 60°. Phones report a turn some
+ * seconds late, and sometimes nonsense. The positions decide then.
+ */
+const MIN_AGREEMENT = 0.5;
+/** With fewer than this share of the headings agreeing, the phone's are no good at all. */
+const MIN_AGREEING_SHARE = 0.5;
 
 /** A phone that claims to be better than this is too sure of itself, in meters. */
 const MIN_ACCURACY_M = 3;
@@ -31,6 +58,24 @@ const MAX_GAP_MS = 60_000;
 /** Meters per degree of latitude. Only has to be close: it is used there and back. */
 const METERS_PER_DEGREE = 111_195;
 
+/** A fix with the phone's own speed and heading, which not every fix has. */
+export type MovingFix = GpsFix & {
+  /** Meters per second. */
+  speedMps?: number | null;
+  /** The direction of travel in degrees, clockwise from north. */
+  headingDeg?: number | null;
+};
+
+/**
+ * The phone's heading, or null when it doesn't know it. An iPhone says -1
+ * then. Android says 0, which is also north: walking exactly north to the
+ * last decimal is so rare that losing it costs nothing, while believing every
+ * unknown one would pull the line north.
+ */
+export function knownHeading(degrees: number | null | undefined): number | null {
+  return degrees != null && degrees > 0 && degrees < 360 ? degrees : null;
+}
+
 /**
  * Takes the GPS wobble out of a recorded track, so a walk along a straight
  * street is drawn (and measured) as one. Only `lat` and `lng` change; the
@@ -43,11 +88,15 @@ const METERS_PER_DEGREE = 111_195;
  * by a Rauch-Tung-Striebel smoother.) So a track that is still being recorded
  * can shift a little at its end when the next fix arrives.
  *
+ * Where a fix has the phone's own speed and heading, those help to tell a
+ * wobble from a turn: the GPS measures them apart from the position, so they
+ * don't wobble along with it. Without them only the positions count.
+ *
  * Fixes the shared rules would drop (inaccurate, impossible jumps) are
  * returned as they came and don't pull on their neighbours: those rules run
  * after this, and the server's checks for faked tracks must still see them.
  */
-export function smoothTrack<T extends GpsFix>(fixes: readonly T[]): T[] {
+export function smoothTrack<T extends MovingFix>(fixes: readonly T[]): T[] {
   const result = [...fixes];
   const good = filterBadPoints(fixes);
 
@@ -98,13 +147,15 @@ type State = {
 };
 
 /** The smoothed positions of one unbroken stretch, or null to leave it as it is. */
-function smoothStretch(fixes: readonly GpsFix[]): LatLng[] | null {
+function smoothStretch(fixes: readonly MovingFix[]): LatLng[] | null {
   if (fixes.length < 3) return null; // too few to tell wobble from walking
 
   // Flat meters around the first fix. Longitudes are taken as the short way
   // round, so crossing 180° is a small step and not a trip around the Earth.
   const origin = fixes[0];
   const metersPerDegreeEast = METERS_PER_DEGREE * Math.cos((origin.lat * Math.PI) / 180);
+
+  const velocities = velocitiesOf(fixes);
 
   // Forwards: guess each fix from the ones before it, then correct the guess
   // with the fix itself.
@@ -114,6 +165,7 @@ function smoothStretch(fixes: readonly GpsFix[]): LatLng[] | null {
     const east = wrapDegrees(fix.lng - origin.lng) * metersPerDegreeEast;
     const north = (fix.lat - origin.lat) * METERS_PER_DEGREE;
     const variance = accuracyOf(fix) ** 2;
+    const velocity = velocities[i];
     if (i === 0) {
       const start: State = {
         east,
@@ -125,12 +177,14 @@ function smoothStretch(fixes: readonly GpsFix[]): LatLng[] | null {
         speedVar: START_SPEED_MPS ** 2,
       };
       guesses.push(start);
-      corrected.push(start);
+      corrected.push(velocity ? steer(start, velocity) : start);
       return;
     }
-    const guess = walkOn(corrected[i - 1], secondsBetween(fixes[i - 1], fix));
+    const acceleration = velocity ? GUIDED_ACCELERATION_MPS2 : ACCELERATION_MPS2;
+    const guess = walkOn(corrected[i - 1], secondsBetween(fixes[i - 1], fix), acceleration);
     guesses.push(guess);
-    corrected.push(correct(guess, east, north, variance));
+    const placed = correct(guess, east, north, variance);
+    corrected.push(velocity ? steer(placed, velocity) : placed);
   });
 
   // Backwards: correct each one again with what came after it.
@@ -150,8 +204,8 @@ function smoothStretch(fixes: readonly GpsFix[]): LatLng[] | null {
 }
 
 /** The state `d` seconds later at the same speed, less sure the longer that is. */
-function walkOn(s: State, d: number): State {
-  const q = ACCELERATION_MPS2 ** 2;
+function walkOn(s: State, d: number, acceleration: number): State {
+  const q = acceleration ** 2;
   return {
     east: s.east + d * s.eastSpeed,
     north: s.north + d * s.northSpeed,
@@ -180,6 +234,24 @@ function correct(guess: State, east: number, north: number, variance: number): S
   };
 }
 
+/** The state, corrected with the phone's own speed and heading. */
+function steer(s: State, velocity: Velocity): State {
+  const total = s.speedVar + velocity.variance;
+  const eastOff = velocity.east - s.eastSpeed;
+  const northOff = velocity.north - s.northSpeed;
+  const posGain = s.posSpeedCov / total;
+  const speedGain = s.speedVar / total;
+  return {
+    east: s.east + posGain * eastOff,
+    north: s.north + posGain * northOff,
+    eastSpeed: s.eastSpeed + speedGain * eastOff,
+    northSpeed: s.northSpeed + speedGain * northOff,
+    posVar: s.posVar - posGain * s.posSpeedCov,
+    posSpeedCov: (1 - speedGain) * s.posSpeedCov,
+    speedVar: (1 - speedGain) * s.speedVar,
+  };
+}
+
 /**
  * The state at one fix, given how far the guess for the next one (`guess`,
  * `d` seconds on) was from where the hiker turned out to be (`later`).
@@ -205,6 +277,50 @@ function lookBack(s: State, guess: State, later: State, d: number): State {
     eastSpeed: s.eastSpeed + speedByPos * eastOff + speedBySpeed * eastSpeedOff,
     northSpeed: s.northSpeed + speedByPos * northOff + speedBySpeed * northSpeedOff,
   };
+}
+
+/** Speed to the east and north in m/s, and how unsure it is (the same both ways). */
+type Velocity = { east: number; north: number; variance: number };
+
+/** Each fix's own speed and heading, or null where they are unknown or can't be trusted. */
+function velocitiesOf(fixes: readonly MovingFix[]): (Velocity | null)[] {
+  const claimed = fixes.map(velocityOf);
+  let known = 0;
+  let agreeing = 0;
+  const trusted = claimed.map((velocity, i) => {
+    if (!velocity) return null;
+    known++;
+    const before = fixes[Math.max(i - 1, 0)];
+    const after = fixes[Math.min(i + 1, fixes.length - 1)];
+    if (!agrees(velocity, before, after)) return null;
+    agreeing++;
+    return velocity;
+  });
+  return agreeing < known * MIN_AGREEING_SHARE ? fixes.map(() => null) : trusted;
+}
+
+/** What a fix says about its own speed and heading, or null when that means nothing. */
+function velocityOf({ speedMps, headingDeg, accuracyM }: MovingFix): Velocity | null {
+  const heading = knownHeading(headingDeg);
+  if (heading === null || speedMps == null) return null;
+  if (!(speedMps >= MIN_HEADING_SPEED_MPS && speedMps <= MAX_SPEED_MPS)) return null;
+  if (accuracyM == null || !(accuracyM >= 0 && accuracyM <= MAX_HEADING_ACCURACY_M)) return null;
+  const radians = (heading * Math.PI) / 180;
+  return {
+    east: speedMps * Math.sin(radians),
+    north: speedMps * Math.cos(radians),
+    variance: SPEED_NOISE_MPS ** 2 + (SPEED_NOISE_SHARE * speedMps) ** 2,
+  };
+}
+
+/** Whether the velocity points roughly the way from `before` to `after`. */
+function agrees({ east, north }: Velocity, before: LatLng, after: LatLng): boolean {
+  const wentEast = wrapDegrees(after.lng - before.lng) * Math.cos((after.lat * Math.PI) / 180);
+  const wentNorth = after.lat - before.lat;
+  const cosine =
+    (east * wentEast + north * wentNorth) /
+    (Math.hypot(east, north) * Math.hypot(wentEast, wentNorth));
+  return cosine >= MIN_AGREEMENT; // not a number, so false, when it went nowhere
 }
 
 /** How far off a fix may be, in meters. A negative accuracy is iOS for "unknown". */

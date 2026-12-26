@@ -7,7 +7,7 @@ export type CameraMove =
   | { type: 'none' }
   /** Straight there, no animation: the first time the map learns where the hiker is. */
   | { type: 'jump'; center: LngLat; zoom: number }
-  /** A short glide that keeps the hiker's zoom: following them as they walk. */
+  /** Along with the dot, keeping the hiker's zoom: following them as they walk. */
   | { type: 'ease'; center: LngLat }
   /** Back to the hiker at the following zoom: the Recenter button. */
   | { type: 'fly'; center: LngLat; zoom: number };

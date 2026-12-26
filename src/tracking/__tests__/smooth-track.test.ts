@@ -2,7 +2,7 @@ import type { PathPoint } from '@/db/track-points';
 
 import { haversineDistance } from '../geo/distance';
 import { computeStats, computeTrack } from '../hike-stats';
-import { smoothTrack } from '../smooth-track';
+import { knownHeading, type MovingFix, smoothTrack } from '../smooth-track';
 
 /** Meters east and north of a made-up spot. */
 type Spot = [east: number, north: number];
@@ -159,6 +159,173 @@ describe('smoothTrack on simulated walks', () => {
     expect(haversineDistance(smoothed[100], fixes[100])).toBeLessThan(0.1);
     const truth = 59 * 9 + 300;
     expect(Math.abs(computeStats(smoothed).distanceM / truth - 1)).toBeLessThan(0.03);
+  });
+});
+
+/** What the phone says about its own speed and heading. */
+type Compass = {
+  /** How far off its speed is, in m/s each way: 0.4 is a heading some 15 to 20° off on foot. */
+  noise?: number;
+  /** How late it notices a turn, in seconds. */
+  late?: number;
+  /** Which share of the headings points anywhere. */
+  rubbish?: number;
+};
+
+/** `record`, with the phone's own speed and heading at each fix. The positions are the same. */
+function recordMoving(
+  route: Spot[],
+  speedMps: number,
+  seed: number,
+  { noise = 0.4, late = 1, rubbish = 0 }: Compass = {},
+): (PathPoint & MovingFix)[] {
+  const random = bellCurve(seed + 1000);
+  return record(route, speedMps, seed).map((fix, i) => {
+    const seconds = (fix.recordedAt - at([0, 0], 0).recordedAt) / 1000;
+    const walked = Math.max(0, seconds - late) * speedMps;
+    const before = along(route, Math.max(0, walked - speedMps / 2));
+    const after = along(route, walked + speedMps / 2);
+    const east = after[0] - before[0] + noise * random();
+    const north = after[1] - before[1] + noise * random();
+    const known = (Math.atan2(east, north) * 180) / Math.PI;
+    // Evenly spread, so exactly this share: every 4th for 0.25.
+    const wrong = Math.floor((i + 1) * rubbish) > Math.floor(i * rubbish);
+    const heading = wrong ? i * 137.5 : known;
+    return {
+      ...fix,
+      speedMps: Math.hypot(east, north),
+      headingDeg: ((heading % 360) + 360) % 360,
+    };
+  });
+}
+
+const positionsOf = (fixes: PathPoint[]) => fixes.map(({ lat, lng }) => ({ lat, lng }));
+const without = (fixes: (PathPoint & MovingFix)[]): PathPoint[] =>
+  fixes.map(({ headingDeg, ...fix }) => fix);
+
+describe("smoothTrack with the phone's own speed and heading", () => {
+  const street: Spot[] = [[0, 0], [30, 600]];
+  const drawn = (fixes: PathPoint[]) => wiggle(computeTrack(smoothTrack(fixes)).path);
+  const lengthRatio = (route: Spot[], fixes: PathPoint[]) =>
+    computeStats(smoothTrack(fixes)).distanceM / lengthOf(route);
+
+  it.each([
+    { name: 'as phones give them', compass: {}, most: 0.7 },
+    { name: 'three seconds late', compass: { late: 3 }, most: 0.7 },
+    { name: 'a quarter rubbish', compass: { rubbish: 0.25 }, most: 0.9 },
+  ])('draws a street straighter, with headings $name', ({ compass, most }) => {
+    const walk = (seed: number) => recordMoving(street, 1.3, seed, compass);
+    const before = average((seed) => drawn(without(walk(seed))));
+    expect(average((seed) => drawn(walk(seed)))).toBeLessThan(before * most);
+    const ratio = average((seed) => lengthRatio(street, walk(seed)));
+    expect(ratio).toBeGreaterThan(0.98);
+    expect(ratio).toBeLessThan(1.03);
+  });
+
+  it.each([
+    { leg: 60, rise: 8, speed: 0.9, shortest: 0.94 },
+    { leg: 25, rise: 6, speed: 0.8, shortest: 0.85 },
+  ])('keeps $leg m switchbacks, also with late headings', ({ leg, rise, speed, shortest }) => {
+    const route = switchbacks(leg, rise, 10);
+    for (const compass of [{}, { late: 3 }, { rubbish: 0.25 }]) {
+      const ratio = average((seed) =>
+        lengthRatio(route, recordMoving(route, speed, seed, compass)),
+      );
+      expect(ratio).toBeGreaterThan(shortest);
+      expect(ratio).toBeLessThan(1.05);
+    }
+  });
+
+  it('gives exactly the same line as before without a usable heading', () => {
+    const walk = recordMoving(street, 1.3, 1);
+    const plain = smoothTrack(without(walk));
+    const useless: Partial<MovingFix>[] = [
+      { headingDeg: null },
+      { headingDeg: undefined },
+      { headingDeg: 0 }, // Android's "unknown"
+      { headingDeg: -1 }, // an iPhone's
+      { headingDeg: NaN },
+      { headingDeg: 400 },
+      { speedMps: null },
+      { speedMps: -1 },
+      { speedMps: 0.4 }, // too slow for a heading
+      { speedMps: NaN },
+      { speedMps: 50 },
+    ];
+    for (const change of useless) {
+      const smoothed = smoothTrack(walk.map((fix) => ({ ...fix, ...change })));
+      expect(positionsOf(smoothed)).toEqual(positionsOf(plain));
+    }
+    // An inaccurate or unknown position comes with a heading as poor.
+    for (const accuracyM of [25, null, -1]) {
+      const poor = walk.map((fix) => ({ ...fix, accuracyM }));
+      expect(positionsOf(smoothTrack(poor))).toEqual(positionsOf(smoothTrack(without(poor))));
+    }
+  });
+
+  it('still draws the line it drew before headings were used', () => {
+    // Worked out by the version of smoothTrack before them.
+    const fixes = Array.from({ length: 6 }, (_, i) => ({
+      recordedAt: 1_700_000_000_000 + i * 5000,
+      lat: 10 + i * 0.00006,
+      lng: 20 + (i % 2) * 0.00005,
+      accuracyM: 5,
+    }));
+    const before = [
+      [10.000000525991517, 20.000006545426494],
+      [10.000059553111653, 20.00003213360384],
+      [10.000119892697759, 20.00002161774272],
+      [10.000180018115223, 20.000028325991526],
+      [10.000240011445847, 20.000017591686905],
+      [10.000299998638, 20.00004378554852],
+    ];
+    smoothTrack(fixes).forEach((p, i) => {
+      expect(p.lat).toBeCloseTo(before[i][0], 10);
+      expect(p.lng).toBeCloseTo(before[i][1], 10);
+    });
+  });
+
+  it("isn't bent by a heading that points the wrong way", () => {
+    const walk = recordMoving(street, 1.3, 1);
+    const turned = walk.map((fix, i) =>
+      i === 20 ? { ...fix, headingDeg: (fix.headingDeg! + 180) % 360 } : fix,
+    );
+    const unknown = walk.map((fix, i) => (i === 20 ? { ...fix, headingDeg: null } : fix));
+    expect(positionsOf(smoothTrack(turned))).toEqual(positionsOf(smoothTrack(unknown)));
+  });
+
+  it('uses none of the headings when most are wrong', () => {
+    const walk = recordMoving(street, 1.3, 1, { rubbish: 1 });
+    expect(positionsOf(smoothTrack(walk))).toEqual(positionsOf(smoothTrack(without(walk))));
+  });
+
+  it('works across the 180° line', () => {
+    const fixes = Array.from({ length: 21 }, (_, i) => {
+      const lng = 180 + (i - 10) * 0.00006;
+      const fix = at([0, 0], i * 5);
+      return { ...fix, lat: -17, lng: lng > 180 ? lng - 360 : lng, speedMps: 1.27, headingDeg: 90 };
+    });
+    smoothTrack(fixes).forEach((p, i) => {
+      expect(Math.abs(p.lng)).toBeLessThanOrEqual(180);
+      expect(haversineDistance(p, fixes[i])).toBeLessThan(1);
+    });
+  });
+
+  it("doesn't change the fixes it was given", () => {
+    const walk = recordMoving(street, 1.3, 1);
+    const copy = structuredClone(walk);
+    const smoothed = smoothTrack(walk);
+    expect(walk).toEqual(copy);
+    expect(smoothed.map((p) => p.headingDeg)).toEqual(walk.map((p) => p.headingDeg));
+  });
+});
+
+describe('knownHeading', () => {
+  it('is null for what phones say when they do not know', () => {
+    expect([0.1, 90, 359.9].map(knownHeading)).toEqual([0.1, 90, 359.9]);
+    for (const unknown of [0, -1, 360, NaN, Infinity, null, undefined]) {
+      expect(knownHeading(unknown)).toBeNull();
+    }
   });
 });
 

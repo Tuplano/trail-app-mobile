@@ -57,6 +57,7 @@ async function finishedHike(pointCount: number) {
     altitudeM: 100,
     accuracyM: 5,
     speedMps: 1.2,
+    headingDeg: 90,
     // Every third point has no barometer reading (e.g. the sensor was paused).
     pressureHpa: i % 3 === 2 ? null : 1000 - i * 0.01,
   }));
@@ -127,6 +128,17 @@ describe('uploadHike', () => {
 
     const [, init] = postCalls().find(([path]) => path === '/api/v1/hikes/{id}/points')!;
     expect(init.body.points.map((p) => p.pressureHpa)).toEqual([1000, 999.99, null]);
+  });
+
+  it("doesn't send the heading: the API has no place for it", async () => {
+    const { db, item } = await finishedHike(1);
+
+    await uploadHike(db, item);
+
+    const [, init] = postCalls().find(([path]) => path === '/api/v1/hikes/{id}/points')!;
+    expect(Object.keys(init.body.points[0]).sort()).toEqual(
+      ['accuracyM', 'altitudeM', 'lat', 'lng', 'pressureHpa', 'recordedAt', 'seq', 'speedMps'],
+    );
   });
 
   it('resumes after the points the server already has', async () => {

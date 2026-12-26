@@ -263,7 +263,7 @@ Still open:
 | 720, all in one spot | about 12 ms |
 | 1,440, all in one spot | about 46 ms |
 
-Taking out the GPS wobble ([smoothTrack](../src/tracking/smooth-track.ts), added later) comes on top: about 5 ms for 10,000 points on a desktop computer.
+Taking out the GPS wobble ([smoothTrack](../src/tracking/smooth-track.ts), added later) comes on top: about 15 to 20 ms for 10,000 points on a desktop computer, with the phone's headings.
 
 A long rest costs more, growing with the square of the fixes, from [collapseStops](../src/tracking/geo/stops.ts). The 5 m distance filter should keep that rare.
 

@@ -3,11 +3,11 @@ import {
   type CameraRef,
   GeoJSONSource,
   Layer,
-  type LngLat,
   Map as MapView,
 } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { Text } from '@/components/ui/text';
 import { FALLBACK_CENTER, FOLLOW_ZOOM, MAP_STYLES } from '@/config/map';
@@ -16,7 +16,11 @@ import { palettes, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
 import { type CameraMove, cameraMove } from './follow-camera';
-import { atLeastSpan, boundsOf, toLineString, toLngLat, toPointFeature } from './track-shape';
+import { GlidingDot, GlidingTip } from './gliding-dot';
+import { dotTarget, type Glide, nextGlide, settledCount } from './glide';
+import type { Here } from './gps-fix';
+import { atLeastSpan, boundsOf, lineOrNothing, NOTHING, toLngLat, toPointFeature } from './track-shape';
+import { useInView } from './use-in-view';
 
 /** Space around the track when the whole hike is shown. */
 const FIT_PADDING = { top: 40, right: 40, bottom: 40, left: 40 };
@@ -33,9 +37,10 @@ const mapColors = palettes.dark;
 /**
  * The hike's track drawn on a map.
  *
- * - `live` (before Start and while recording): a "you are here" dot at
- *   `here`, and the map follows it. Dragging the map stops following; a
- *   Recenter button brings it back, at the following zoom.
+ * - `live` (before Start and while recording): a "you are here" dot that
+ *   glides from place to place, and the map follows it. Dragging the map
+ *   stops following; a Recenter button brings it back, at the following zoom.
+ *   While `recording` the dot sits on the end of the line (see dotTarget).
  * - not live (finished): the map frames the whole track.
  *
  * `here` is where the phone is now (see useHere), or null while unknown.
@@ -48,6 +53,7 @@ const mapColors = palettes.dark;
 export function LiveTrackMap({
   path,
   live,
+  recording = false,
   here = null,
   style,
   gestures = true,
@@ -55,7 +61,8 @@ export function LiveTrackMap({
 }: {
   path: readonly PathPoint[];
   live: boolean;
-  here?: LngLat | null;
+  recording?: boolean;
+  here?: Here | null;
   style?: ViewStyle;
   gestures?: boolean;
   bottomInset?: number;
@@ -71,42 +78,64 @@ export function LiveTrackMap({
   // starting view once loaded, over them. So moves wait for this.
   const [mapLoaded, setMapLoaded] = useState(false);
 
-  const line = useMemo(() => toLineString(path), [path]);
+  // The library's own ways to animate don't fit: its location dot can't sit on
+  // the smoothed line, and its Animated values redraw at every frame from JS.
+  const [glide, setGlide] = useState<Glide | null>(null);
+  const inView = useInView();
+  const still = useReducedMotion() || !inView;
+  const target = useMemo(
+    () => (live ? dotTarget({ recording, path, here }) : null),
+    [live, recording, path, here],
+  );
+  useEffect(() => {
+    // With the next frame, together with the first step of the glide.
+    const frame = requestAnimationFrame(() => {
+      const now = performance.now();
+      setGlide((current) => target && nextGlide(current, target, path, { now, still }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target, path, still]);
+
+  // The line up to where the dot set off; GlidingTip draws the rest. So it
+  // never runs ahead of the dot. Not live, it's simply the whole line.
+  const settled = live && glide ? settledCount(path, glide.lineFrom) : path.length;
+  const line = useMemo(() => lineOrNothing(path.slice(0, settled)), [path, settled]);
+  const tipFrom = useMemo(
+    () => (settled > 0 && settled < path.length ? toLngLat(path[settled - 1]) : null),
+    [path, settled],
+  );
   const start = useMemo(() => (path.length > 0 ? toPointFeature(path[0]) : null), [path]);
   const end = useMemo(() => (path.length > 1 ? toPointFeature(path[path.length - 1]) : null), [path]);
   const bounds = useMemo(() => {
     const box = live ? null : boundsOf(path);
     return box ? atLeastSpan(box) : null;
   }, [live, path]);
-  // While recording, the newest saved point stands in until the phone reports.
-  const lastPoint = path.length > 0 ? path[path.length - 1] : null;
-  const position: LngLat | null = live ? (here ?? (lastPoint ? toLngLat(lastPoint) : null)) : null;
-  const [lng, lat] = position ?? [null, null];
-  const dot = useMemo(
-    () => (lng !== null && lat !== null ? toPointFeature({ lng, lat }) : null),
-    [lng, lat],
-  );
+  const position = target?.spot ?? null;
   // Whether the camera is already on the hiker: true from the start when the
   // map opens with their position known (see initialViewState below).
   const placed = useRef(position !== null);
 
-  const move = (next: CameraMove) => {
+  const move = (next: CameraMove, glideMs = 0) => {
     const camera = cameraRef.current;
     if (!camera || !mapLoaded || next.type === 'none') return;
     placed.current = true;
     if (next.type === 'jump') camera.jumpTo({ center: next.center, zoom: next.zoom });
-    else if (next.type === 'ease') camera.easeTo({ center: next.center, duration: 500 });
-    else camera.flyTo({ center: next.center, zoom: next.zoom, duration: 800 });
+    else if (next.type === 'fly') {
+      camera.flyTo({ center: next.center, zoom: next.zoom, duration: 800 });
+    } else if (glideMs === 0) camera.jumpTo({ center: next.center });
+    // As long and as steady as the dot's glide, so it stays in the middle.
+    else camera.easeTo({ center: next.center, duration: glideMs, easing: 'linear' });
   };
 
-  // Follow the hiker as their position changes.
+  // Follow the hiker as the dot sets off for a new place.
   useEffect(() => {
-    if (!live) return;
-    move(cameraMove({ here: position, following, placed: placed.current }));
+    if (!live || !glide) return;
+    const spot = glide.to[glide.to.length - 1].spot;
+    move(cameraMove({ here: spot, following, placed: placed.current }), glide.durationMs);
     // Only a new position should move the camera; `following` turning back
     // on is handled by Recenter itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, mapLoaded, lng, lat]);
+  }, [live, mapLoaded, glide]);
 
   const recenter = () => {
     setFollowing(true);
@@ -143,8 +172,13 @@ export function LiveTrackMap({
           initialViewState={initialViewState}
           {...(bounds ? { bounds, padding: FIT_PADDING, duration: 0 } : {})}
         />
-        {/* Drawn as in the design: a soft wide band under a thin bright line. */}
-        {path.length >= 2 && (
+        {/*
+          Drawn as in the design: a soft wide band under a thin bright line.
+          While live every source is there from the start, empty if need be:
+          the map draws them in the order they were added, and the dot must
+          stay on top.
+        */}
+        {(live || path.length >= 2) && (
           <GeoJSONSource id="hike-track" data={line}>
             <Layer
               id="hike-track-casing"
@@ -153,7 +187,8 @@ export function LiveTrackMap({
                 lineColor: mapColors.accent,
                 lineOpacity: 0.28,
                 lineWidth: 10,
-                lineCap: 'round',
+                // Cut straight where the tip carries on, see GlidingTip.
+                lineCap: tipFrom ? 'butt' : 'round',
                 lineJoin: 'round',
               }}
             />
@@ -169,9 +204,10 @@ export function LiveTrackMap({
             />
           </GeoJSONSource>
         )}
+        {live && <GlidingTip glide={glide} from={tipFrom} inView={inView} />}
         {/* Where the hike started: a hollow dot. */}
-        {start && (
-          <GeoJSONSource id="hike-start" data={start}>
+        {(live || start) && (
+          <GeoJSONSource id="hike-start" data={start ?? NOTHING}>
             <Layer
               id="hike-start-dot"
               type="circle"
@@ -199,26 +235,7 @@ export function LiveTrackMap({
             />
           </GeoJSONSource>
         )}
-        {/* Where the hiker is now: a soft halo under a bright dot, drawn on top. */}
-        {dot && (
-          <GeoJSONSource id="you-are-here" data={dot}>
-            <Layer
-              id="you-are-here-halo"
-              type="circle"
-              style={{ circleRadius: 14, circleColor: mapColors.accent, circleOpacity: 0.28 }}
-            />
-            <Layer
-              id="you-are-here-dot"
-              type="circle"
-              style={{
-                circleRadius: 6,
-                circleColor: mapColors.accentHi,
-                circleStrokeColor: mapColors.text,
-                circleStrokeWidth: 2,
-              }}
-            />
-          </GeoJSONSource>
-        )}
+        {live && <GlidingDot glide={glide} inView={inView} />}
       </MapView>
       {/* Like "Stats view": solid enough to read over the map in either theme. */}
       {live && !following && position && (

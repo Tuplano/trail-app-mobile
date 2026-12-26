@@ -71,6 +71,18 @@ describe('finishHike', () => {
     },
   );
 
+  it("uses the phone's headings, live and at the end alike", async () => {
+    const plain = await hikeWith(zigzag(50));
+    const { db, id } = await hikeWith(zigzag(50).map((p) => ({ ...p, headingDeg: 1 })));
+    const live = await refreshHikeStats(db, id);
+
+    const finished = await finishHike(db, id, START + 300_000);
+
+    expect(finished).toMatchObject(live!);
+    expect(finished.points).toEqual(await getTrackPath(db, id));
+    expect(finished.points).not.toEqual((await finishHike(plain.db, plain.id)).points);
+  });
+
   it('never smooths twice', async () => {
     const { db, id } = await hikeWith(zigzag(50));
     // Two at once, then once more.

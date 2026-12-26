@@ -1,5 +1,12 @@
 import { getHike, setHikeStats, setHikeStatus } from '@/db/hikes';
-import { getTrackPath, type PathPoint, setTrackPositions } from '@/db/track-points';
+import {
+  getRecordedPath,
+  getTrackPath,
+  type PathPoint,
+  type RecordedPoint,
+  setTrackPositions,
+  toPath,
+} from '@/db/track-points';
 import type { Db } from '@/db/types';
 
 import { computeTrack, type HikeStats } from './hike-stats';
@@ -35,16 +42,17 @@ export async function finishHike(
   await db.withTransactionAsync(async (tx) => {
     const hike = await getHike(tx, hikeId);
     if (!hike) throw new Error(`Hike ${hikeId} not found`);
-    const saved = await getTrackPath(tx, hikeId);
     if (hike.status === 'finished') {
+      const saved = await getTrackPath(tx, hikeId);
       finished = { endedAt: hike.endedAt ?? endedAt, ...computeTrack(saved), points: saved };
       return;
     }
 
+    const saved = await getRecordedPath(tx, hikeId);
     const { points, track } = smoothAndMeasure(saved);
     // Seqs run 0, 1, 2… with no gaps, so a point's place in the list is its seq.
     const moved = points.flatMap(({ lat, lng }, seq) =>
-      points[seq] === saved[seq] ? [] : [{ seq, lat, lng }],
+      lat === saved[seq].lat && lng === saved[seq].lng ? [] : [{ seq, lat, lng }],
     );
     await setTrackPositions(tx, hikeId, moved);
     // Before the status: a finished hike's stats can't be changed this way.
@@ -56,12 +64,13 @@ export async function finishHike(
 }
 
 /** A hike must always be able to finish: if smoothing goes wrong, it keeps the raw points. */
-function smoothAndMeasure(saved: PathPoint[]) {
+function smoothAndMeasure(saved: readonly RecordedPoint[]) {
   try {
-    const points = smoothTrack(saved);
+    const points = toPath(smoothTrack(saved));
     return { points, track: computeTrack(points) };
   } catch (error) {
     console.warn('Could not smooth the track, keeping it as recorded', error);
-    return { points: saved, track: computeTrack(saved) };
+    const points = toPath(saved);
+    return { points, track: computeTrack(points) };
   }
 }

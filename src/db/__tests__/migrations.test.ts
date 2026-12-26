@@ -25,6 +25,13 @@ const insertPoint = (db: Db, hikeId: string, seq: number, lat = 46.5) =>
     [hikeId, seq, lat],
   );
 
+/** The tables as read before upgrading (points second), with the column that migration 11 adds. */
+const withHeading = ([hikes, points, ...rest]: unknown[][]) => [
+  hikes,
+  points.map((point) => ({ ...(point as object), heading_deg: null })),
+  ...rest,
+];
+
 describe('migrate', () => {
   it('creates the tables and records the schema version', async () => {
     const db = await freshDb();
@@ -85,7 +92,7 @@ describe('migrate', () => {
     await migrate(db);
 
     expect(await version(db)).toBe(SCHEMA_VERSION);
-    expect(await read()).toEqual(before);
+    expect(await read()).toEqual(withHeading(before));
     expect(await db.getAllAsync('SELECT * FROM hike_deletions')).toEqual([]);
     // The queue still knows whose items these are.
     expect((await getDueItems(db, 'user-1')).map((i) => i.kind)).toEqual(['hike', 'post']);
@@ -116,7 +123,7 @@ describe('migrate', () => {
     await migrate(db);
 
     expect(await version(db)).toBe(SCHEMA_VERSION);
-    expect(await read()).toEqual(before);
+    expect(await read()).toEqual(withHeading(before));
     expect(await db.getAllAsync('SELECT * FROM post_deletions')).toEqual([]);
     expect((await getDueItems(db, 'user-1')).map((i) => i.kind)).toEqual([
       'hike',
@@ -126,6 +133,25 @@ describe('migrate', () => {
     // And the new table works on it.
     expect(await deletePostEverywhere(db, 'user-1', { hikeId: 'h1' })).toEqual(['file:///p.jpg']);
     expect(await deletePostEverywhere(db, 'user-1', { hikeId: 'h2' })).toEqual([]);
+  });
+
+  it('upgrades a version 10 database, keeping its points, without a heading', async () => {
+    const db = createTestDb();
+    await db.withTransactionAsync(async (tx) => {
+      for (const migration of MIGRATIONS.slice(0, 10)) await tx.execAsync(migration);
+      await tx.execAsync('PRAGMA user_version = 10');
+    });
+    await insertHike(db);
+    await insertPoint(db, 'h1', 0);
+    await insertPoint(db, 'h1', 1);
+    const before = await db.getAllAsync<object>('SELECT * FROM track_points ORDER BY seq');
+
+    await migrate(db);
+
+    expect(await version(db)).toBe(SCHEMA_VERSION);
+    expect(await db.getAllAsync('SELECT * FROM track_points ORDER BY seq')).toEqual(
+      before.map((point) => ({ ...point, heading_deg: null })),
+    );
   });
 
   it('does nothing when already up to date', async () => {

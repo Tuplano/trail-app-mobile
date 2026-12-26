@@ -1,5 +1,5 @@
 import { getUnfinishedHikes } from '@/db/hikes';
-import { getLastTrackPoint, getTrackPath, type PathPoint } from '@/db/track-points';
+import { getLastTrackPoint, getRecordedPath, type PathPoint } from '@/db/track-points';
 import type { Db } from '@/db/types';
 
 import { finishHike } from './finish-hike';
@@ -33,5 +33,5 @@ export async function findHikeToRestore(
   }
   if (!current) return null;
 
-  return { ...current, ...computeLiveTrack(await getTrackPath(db, current.id)) };
+  return { ...current, ...computeLiveTrack(await getRecordedPath(db, current.id)) };
 }

@@ -21,6 +21,7 @@ import { useNotificationAccess } from '@/features/notifications/use-notification
 import { BatteryCard } from '@/features/record/battery-card';
 import { FinishPanel } from '@/features/record/finish-panel';
 import { formatClock } from '@/features/record/format';
+import { isGoodGps } from '@/features/record/gps-fix';
 import { LiveTrackMap } from '@/features/record/live-track-map';
 import { LocationAccessCard } from '@/features/record/location-access-card';
 import { MapChips } from '@/features/record/map-chips';
@@ -115,11 +116,23 @@ export default function RecordScreen() {
   };
 
   const finished = status === 'finished';
-  const note = recordNote({ os: Platform.OS, status, restored });
   // Starting or resuming needs full location access. Until then, the card
   // takes the place of the Start/Resume button and walks through each step.
   const { access } = location;
   const canGo = access === 'ready';
+  // Before Start and while recording the map shows where the hiker is and
+  // follows them; once finished it frames the whole track.
+  const here = useHere(!finished, { standing: status === 'idle', recheck: access });
+  const hereAccuracyM = here?.accuracyM ?? null;
+  const note = recordNote({
+    os: Platform.OS,
+    status,
+    restored,
+    waitingForGps: canGo && !isGoodGps(hereAccuracyM),
+  });
+  // Recording has its own fixes. Paused, no GPS is being saved.
+  const chipAccuracyM =
+    status === 'recording' ? accuracyM : status === 'idle' ? hereAccuracyM : null;
   const missingAccess =
     (status === 'idle' || status === 'paused') && access !== null && access !== 'ready'
       ? access
@@ -150,13 +163,11 @@ export default function RecordScreen() {
     showBatteryCard ||
     showNotificationsCard ||
     !!error;
-  // Before Start and while recording the map shows where the hiker is and
-  // follows them; once finished it frames the whole track.
-  const here = useHere(!finished, access);
   const map = (
     <LiveTrackMap
       path={path}
       live={!finished}
+      recording={status === 'recording'}
       here={here}
       style={layout === 'map' ? styles.fullMap : styles.miniMap}
       // The bottom panel overlaps the full map by 18.
@@ -177,7 +188,7 @@ export default function RecordScreen() {
             <View style={styles.flex}>
               {map}
               <MapChips
-                accuracyM={status === 'recording' ? accuracyM : null}
+                accuracyM={chipAccuracyM}
                 offline={online === false}
                 onShowStats={() => setLayout('stats')}
               />

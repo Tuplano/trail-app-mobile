@@ -3,7 +3,7 @@ import type { LocationObject } from 'expo-location';
 import { createHike, getHike, setHikeStatus } from '@/db/hikes';
 import { prepareDatabase } from '@/db/migrations';
 import { createTestDb } from '@/db/__tests__/test-db';
-import { getTrackPoints } from '@/db/track-points';
+import { getRecordedPath, getTrackPoints } from '@/db/track-points';
 import type { Db } from '@/db/types';
 
 import { finishHike } from '../finish-hike';
@@ -53,7 +53,15 @@ describe('toTrackPoint', () => {
       accuracyM: 5,
       speedMps: 1.2,
       pressureHpa: null, // no barometer readings
+      headingDeg: null, // 0 is Android's "unknown"
     });
+  });
+
+  it('keeps a heading the phone knows, and only that', () => {
+    const headingOf = (heading: number | null) => toTrackPoint(fix(0, { heading })).headingDeg;
+    expect(headingOf(87.5)).toBe(87.5);
+    expect(headingOf(359.9)).toBe(359.9);
+    for (const unknown of [0, -1, NaN, 360, 400, null]) expect(headingOf(unknown)).toBeNull();
   });
 
   it('adds the air pressure read closest to the fix', () => {
@@ -74,6 +82,13 @@ describe('toTrackPoint', () => {
 });
 
 describe('saveLocations', () => {
+  it("saves the phone's heading for smoothing", async () => {
+    const db = await freshDb();
+    const { id } = await createHike(db, USER, 500);
+    await saveLocations(db, [fix(1000, { heading: 42 }), fix(2000, { heading: -1 })]);
+    expect((await getRecordedPath(db, id)).map((p) => p.headingDeg)).toEqual([42, null]);
+  });
+
   it("saves each fix with the barometer's air pressure, when one was read near it", async () => {
     const db = await freshDb();
     const { id } = await createHike(db, USER, 500);

@@ -152,6 +152,14 @@ export const MIGRATIONS: readonly string[] = [
     deleted_at INTEGER NOT NULL
   );
   `,
+
+  // 11: which way the hiker was going at each GPS fix, in degrees from north,
+  // for smoothing the track (tracking/smooth-track.ts). Null when the phone
+  // didn't know, and for points saved before, imported or downloaded. It
+  // stays on the phone: the API has no place for it.
+  `
+  ALTER TABLE track_points ADD COLUMN heading_deg REAL;
+  `,
 ];
 
 /** The schema version this build of the app expects. */

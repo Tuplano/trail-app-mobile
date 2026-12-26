@@ -11,6 +11,7 @@ import type { Db } from '@/db/types';
 
 import { type HikeStats, refreshHikeStats } from './hike-stats';
 import { type PressureReading, pressureAt } from './pressure';
+import { knownHeading } from './smooth-track';
 
 /**
  * A fix from expo-location in the shape track_points stores, with the air
@@ -20,7 +21,7 @@ export function toTrackPoint(
   location: LocationObject,
   readings: readonly PressureReading[] = [],
 ): NewTrackPoint {
-  const { latitude, longitude, altitude, accuracy, speed } = location.coords;
+  const { latitude, longitude, altitude, accuracy, speed, heading } = location.coords;
   return {
     recordedAt: location.timestamp,
     lat: latitude,
@@ -30,6 +31,7 @@ export function toTrackPoint(
     // Some devices report -1 when they don't know the speed.
     speedMps: speed != null && speed >= 0 ? speed : null,
     pressureHpa: pressureAt(readings, location.timestamp),
+    headingDeg: knownHeading(heading),
   };
 }
 

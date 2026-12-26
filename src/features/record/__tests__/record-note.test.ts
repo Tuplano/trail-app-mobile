@@ -14,6 +14,19 @@ describe('recordNote', () => {
     }
   });
 
+  it('says the GPS is not good yet, only before Start', () => {
+    for (const os of ['ios', 'android']) {
+      expect(recordNote({ os, status: 'idle', restored: false, waitingForGps: true })).toBe(
+        'Waiting for good GPS. You can start now, but the first part may be less accurate.',
+      );
+      expect(recordNote({ os, status: 'idle', restored: false, waitingForGps: false })).toBeNull();
+      for (const status of ['recording', 'paused', 'finished'] as const) {
+        const rest = { os, status, restored: false };
+        expect(recordNote({ ...rest, waitingForGps: true })).toBe(recordNote(rest));
+      }
+    }
+  });
+
   it('shows the restored note instead of the warning', () => {
     for (const os of ['ios', 'android']) {
       expect(recordNote({ os, status: 'recording', restored: true })).toMatch(/picked up/);

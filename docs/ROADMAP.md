@@ -25,6 +25,7 @@ The feature work of the first plan is built: recording, sync, social, achievemen
 
 - [ ] Build the iPhone development app and get through sign-in, record, upload and replay on it. See [F14](FIXES.md#f14-ios).
 - [ ] Walk a real route and compare distance and climb with a known value, with the screen off (task 50.7). See [F10](FIXES.md#f10-recording-on-a-real-phone).
+- [ ] Walk a street of known length on an iPhone and on Android. Compare the line with the street and the distance with its length, live and after Finish. Check that the dot, the line and the map glide along without jumps, that dragging the map stops it following, and that "Waiting for good GPS" shows before Start and goes away while standing still. See [F10](FIXES.md#f10-recording-on-a-real-phone).
 - [ ] Record a hike of over two hours with the screen locked and in airplane mode. Note battery use. On an iPhone first. On Android, also swipe the app away and try a Xiaomi phone's app killer.
 - [ ] Time the live stats on a cheap phone. See [F15](FIXES.md#f15-live-stats-cost).
 - [ ] Ride a tricycle and a car while recording, with the screen locked, and check the warning and "Leave it out". Then decide how pauses and rides in the middle should count. See [F25](FIXES.md#f25-rides-in-the-middle-and-pauses).

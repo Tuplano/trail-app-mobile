@@ -1,5 +1,5 @@
 import { setHikeStats } from '@/db/hikes';
-import { getTrackPath, type PathPoint } from '@/db/track-points';
+import { getRecordedPath, type PathPoint, type RecordedPoint, toPath } from '@/db/track-points';
 import type { Db } from '@/db/types';
 
 import { computeHikeStats } from './geo/hike-stats';
@@ -61,9 +61,9 @@ export function computeTrack(points: readonly PathPoint[]): { stats: HikeStats; 
  * as the GPS gave them, so the wobble is taken out first.
  */
 export function computeLiveTrack(
-  points: readonly PathPoint[],
+  points: readonly RecordedPoint[],
 ): { stats: HikeStats; path: PathPoint[] } {
-  return computeTrack(smoothTrack(points));
+  return computeTrack(toPath(smoothTrack(points)));
 }
 
 /**
@@ -78,6 +78,6 @@ export async function refreshHikeStats(
   db: Db,
   hikeId: string,
 ): Promise<{ stats: HikeStats; path: PathPoint[] } | null> {
-  const track = computeLiveTrack(await getTrackPath(db, hikeId));
+  const track = computeLiveTrack(await getRecordedPath(db, hikeId));
   return (await setHikeStats(db, hikeId, track.stats)) ? track : null;
 }

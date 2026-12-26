@@ -18,6 +18,14 @@ export function toLineString(path: readonly Point[]): GeoJSON.Feature<GeoJSON.Li
   };
 }
 
+/** For a map source with nothing to draw yet. */
+export const NOTHING: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+
+/** The path as a line, or nothing while there are too few points to make one. */
+export function lineOrNothing(path: readonly Point[]): GeoJSON.GeoJSON {
+  return path.length < 2 ? NOTHING : toLineString(path);
+}
+
 /** One spot as a GeoJSON point, e.g. to mark where the hike started. */
 export function toPointFeature(point: Point): GeoJSON.Feature<GeoJSON.Point> {
   return { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: toLngLat(point) } };

@@ -4,9 +4,12 @@ import { createTestDb } from './test-db';
 import {
   addTrackPoints,
   getLastTrackPoint,
+  getRecordedPath,
+  getTrackPath,
   getTrackPoints,
   type NewTrackPoint,
   setTrackPositions,
+  toPath,
 } from '../track-points';
 import type { Db } from '../types';
 
@@ -152,6 +155,23 @@ describe('addTrackPoints', () => {
 
     const page = await getTrackPoints(db, id, 1000, 500);
     expect(page.map((p) => p.seq)).toEqual(Array.from({ length: 201 }, (_, i) => 1000 + i));
+  });
+});
+
+describe('the heading', () => {
+  it('is only read for smoothing, and never in what gets uploaded', async () => {
+    const db = await freshDb();
+    const { id } = await createHike(db, USER);
+    await addTrackPoints(db, id, [{ ...fix(0), headingDeg: 87.5 }, fix(1)]);
+
+    const recorded = await getRecordedPath(db, id);
+    expect(recorded.map((p) => [p.speedMps, p.headingDeg])).toEqual([[1.2, 87.5], [1.2, null]]);
+
+    const path = await getTrackPath(db, id);
+    expect(toPath(recorded)).toEqual(path);
+    for (const points of [path, await getTrackPoints(db, id), [await getLastTrackPoint(db, id)]]) {
+      for (const point of points) expect(point).not.toHaveProperty('headingDeg');
+    }
   });
 });
 
