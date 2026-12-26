@@ -54,7 +54,11 @@ describe('finishHike', () => {
       const saved = await allPoints(db, id);
       expect(saved).toEqual(smoothing.smoothTrack(raw.map((p) => ({ ...p, accuracyM: 5 }))));
       expect(saved).not.toEqual(raw);
-      expect(finished).toEqual({ endedAt: START + 300_000, ...live });
+      expect(finished).toEqual({
+        endedAt: START + 300_000,
+        ...live,
+        points: await getTrackPath(db, id),
+      });
       expect(finished).toMatchObject(computeTrack(await getTrackPath(db, id)));
       expect(finished.stats.distanceM).toBeLessThan(computeStats(raw).distanceM * 0.95);
       expect(await getHike(db, id)).toMatchObject({

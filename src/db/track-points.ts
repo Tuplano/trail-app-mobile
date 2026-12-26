@@ -95,26 +95,70 @@ export type PathPoint = Pick<
   'recordedAt' | 'lat' | 'lng' | 'altitudeM' | 'accuracyM' | 'pressureHpa'
 >;
 
+type PathRow = Pick<
+  TrackPointRow,
+  'recorded_at' | 'lat' | 'lng' | 'altitude_m' | 'accuracy_m' | 'pressure_hpa'
+>;
+
+const toPathPoint = (row: PathRow): PathPoint => ({
+  recordedAt: row.recorded_at,
+  lat: row.lat,
+  lng: row.lng,
+  altitudeM: row.altitude_m,
+  accuracyM: row.accuracy_m,
+  pressureHpa: row.pressure_hpa,
+});
+
 /** All of a hike's points in order, with only the columns stats need. */
 export async function getTrackPath(db: Tx, hikeId: string): Promise<PathPoint[]> {
-  const rows = await db.getAllAsync<
-    Pick<
-      TrackPointRow,
-      'recorded_at' | 'lat' | 'lng' | 'altitude_m' | 'accuracy_m' | 'pressure_hpa'
-    >
-  >(
+  const rows = await db.getAllAsync<PathRow>(
     `SELECT recorded_at, lat, lng, altitude_m, accuracy_m, pressure_hpa
      FROM track_points WHERE hike_id = ? ORDER BY seq`,
     [hikeId],
   );
-  return rows.map((row) => ({
-    recordedAt: row.recorded_at,
-    lat: row.lat,
-    lng: row.lng,
-    altitudeM: row.altitude_m,
-    accuracyM: row.accuracy_m,
-    pressureHpa: row.pressure_hpa,
-  }));
+  return rows.map(toPathPoint);
+}
+
+/** The hike's newest points, at most `limit`, oldest first. Doesn't read the rest. */
+export async function getNewestTrackPoints(
+  db: Tx,
+  hikeId: string,
+  limit: number,
+): Promise<PathPoint[]> {
+  const rows = await db.getAllAsync<PathRow>(
+    `SELECT recorded_at, lat, lng, altitude_m, accuracy_m, pressure_hpa
+     FROM track_points WHERE hike_id = ? ORDER BY seq DESC LIMIT ?`,
+    [hikeId, limit],
+  );
+  return rows.map(toPathPoint).reverse();
+}
+
+/**
+ * Deletes a hike's points before `from` and after `to`, and numbers the rest
+ * from 0 again: uploading counts on seqs without gaps. Several statements, so
+ * only inside a transaction (see tracking/save-hike.ts).
+ */
+export async function keepTrackPoints(
+  tx: Tx,
+  hikeId: string,
+  from: number,
+  to: number,
+): Promise<void> {
+  await tx.runAsync('DELETE FROM track_points WHERE hike_id = ? AND (seq < ? OR seq > ?)', [
+    hikeId,
+    from,
+    to,
+  ]);
+  if (from === 0) return;
+  // In two moves, first to numbers past all of them: (hike_id, seq) must be
+  // unique after every single row, and SQLite doesn't promise in which order
+  // it updates them, so moving straight down could land on one not moved yet.
+  const away = to + 1;
+  await tx.runAsync('UPDATE track_points SET seq = seq + ? WHERE hike_id = ?', [away, hikeId]);
+  await tx.runAsync('UPDATE track_points SET seq = seq - ? WHERE hike_id = ?', [
+    away + from,
+    hikeId,
+  ]);
 }
 
 /** How many points the hike has. Seqs have no gaps, so they run 0 to count - 1. */

@@ -12,6 +12,7 @@ import {
   stopPressureReadings,
 } from './pressure';
 import { saveLocations } from './save-locations';
+import { watchForRide } from './watch-for-ride';
 
 /** The background task that receives GPS fixes while a hike is recording. */
 export const LOCATION_TASK = 'trail-hike-location';
@@ -30,8 +31,9 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
     const latest = data?.locations?.at(-1);
     if (latest) useLiveTrackStore.getState().setAccuracy(latest.coords.accuracy ?? null);
     try {
-      const { saved, userId, stats, path } = await saveLocations(
-        await getDb(),
+      const db = await getDb();
+      const { saved, hikeId, userId, stats, path } = await saveLocations(
+        db,
         data?.locations ?? [],
         getPressureReadings(),
       );
@@ -43,6 +45,8 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
       if (isOwners && stats && path) useLiveTrackStore.getState().update(stats, path);
       // Only while a hike records: fixes can still arrive just after it stops.
       if (saved > 0) keepPressureReadingsAlive();
+      // Last, with the points safely stored: a hint, for the owner only.
+      if (isOwners && hikeId) await watchForRide(db, hikeId);
     } catch (e) {
       console.warn('Could not save GPS points', e);
     }

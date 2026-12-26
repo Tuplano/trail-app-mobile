@@ -9,15 +9,22 @@ import { MAX_TITLE_LENGTH } from '@/db/hike-edits';
 import { formatHikeDuration } from '@/features/history/hike-summary';
 import { useUnits } from '@/features/settings/settings-store';
 import type { HikeStats } from '@/tracking/hike-stats';
+import type { FinishedRide, RideChoice } from '@/tracking/recorder-store';
 import { fonts, radius } from '@/theme/tokens';
 import { useColors } from '@/theme/use-colors';
 
 import { climbUnit, distanceUnit, formatClimb, formatDistance } from './format';
+import { RideBox } from './ride-box';
 
 type FinishPanelProps = {
   /** What the name field starts with, e.g. "Afternoon hike". */
   defaultTitle: string;
+  /** The numbers to show: without the ride once that is chosen. */
   stats: HikeStats;
+  /** The ride found in the hike, if any, and what the hiker chose to do with it. */
+  ride: FinishedRide | null;
+  rideChoice: RideChoice | null;
+  onChooseRide: (choice: RideChoice) => void;
   /** False while offline: the note then says the upload waits for signal. */
   online: boolean;
   saving: boolean;
@@ -34,6 +41,9 @@ type FinishPanelProps = {
 export function FinishPanel({
   defaultTitle,
   stats,
+  ride,
+  rideChoice,
+  onChooseRide,
   online,
   saving,
   error,
@@ -41,7 +51,10 @@ export function FinishPanel({
   onDiscard,
 }: FinishPanelProps) {
   const colors = useColors();
-  const [title, setTitle] = useState(defaultTitle);
+  // Until something is typed it follows the default, which can change with the
+  // start time when a ride is left out ("Morning hike" → "Afternoon hike").
+  const [typed, setTyped] = useState<string | null>(null);
+  const title = typed ?? defaultTitle;
   const units = useUnits();
 
   // There is no way back from Discard, and it sits right next to Save.
@@ -58,7 +71,7 @@ export function FinishPanel({
       <Text style={[styles.kicker, { color: colors.muted2 }]}>HIKE FINISHED</Text>
       <TextInput
         value={title}
-        onChangeText={setTitle}
+        onChangeText={setTyped}
         accessibilityLabel="Hike name"
         placeholder={defaultTitle}
         placeholderTextColor={colors.faint}
@@ -78,6 +91,9 @@ export function FinishPanel({
           value={`${formatClimb(stats.elevationGainM, units)} ${climbUnit(units)}`}
         />
       </View>
+      {ride && (
+        <RideBox ride={ride} choice={rideChoice} disabled={saving} onChoose={onChooseRide} />
+      )}
       <Text variant="small" color="muted2">
         {online
           ? 'Saved on this phone first, then uploaded.'

@@ -83,6 +83,15 @@ export async function enqueue(
   );
 }
 
+/** Whether this is waiting to be uploaded, or being uploaded right now. */
+export async function isQueued(db: Tx, kind: OutboxKind, entityId: string): Promise<boolean> {
+  const row = await db.getFirstAsync('SELECT 1 FROM outbox WHERE kind = ? AND entity_id = ?', [
+    kind,
+    entityId,
+  ]);
+  return row !== null;
+}
+
 /**
  * Queues every finished hike of the account that still needs uploading: not
  * uploaded yet ('pending', or 'syncing' if the app stopped mid-upload), not

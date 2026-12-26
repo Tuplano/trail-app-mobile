@@ -1,3 +1,5 @@
+import { RIDE_WARNING_TYPE } from '@/tracking/ride-warning-type';
+
 /**
  * Whether the app may show notifications:
  * - 'on': allowed.
@@ -35,17 +37,23 @@ const PROFILE_NEWS = new Set(['achievement_unlocked', 'level_up', 'rank_up']);
 /**
  * What a notification is about, from the data the API puts in it:
  * `{ type, notificationId, code, hikeId }` for a badge,
- * `{ type, notificationId, level }` for a new level. Returns null for
+ * `{ type, notificationId, level }` for a new level. Or from the app itself:
+ * `{ type }` for the warning about recording a ride, which opens Record and
+ * which the server knows nothing about. Returns null for
  * anything else (an older or newer kind the app doesn't know).
  *
- * Both kinds open Profile, where the level and stamps are. The badge
+ * The API's kinds open Profile, where the level and stamps are. The badge
  * unlock screen (task #44) will open in its place for a badge.
  */
 export function notificationTarget(
   data: unknown,
-): { href: '/profile'; notificationId: string | null } | null {
+):
+  | { href: '/profile'; notificationId: string | null }
+  | { href: '/record'; notificationId: null }
+  | null {
   if (typeof data !== 'object' || data === null) return null;
   const { type, notificationId } = data as Record<string, unknown>;
+  if (type === RIDE_WARNING_TYPE) return { href: '/record', notificationId: null };
   if (typeof type !== 'string' || !PROFILE_NEWS.has(type)) return null;
   return {
     href: '/profile',

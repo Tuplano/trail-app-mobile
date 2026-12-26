@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -30,6 +31,7 @@ import { useBatteryOptimization } from '@/features/record/use-battery-optimizati
 import { useHere } from '@/features/record/use-here';
 import { useLocationAccess } from '@/features/record/use-location-access';
 import { useNow } from '@/features/record/use-now';
+import { VehicleCard } from '@/features/record/vehicle-card';
 import { useSyncStatusStore } from '@/sync/sync-status-store';
 import { useLiveTrackStore } from '@/tracking/live-track-store';
 import { LocationPermissionError } from '@/tracking/location-permission';
@@ -61,8 +63,11 @@ export default function RecordScreen() {
   const startedAt = useRecorderStore((s) => s.startedAt);
   const endedAt = useRecorderStore((s) => s.endedAt);
   const restored = useRecorderStore((s) => s.restored);
-  const stats = useLiveTrackStore((s) => s.stats);
-  const path = useLiveTrackStore((s) => s.path);
+  const ride = useRecorderStore((s) => s.ride);
+  const rideChoice = useRecorderStore((s) => s.rideChoice);
+  const liveStats = useLiveTrackStore((s) => s.stats);
+  const livePath = useLiveTrackStore((s) => s.path);
+  const inVehicle = useLiveTrackStore((s) => s.ride.showing);
   const accuracyM = useLiveTrackStore((s) => s.accuracyM);
   const online = useSyncStatusStore((s) => s.online);
   const location = useLocationAccess();
@@ -72,11 +77,18 @@ export default function RecordScreen() {
   const [notificationsDismissed, setNotificationsDismissed] = useState(false);
   const [layout, setLayout] = useState<'map' | 'stats'>('map');
   const [error, setError] = useState<string | null>(null);
-  const { start, pause, resume, finish, save, discard } = useRecorderStore.getState();
+  const { start, pause, resume, finish, chooseRide, save, discard } = useRecorderStore.getState();
+
+  // With "Leave it out" chosen, the map and numbers show the hike as Save
+  // will leave it. Nothing is deleted yet, so it can be switched back.
+  const trimmed = ride?.kind === 'trim' && rideChoice === 'leave-out' ? ride.trimmed : null;
+  const { stats, path } = trimmed ?? { stats: liveStats, path: livePath };
+  const shownStart = trimmed?.startedAt ?? startedAt;
+  const shownEnd = trimmed?.endedAt ?? endedAt;
 
   // Elapsed time includes pauses, like a stopwatch started at the trailhead.
   const now = useNow(status === 'recording' || status === 'paused');
-  const elapsedS = startedAt ? ((endedAt ?? now) - startedAt) / 1000 : 0;
+  const elapsedS = shownStart ? ((shownEnd ?? now) - shownStart) / 1000 : 0;
 
   const run = (action: () => Promise<void>, after?: () => void) => () => {
     setError(null);
@@ -91,6 +103,15 @@ export default function RecordScreen() {
         console.warn('Recorder change failed', e);
         setError("Couldn't save that change. Please try again.");
       });
+  };
+
+  const saveHike = async (title: string) => {
+    if ((await save(title)) === 'ride-kept') {
+      Alert.alert(
+        'Saved with the ride',
+        "This hike was already queued for upload, so the ride couldn't be left out.",
+      );
+    }
   };
 
   const finished = status === 'finished';
@@ -117,12 +138,14 @@ export default function RecordScreen() {
     !showBatteryCard &&
     notifications.access === 'ask' &&
     !notificationsDismissed;
+  const showVehicleCard = status === 'recording' && inVehicle;
   // What the panel can scroll; the main button stays out of it. With none of
   // these (stats view, nothing to say) there's no scroll view at all, or the
   // panel's gap would leave an empty space above the button.
   const hasDetails =
     layout === 'map' ||
     !!note ||
+    showVehicleCard ||
     !!missingAccess ||
     showBatteryCard ||
     showNotificationsCard ||
@@ -218,12 +241,15 @@ export default function RecordScreen() {
                 <FinishPanel
                   // A new hike gets a fresh panel (and name field).
                   key={startedAt ?? 'none'}
-                  defaultTitle={hikeTitle({ title: null, startedAt: startedAt ?? now })}
+                  defaultTitle={hikeTitle({ title: null, startedAt: shownStart ?? now })}
                   stats={stats}
+                  ride={ride}
+                  rideChoice={rideChoice}
+                  onChooseRide={chooseRide}
                   online={online !== false}
                   saving={saving}
                   error={error}
-                  onSave={(title) => run(() => save(title), () => router.navigate('/'))()}
+                  onSave={(title) => run(() => saveHike(title), () => router.navigate('/'))()}
                   onDiscard={run(discard)}
                 />
               </ScrollView>
@@ -249,6 +275,13 @@ export default function RecordScreen() {
                         <Text style={styles.clock}>{formatClock(elapsedS)}</Text>
                         <RecordStatsRow stats={stats} />
                       </>
+                    )}
+                    {showVehicleCard && (
+                      <VehicleCard
+                        saving={saving}
+                        onFinish={run(finish)}
+                        onKeep={useLiveTrackStore.getState().dismissRide}
+                      />
                     )}
                     {note && (
                       <Text variant="small" color="muted">

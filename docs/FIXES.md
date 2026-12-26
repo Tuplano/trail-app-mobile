@@ -394,3 +394,18 @@ Working on the fix turned up more of the same. Each was reproduced in a test:
 **Check.** Done: tests for the [theme sent to the phone](../src/theme/__tests__/appearance.test.ts) and the [sheet padding](../src/components/ui/__tests__/use-keyboard-open.test.ts). No screen is tested, see [F16](#f16-screen-and-end-to-end-tests). Still to do, on an iPhone and a small Android phone: type in the lowest field of each screen, switch the phone between light and dark with System picked, and set the largest text size and confirm that Start hike stays on screen.
 
 [Roadmap milestone 3](ROADMAP.md#3-prove-it-on-a-real-phone).
+
+## F25 Rides in the middle and pauses
+
+**P2 · Open.** The server joins all points of a hike with straight lines and doesn't know about pauses. So two things on the phone can't be right yet:
+
+- Pause doesn't leave out distance. Walking 1.44 km with a pause during a 5 km ride measures 6.44 km.
+- A ride between two walks can't be left out. The Finish panel only says that it's there. A ride at the start or end can be left out, see [vehicle.ts](../src/tracking/vehicle.ts).
+
+**Risk.** The distance is too long, and a hike with a ride in it can earn no XP, because the server gives none above 15 km/h for five minutes.
+
+**Suggested change.** Store pauses and parts left out with the hike, send them to the API, and let the shared rules skip the way across them. The rules come from the API, so it changes first.
+
+**Check.** Record a walk, pause, ride, resume and walk on. The distance on the phone and on the server should be the two walks only.
+
+[Roadmap milestone 3](ROADMAP.md#3-prove-it-on-a-real-phone).

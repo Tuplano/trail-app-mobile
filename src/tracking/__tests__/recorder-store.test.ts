@@ -1,7 +1,7 @@
 import { createHike, getHike, setHikeStatus } from '@/db/hikes';
 import { prepareDatabase } from '@/db/migrations';
 import { createTestDb } from '@/db/__tests__/test-db';
-import { getDueItems } from '@/db/outbox';
+import { enqueueUnsyncedHikes, getDueItems } from '@/db/outbox';
 import { addTrackPoints, getTrackPath } from '@/db/track-points';
 import type { Db } from '@/db/types';
 import { useAuthStore } from '@/features/auth/auth-store';
@@ -12,6 +12,8 @@ import { useLiveTrackStore } from '../live-track-store';
 import { LocationPermissionError, requireLocationAccess } from '../location-permission';
 import { ensureLocationUpdates, startLocationUpdates, stopLocationUpdates } from '../location-task';
 import { canTransition, useRecorderStore } from '../recorder-store';
+import { NO_RIDE } from '../ride-watch';
+import { recordTrip, tricycle, walk } from './simulated-track';
 
 /** The signed-in account in these tests: hikes and posts belong to an account. */
 const USER = 'user-1';
@@ -321,5 +323,115 @@ describe('finishing: save or discard', () => {
     expect(await getHike(db, hikeId)).toBeNull();
     expect(await getDueItems(db, USER)).toMatchObject([{ kind: 'hike_delete', entityId: hikeId }]);
     expect(useLiveTrackStore.getState()).toMatchObject({ stats: EMPTY_STATS, path: [] });
+  });
+});
+
+describe('a ride in the finished hike', () => {
+  async function finishedWith(points = recordTrip([...tricycle(720), ...walk(1200)], 1)) {
+    const db = await mockDb;
+    await recorder().start();
+    const hikeId = recorder().hikeId!;
+    await addTrackPoints(db, hikeId, points);
+    await recorder().finish();
+    return { db, hikeId };
+  }
+  const trimmed = () => {
+    const { ride } = recorder();
+    if (ride?.kind !== 'trim') throw new Error('Expected a ride to leave out');
+    return ride.trimmed;
+  };
+
+  it('is offered, with nothing chosen yet', async () => {
+    await finishedWith();
+    expect(recorder().rideChoice).toBeNull();
+    expect(trimmed()).toMatchObject({ from: expect.any(Number), endM: 0 });
+    expect(trimmed().stats.distanceM).toBeLessThan(
+      useLiveTrackStore.getState().stats.distanceM / 2,
+    );
+  });
+
+  it('is saved as it was previewed when left out', async () => {
+    const { db, hikeId } = await finishedWith();
+    recorder().chooseRide('keep');
+    recorder().chooseRide('leave-out');
+    const { stats, path, startedAt, endedAt } = trimmed();
+
+    expect(await recorder().save('Ridge')).toBe('saved');
+
+    expect(await getHike(db, hikeId)).toMatchObject({
+      title: 'Ridge',
+      startedAt,
+      endedAt,
+      distanceM: stats.distanceM,
+    });
+    expect(computeTrack(await getTrackPath(db, hikeId))).toEqual({ stats, path });
+    expect((await getDueItems(db, USER)).map((i) => i.entityId)).toEqual([hikeId]);
+    expect(recorder()).toMatchObject({ status: 'idle', ride: null, rideChoice: null });
+  });
+
+  it.each([null, 'keep'] as const)('stays in when the choice is %s', async (choice) => {
+    const { db, hikeId } = await finishedWith();
+    const before = await getTrackPath(db, hikeId);
+    if (choice) recorder().chooseRide(choice);
+    expect(await recorder().save('Ridge')).toBe('saved');
+    expect(await getTrackPath(db, hikeId)).toEqual(before);
+  });
+
+  it('stays in, and says so, when the hike may already be uploading', async () => {
+    const { db, hikeId } = await finishedWith();
+    const before = await getTrackPath(db, hikeId);
+    await enqueueUnsyncedHikes(db, USER); // Retry, tapped before Save
+    recorder().chooseRide('leave-out');
+    expect(await recorder().save('Ridge')).toBe('ride-kept');
+    expect(await getTrackPath(db, hikeId)).toEqual(before);
+    expect(recorder().status).toBe('idle');
+  });
+
+  it('keeps the choice when saving fails, so Save can be tapped again', async () => {
+    const { db, hikeId } = await finishedWith();
+    recorder().chooseRide('leave-out');
+    mockDb = Promise.resolve({
+      ...db,
+      withTransactionAsync: () => Promise.reject(new Error('disk full')),
+    });
+    await expect(recorder().save('Ridge')).rejects.toThrow('disk full');
+    expect(recorder()).toMatchObject({ status: 'finished', hikeId, rideChoice: 'leave-out' });
+  });
+
+  it("isn't there for a plain walk, and is forgotten when the session ends", async () => {
+    await finishedWith(recordTrip(walk(600), 1));
+    expect(recorder().ride).toBeNull();
+    recorder().chooseRide('leave-out');
+    expect(recorder().rideChoice).toBeNull();
+    await recorder().discard();
+
+    await finishedWith();
+    recorder().chooseRide('leave-out');
+    recorder().reset();
+    expect(recorder()).toMatchObject({ ride: null, rideChoice: null });
+  });
+});
+
+describe('the ride warning', () => {
+  const live = () => useLiveTrackStore.getState();
+  const warn = () => live().setRide({ ...live().ride, showing: true, lastRideAt: 1 });
+
+  it('goes away on Pause, and is remembered as the same ride', async () => {
+    await recorder().start();
+    warn();
+    await recorder().pause();
+    expect(live().ride).toEqual({ showing: false, lastRideAt: 1, dismissed: false });
+  });
+
+  it('starts over after Finish, and with a new hike', async () => {
+    await recorder().start();
+    warn();
+    live().dismissRide();
+    await recorder().finish();
+    expect(live().ride).toEqual(NO_RIDE);
+    await recorder().discard();
+    live().dismissRide();
+    await recorder().start();
+    expect(live().ride).toEqual(NO_RIDE);
   });
 });

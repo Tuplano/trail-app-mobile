@@ -47,6 +47,13 @@ describe('notificationTarget', () => {
     });
   });
 
+  it('opens Record for the ride warning, with nothing to mark read on the server', () => {
+    expect(notificationTarget({ type: 'ride_warning' })).toEqual({
+      href: '/record',
+      notificationId: null,
+    });
+  });
+
   it("ignores kinds it doesn't know, and data that isn't the API's", () => {
     expect(notificationTarget({ type: 'weekly_digest', notificationId: 'n1' })).toBeNull();
     expect(notificationTarget({})).toBeNull();

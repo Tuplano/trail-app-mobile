@@ -7,14 +7,15 @@ import {
   type HikeStatus,
   pauseHikesOfOthers,
   setHikeStatus,
-  setHikeTitle,
 } from '@/db/hikes';
+import type { PathPoint } from '@/db/track-points';
 import { requireSignedInUserId, signedInUserId } from '@/features/auth/auth-store';
 import { queueFinishedHikes } from '@/sync/queue-hikes';
 import { removeHike } from '@/sync/remove-hike';
 import { requestSync } from '@/sync/sync';
 
 import { finishHike } from './finish-hike';
+import { computeTrack, type HikeStats } from './hike-stats';
 import { useLiveTrackStore } from './live-track-store';
 import { requireLocationAccess } from './location-permission';
 import {
@@ -23,6 +24,9 @@ import {
   stopLocationUpdates,
 } from './location-task';
 import { findHikeToRestore } from './restore-recording';
+import { NO_RIDE } from './ride-watch';
+import { saveFinishedHike } from './save-hike';
+import { rideOffer } from './vehicle';
 
 /** idle → recording ⇄ paused → finished (→ idle once the hike is saved or discarded). */
 export type RecorderStatus = 'idle' | HikeStatus;
@@ -38,6 +42,28 @@ export function canTransition(from: RecorderStatus, to: RecorderStatus): boolean
   return TRANSITIONS[from].includes(to);
 }
 
+/** The hike as it would be without the ride at its start or end. */
+export type TrimmedHike = {
+  /** The points to keep (see saveFinishedHike). */
+  from: number;
+  to: number;
+  /** How far the parts left out go, in meters; 0 when nothing is cut there. */
+  startM: number;
+  endM: number;
+  startedAt: number;
+  endedAt: number;
+  stats: HikeStats;
+  path: PathPoint[];
+};
+
+/** A ride found in the finished hike (see rideOffer in vehicle.ts). */
+export type FinishedRide =
+  | { kind: 'trim'; trimmed: TrimmedHike }
+  | { kind: 'middle' }
+  | { kind: 'all' };
+
+export type RideChoice = 'leave-out' | 'keep';
+
 type RecorderState = {
   status: RecorderStatus;
   hikeId: string | null;
@@ -48,6 +74,10 @@ type RecorderState = {
   saving: boolean;
   /** True when this hike was picked back up after the app restarted. */
   restored: boolean;
+  /** After Finish: the ride in the hike, if it seems to have one. */
+  ride: FinishedRide | null;
+  /** What the hiker chose for it; null until they do. Only applied by Save. */
+  rideChoice: RideChoice | null;
   /**
    * Picks up a hike the app was recording when it was closed or crashed.
    * Called when the signed-in app opens; does nothing if a hike is already shown.
@@ -62,8 +92,14 @@ type RecorderState = {
    * yet: the hiker names it first, then saves or discards it.
    */
   finish: () => Promise<void>;
-  /** Keeps the finished hike under this name (blank: no name) and queues its upload. */
-  save: (title: string) => Promise<void>;
+  /** Leaves the ride out or puts it back, on screen only. Nothing is deleted before Save. */
+  chooseRide: (choice: RideChoice) => void;
+  /**
+   * Keeps the finished hike under this name (blank: no name) and queues its
+   * upload. Leaves out the ride only if that was chosen; 'ride-kept' says it
+   * was, but the hike may already be uploading, so all of it was saved.
+   */
+  save: (title: string) => Promise<'saved' | 'ride-kept'>;
   /** Deletes the finished hike, here and (it may have uploaded already) on the server. */
   discard: () => Promise<void>;
   /**
@@ -81,6 +117,8 @@ const NO_HIKE = {
   endedAt: null,
   saving: false,
   restored: false,
+  ride: null,
+  rideChoice: null,
 } as const satisfies Partial<RecorderState>;
 
 /**
@@ -93,6 +131,34 @@ async function stopGpsQuietly(): Promise<void> {
   } catch (error) {
     console.warn('Could not stop location updates', error);
   }
+}
+
+/** Looks for a ride in a finished hike's stored points. It's extra, so it never stops Finish. */
+function findRide(points: readonly PathPoint[]): FinishedRide | null {
+  try {
+    const offer = rideOffer(points);
+    if (offer?.kind !== 'trim') return offer;
+    const kept = points.slice(offer.from, offer.to + 1);
+    const { kind, ...cut } = offer;
+    return {
+      kind,
+      trimmed: {
+        ...cut,
+        startedAt: kept[0].recordedAt,
+        endedAt: kept[kept.length - 1].recordedAt,
+        ...computeTrack(kept),
+      },
+    };
+  } catch (error) {
+    console.warn('Could not look for a ride in the hike', error);
+    return null;
+  }
+}
+
+/** The ride is no longer going on for the Record screen; "Keep recording" is remembered. */
+function hideRideCard(): void {
+  const { ride, setRide } = useLiveTrackStore.getState();
+  if (ride.showing) setRide({ ...ride, showing: false });
 }
 
 /**
@@ -236,8 +302,9 @@ export const useRecorderStore = create<RecorderState>()((set, get) => {
     },
 
     pause: () =>
-      moveHikeTo('paused', async (hikeId) => {
+      moveHikeTo('paused', async (hikeId, isCurrent) => {
         await setHikeStatus(await getDb(), hikeId, 'paused');
+        if (isCurrent()) hideRideCard();
         await stopGpsQuietly();
         return {};
       }),
@@ -257,25 +324,38 @@ export const useRecorderStore = create<RecorderState>()((set, get) => {
 
     finish: () =>
       moveHikeTo('finished', async (hikeId, isCurrent) => {
-        const { endedAt, stats, path } = await finishHike(await getDb(), hikeId);
+        const { endedAt, stats, path, points } = await finishHike(await getDb(), hikeId);
         // What was saved, which can include a last batch the screen hasn't shown yet.
-        if (isCurrent()) useLiveTrackStore.getState().update(stats, path);
+        if (isCurrent()) {
+          useLiveTrackStore.getState().update(stats, path);
+          useLiveTrackStore.getState().setRide(NO_RIDE);
+        }
         await stopGpsQuietly();
         // Not queued here: the hike uploads once the hiker taps Save. If the
         // app closes before that, the hike is still saved as finished, and
         // the outbox picks it up (unnamed) when the app opens again.
-        return { endedAt };
+        return { endedAt, ride: findRide(points), rideChoice: null };
       }),
 
-    save: (title) =>
-      moveHikeTo('idle', async (hikeId, isCurrent) => {
+    chooseRide: (choice) => {
+      const { status, saving, ride } = get();
+      if (status === 'finished' && !saving && ride?.kind === 'trim') set({ rideChoice: choice });
+    },
+
+    save: async (title) => {
+      const { ride, rideChoice } = get(); // as it was when Save was tapped
+      const keep = ride?.kind === 'trim' && rideChoice === 'leave-out' ? ride.trimmed : null;
+      let result: 'saved' | 'ride-kept' = 'saved';
+      await moveHikeTo('idle', async (hikeId, isCurrent) => {
         const name = title.trim();
-        await setHikeTitle(await getDb(), hikeId, name === '' ? null : name);
+        result = await saveFinishedHike(await getDb(), hikeId, name === '' ? null : name, keep);
         await queueFinishedHikes(); // waits in the outbox until sync uploads it
         void requestSync(); // upload now if online; don't make Save wait for it
         if (isCurrent()) useLiveTrackStore.getState().reset();
-        return { hikeId: null, startedAt: null, endedAt: null };
-      }),
+        return NO_HIKE;
+      });
+      return result;
+    },
 
     discard: async () => {
       const userId = requireSignedInUserId(); // whoever tapped Discard, even if they're gone later
@@ -286,7 +366,7 @@ export const useRecorderStore = create<RecorderState>()((set, get) => {
         await removeHike(await getDb(), userId, hikeId);
         void requestSync();
         if (isCurrent()) useLiveTrackStore.getState().reset();
-        return { hikeId: null, startedAt: null, endedAt: null };
+        return NO_HIKE;
       });
     },
 

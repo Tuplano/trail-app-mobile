@@ -170,6 +170,7 @@ describe('saveLocations', () => {
     // Nothing saved, nothing recomputed.
     expect(await saveLocations(db, [fix(30_000)])).toEqual({
       saved: 0,
+      hikeId: null,
       userId: null,
       stats: null,
       path: null,

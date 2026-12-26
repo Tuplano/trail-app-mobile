@@ -296,7 +296,7 @@ describe('a session that ends while the recorder is still busy', () => {
     action: string;
     /** Where the hike is when the action is tapped; null: there is none yet. */
     from: 'recording' | 'paused' | 'finished' | null;
-    run: () => Promise<void>;
+    run: () => Promise<unknown>;
     /** Where the hike ends up with nobody signed in, and once B records. */
     alone: string | undefined;
     withB: string | undefined;

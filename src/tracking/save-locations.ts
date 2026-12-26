@@ -55,7 +55,7 @@ export async function saveLocations(
   locations: readonly LocationObject[],
   readings: readonly PressureReading[] = [],
 ): Promise<SaveResult> {
-  const nothing: SaveResult = { saved: 0, userId: null, stats: null, path: null };
+  const nothing: SaveResult = { saved: 0, hikeId: null, userId: null, stats: null, path: null };
   if (locations.length === 0) return nothing;
   const hike = await getRecordingHike(db);
   if (!hike) return nothing;
@@ -80,12 +80,20 @@ export async function saveLocations(
 
   // Apart from saving, so the points are kept even if this fails.
   const track = await refreshHikeStats(db, hike.id);
-  return { saved, userId: hike.userId, stats: track?.stats ?? null, path: track?.path ?? null };
+  return {
+    saved,
+    hikeId: hike.id,
+    userId: hike.userId,
+    stats: track?.stats ?? null,
+    path: track?.path ?? null,
+  };
 }
 
 export type SaveResult = {
   /** Points saved from this batch. */
   saved: number;
+  /** The hike they were saved to; null when nothing was saved. */
+  hikeId: string | null;
   /** Whose hike they were saved to; null when nothing was saved, or it has no owner. */
   userId: string | null;
   /** The hike's updated stats, or null when nothing was saved or it was finished meanwhile. */

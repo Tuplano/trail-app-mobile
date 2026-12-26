@@ -11,6 +11,8 @@ export type FinishedTrack = {
   /** The stats and path as saved, so the screen can show exactly those. */
   stats: HikeStats;
   path: PathPoint[];
+  /** All stored points, also the ones the rules left out of `path`. */
+  points: PathPoint[];
 };
 
 /**
@@ -35,7 +37,7 @@ export async function finishHike(
     if (!hike) throw new Error(`Hike ${hikeId} not found`);
     const saved = await getTrackPath(tx, hikeId);
     if (hike.status === 'finished') {
-      finished = { endedAt: hike.endedAt ?? endedAt, ...computeTrack(saved) };
+      finished = { endedAt: hike.endedAt ?? endedAt, ...computeTrack(saved), points: saved };
       return;
     }
 
@@ -48,7 +50,7 @@ export async function finishHike(
     // Before the status: a finished hike's stats can't be changed this way.
     await setHikeStats(tx, hikeId, track.stats);
     await setHikeStatus(tx, hikeId, 'finished', endedAt);
-    finished = { endedAt, ...track };
+    finished = { endedAt, ...track, points };
   });
   return finished!;
 }

@@ -410,7 +410,7 @@ export async function setHikeStats(
  * is behind: the server keeps the newer of two versions.
  */
 export async function setHikeTitle(
-  db: Db,
+  db: Tx,
   id: string,
   title: string | null,
   now: number = Date.now(),
@@ -420,6 +420,32 @@ export async function setHikeTitle(
     [title, now, id],
   );
   if (result.changes === 0) throw new Error(`Hike ${id} not found`);
+}
+
+/**
+ * New times and numbers for a finished hike after part of its track was left
+ * out (see tracking/save-hike.ts, whose transaction this belongs in). The
+ * hiker's choice, so client_updated_at moves forward as for a new name.
+ */
+export async function setHikeSpan(
+  tx: Tx,
+  id: string,
+  span: {
+    startedAt: number;
+    endedAt: number;
+    stats: Pick<Hike, 'distanceM' | 'elevationGainM' | 'movingTimeS'>;
+  },
+  now: number = Date.now(),
+): Promise<void> {
+  const { startedAt, endedAt, stats } = span;
+  const result = await tx.runAsync(
+    `UPDATE hikes
+     SET started_at = ?, ended_at = ?, distance_m = ?, elevation_gain_m = ?, moving_time_s = ?,
+         client_updated_at = MAX(?, client_updated_at + 1)
+     WHERE id = ? AND status = 'finished'`,
+    [startedAt, endedAt, stats.distanceM, stats.elevationGainM, stats.movingTimeS, now, id],
+  );
+  if (result.changes === 0) throw new Error(`Finished hike ${id} not found`);
 }
 
 /**
