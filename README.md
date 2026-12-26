@@ -29,6 +29,7 @@
 ## What it does
 
 - Records a hike in the background, with a live map, distance, climb and pace. You can pause, resume, finish, name and save it.
+- Shows the mountains around you in 3D from the Record screen, with your line and how high you are. This needs signal.
 - Saves to the phone first. Signal is needed to sign in the first time, not to record.
 - Uploads when the phone is back online, then shows the server's final distance, moving time and climb.
 - Keeps a history with a route map, an elevation chart and the XP each hike earned.
@@ -65,7 +66,7 @@ The tests run the app's own database code and migrations on Node's SQLite, not o
 | Navigation | Expo Router 58 |
 | Recording | expo-location and expo-task-manager 58 |
 | Storage | expo-sqlite 58, expo-secure-store 58 |
-| Maps | MapLibre React Native 11.5 with OpenFreeMap tiles. The 3D replay is MapLibre GL JS 6 in a web view, with Terrain Tiles from AWS |
+| Maps | MapLibre React Native 11.5 with OpenFreeMap tiles. The 3D replay and 3D view are MapLibre GL JS 6 in a web view, with Terrain Tiles from AWS |
 | State and data | Zustand 5, TanStack Query 5, openapi-fetch 0.17 |
 | Errors | Sentry React Native 8.28, only with a DSN set |
 | Tests | Jest 30 |

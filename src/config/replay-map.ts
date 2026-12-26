@@ -1,8 +1,9 @@
 /**
- * The 3D replay's look, and where its mountains come from. Only the replay
- * uses these: the colours of land by height, light, sky and map text, which
- * are a map's own and not part of the app's theme. The route and the dot use
- * the theme's (see replayColors).
+ * The look of the 3D replay and of Record's 3D view, and where their
+ * mountains come from. Only those two use these: the colours of land by
+ * height, light, sky and map text, which are a map's own and not part of the
+ * app's theme. The route and the dot use the theme's (see replayColors and
+ * live3DColors).
  */
 
 /**

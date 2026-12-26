@@ -1,31 +1,20 @@
-import {
-  type ExpressionSpecification,
-  type GeoJSONSource,
-  Map as MapLibreMap,
-  type RasterDEMSourceSpecification,
-  setWorkerUrl,
-} from 'maplibre-gl';
+import { type GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 
-import { MAP_STYLES } from '@/config/map';
-import {
-  HILL_LIGHT,
-  LAND_COLORS,
-  SKY,
-  TERRAIN_MAX_ZOOM,
-  TERRAIN_TILES_URL,
-} from '@/config/replay-map';
+import { TERRAIN_MAX_ZOOM } from '@/config/replay-map';
 
-import { MAP_WORKER } from './map-worker.generated';
+import {
+  addMountains,
+  colorLand,
+  heightReader,
+  MAP_BASICS,
+  sharpness,
+  startWorkersFromMemory,
+  whenShown,
+} from './map-mountains';
 import { type PlayClock, progressAt } from './play-clock';
 import { cameraAt, overviewOf, type View } from './replay-camera';
 import type { ReplayColors } from './replay-colors';
-import {
-  heightZoom,
-  landRamp,
-  smoothProfile,
-  terrariumHeight,
-  tileSpot,
-} from './terrain-heights';
+import { heightZoom, smoothProfile } from './terrain-heights';
 import { momentAt, type Replay, routeLines, spotsAlong, walkedLines } from './timeline';
 import { drapeBreak, walkedLine } from './walked-line';
 
@@ -40,12 +29,6 @@ const TRAIL_EVERY_MS = 80;
  * enough to see the replay stutter.
  */
 const TRAIL_EVERY_ZOOMING_MS = 300;
-
-/**
- * Mountains and heights get this long. After it the replay starts without
- * them: they come from another server than the map, and only the map is needed.
- */
-const TERRAIN_WAIT_MS = 7000;
 
 export type SceneOptions = {
   container: HTMLElement;
@@ -79,15 +62,11 @@ export function startScene(options: SceneOptions): Scene {
   const overview = overviewOf(replay, view);
   const map = new MapLibreMap({
     container,
-    style: MAP_STYLES.dark,
+    ...MAP_BASICS,
     ...jumpFor(cameraAt(replay, overview, 0, { turning })),
-    maxPitch: 80,
-    // The camera follows the hike by itself, and the app shows the credits.
+    // The camera follows the hike by itself.
     interactive: false,
-    attributionControl: false,
-    fadeDuration: 0,
-    // A sharper picture than this costs a phone more than it shows.
-    pixelRatio: Math.min(2, window.devicePixelRatio || 1),
+    pixelRatio: sharpness(),
   });
   let removed = false;
   let ready = false;
@@ -142,26 +121,15 @@ export function startScene(options: SceneOptions): Scene {
     const heights = routeHeights(replay)
       .then((profile) => {
         if (removed || !profile) return;
-        map.setPaintProperty('land', 'color-relief-color', landColors(profile));
+        colorLand(map, profile);
         onHeights(profile);
       })
       .catch(() => {}); // Without them the replay only shows fewer numbers.
 
-    const startedAt = performance.now();
-    let heightsDone = false;
-    void heights.then(() => (heightsDone = true));
-    const check = () => {
-      if (removed) return;
-      const waitedLong = performance.now() - startedAt > TERRAIN_WAIT_MS;
-      const mapThere = waitedLong ? map.isSourceLoaded('openmaptiles') : map.areTilesLoaded();
-      if (mapThere && (heightsDone || waitedLong)) {
-        ready = true;
-        onReady();
-      } else {
-        setTimeout(check, 100);
-      }
-    };
-    check();
+    whenShown(map, heights, () => removed, () => {
+      ready = true;
+      onReady();
+    });
   });
 
   return {
@@ -178,104 +146,18 @@ export function startScene(options: SceneOptions): Scene {
   };
 }
 
-/** Whether this phone's web view can draw the 3D map at all. */
-export function canDraw3D(): boolean {
-  try {
-    return document.createElement('canvas').getContext('webgl2') !== null;
-  } catch {
-    return false;
-  }
-}
-
-let workerReady = false;
-/** See scripts/copy-map-worker.js. */
-function startWorkersFromMemory() {
-  if (workerReady) return;
-  workerReady = true;
-  setWorkerUrl(URL.createObjectURL(new Blob([MAP_WORKER], { type: 'text/javascript' })));
-}
-
 const asLines = (lines: [number, number][][]): GeoJSON.Feature<GeoJSON.MultiLineString> => ({
   type: 'Feature',
   properties: {},
   geometry: { type: 'MultiLineString', coordinates: lines },
 });
 
-/** The land's colours by height, to suit a route with these heights. */
-const landColors = (heights: readonly number[]): ExpressionSpecification => [
-  'interpolate',
-  ['linear'],
-  ['elevation'],
-  ...landRamp(
-    LAND_COLORS,
-    heights.reduce((highest, h) => Math.max(highest, h), 0),
-  ),
-];
-
 /** Draws the line behind the dot up to `progress`. */
 type ShowWalked = (progress: number) => void;
 
 /** Adds the mountains, the sky and the route to the plain dark map. */
 function dressMap(map: MapLibreMap, replay: Replay, colors: ReplayColors): ShowWalked {
-  const layers = map.getStyle().layers;
-  const heights: RasterDEMSourceSpecification = {
-    type: 'raster-dem',
-    tiles: [TERRAIN_TILES_URL],
-    encoding: 'terrarium',
-    tileSize: 256,
-    maxzoom: TERRAIN_MAX_ZOOM,
-  };
-  // Two sources of the same tiles: MapLibre asks for one each for the ground
-  // and the shading, or both look coarse.
-  map.addSource('ground', heights);
-  map.addSource('shading', heights);
-  // Under the paths and names, over the map's flat colours.
-  const below = layers.find((l) => l.type === 'line' || l.type === 'symbol')?.id;
-  map.addLayer(
-    {
-      id: 'land',
-      type: 'color-relief',
-      source: 'shading',
-      paint: {
-        'color-relief-color': landColors(replay.points.map((p) => p.heightM ?? 0)),
-      },
-    },
-    below,
-  );
-  map.addLayer(
-    {
-      id: 'hills',
-      type: 'hillshade',
-      source: 'shading',
-      paint: {
-        'hillshade-exaggeration': HILL_LIGHT.strength,
-        'hillshade-shadow-color': HILL_LIGHT.shadow,
-        'hillshade-highlight-color': HILL_LIGHT.highlight,
-      },
-    },
-    below,
-  );
-  map.setTerrain({ source: 'ground', exaggeration: 1 });
-  map.setSky({
-    'sky-color': SKY.sky,
-    'horizon-color': SKY.horizon,
-    'fog-color': SKY.fog,
-    'fog-ground-blend': 0.75,
-    'horizon-fog-blend': 0.6,
-    'sky-horizon-blend': 0.8,
-  });
-
-  // Only the names of places, readable on the land's colours.
-  for (const layer of layers) {
-    if (layer.type !== 'symbol') continue;
-    if (layer['source-layer'] !== 'place') {
-      map.setLayoutProperty(layer.id, 'visibility', 'none');
-      continue;
-    }
-    map.setPaintProperty(layer.id, 'text-color', colors.text);
-    map.setPaintProperty(layer.id, 'text-halo-color', colors.background);
-    map.setPaintProperty(layer.id, 'text-halo-width', 1.5);
-  }
+  addMountains(map, { colors, heights: replay.points.map((p) => p.heightM ?? 0) });
 
   const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
   map.addSource('route', { type: 'geojson', data: asLines(routeLines(replay)) });
@@ -333,34 +215,7 @@ async function routeHeights(replay: Replay): Promise<number[] | null> {
   if (replay.points[0].heightM !== null) return null; // The hike has its own.
   const spots = spotsAlong(replay, PROFILE_SPOTS);
   const zoom = heightZoom(spots, TERRAIN_MAX_ZOOM);
-  const tiles = new Map<string, Promise<Uint8ClampedArray>>();
-  const heights = await Promise.all(
-    spots.map(async ({ lng, lat }) => {
-      const { x, y, px, py } = tileSpot(lng, lat, zoom);
-      const url = TERRAIN_TILES_URL.replace('{z}', `${zoom}`)
-        .replace('{x}', `${x}`)
-        .replace('{y}', `${y}`);
-      if (!tiles.has(url)) tiles.set(url, tilePixels(url));
-      const pixels = await tiles.get(url)!;
-      const i = (py * 256 + px) * 4;
-      return terrariumHeight(pixels[i], pixels[i + 1], pixels[i + 2]);
-    }),
-  );
+  const read = heightReader();
+  const heights = await Promise.all(spots.map((spot) => read(spot, zoom)));
   return heights.some((h) => h === null) ? null : smoothProfile(heights as number[]);
-}
-
-async function tilePixels(url: string): Promise<Uint8ClampedArray> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`No height tile (${response.status})`);
-  // As they are: colour correction would change the heights.
-  const picture = await createImageBitmap(await response.blob(), {
-    colorSpaceConversion: 'none',
-    premultiplyAlpha: 'none',
-  });
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
-  const context = canvas.getContext('2d', { willReadFrequently: true })!;
-  context.drawImage(picture, 0, 0);
-  picture.close();
-  return context.getImageData(0, 0, 256, 256).data;
 }

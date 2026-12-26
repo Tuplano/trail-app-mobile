@@ -15,9 +15,9 @@ const NEWEST_POINTS = 200;
 
 /**
  * After new points were saved to `hikeId`: checks whether the hiker is in a
- * vehicle, and if so shows the card on Record, plus one notification when the
- * app isn't open. Never throws, because warning must not get in the way of
- * recording.
+ * vehicle, and if so shows the card on Record (and over its 3D view), plus one
+ * notification when the app isn't open. Never throws, because warning must not
+ * get in the way of recording.
  */
 export async function watchForRide(db: Db, hikeId: string): Promise<void> {
   try {

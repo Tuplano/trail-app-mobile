@@ -1,6 +1,6 @@
 /**
  * Reading land heights out of Terrarium tiles: pictures whose colours are
- * heights. Pure maths; replay-scene.ts fetches the tiles.
+ * heights. Pure maths; map-mountains.ts fetches the tiles.
  */
 
 const TILE_POINTS = 256;
@@ -55,6 +55,16 @@ export function heightZoom(
 export function terrariumHeight(red: number, green: number, blue: number): number | null {
   if (red === 0 && green === 0 && blue === 0) return null;
   return red * 256 + green + blue / 256 - 32768;
+}
+
+/** The highest point of a tile's pixels, in meters. */
+export function highestIn(pixels: Uint8ClampedArray): number {
+  let highest = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const height = terrariumHeight(pixels[i], pixels[i + 1], pixels[i + 2]);
+    if (height !== null && height > highest) highest = height;
+  }
+  return highest;
 }
 
 /** Each height averaged with its neighbours: the pixels are steps, the ground isn't. */

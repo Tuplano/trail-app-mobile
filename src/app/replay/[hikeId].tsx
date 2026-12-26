@@ -1,11 +1,10 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { X } from '@/components/ui/icons';
 import { Text } from '@/components/ui/text';
+import { CloseButton } from '@/features/replay/close-button';
 import { replayPalette as colors } from '@/features/replay/replay-colors';
 import { ReplayPlayer } from '@/features/replay/replay-player';
 import { NO_ROUTE, replayProblem, useReplaySource } from '@/features/replay/replay-source';
@@ -18,7 +17,6 @@ import { buildReplay } from '@/features/replay/timeline';
  */
 export default function ReplayScreen() {
   const { hikeId } = useLocalSearchParams<{ hikeId: string }>();
-  const insets = useSafeAreaInsets();
   const source = useReplaySource(hikeId);
   const replay = useMemo(
     () => (source.data ? buildReplay(source.data.pieces, source.data) : null),
@@ -57,17 +55,7 @@ export default function ReplayScreen() {
           )}
         </View>
       )}
-      <Pressable
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-        accessibilityRole="button"
-        accessibilityLabel="Close replay"
-        hitSlop={6}
-        style={({ pressed }) => [
-          styles.close,
-          { top: insets.top + 10, backgroundColor: pressed ? colors.hover : colors.glass },
-        ]}>
-        <X size={20} color={colors.text} />
-      </Pressable>
+      <CloseButton label="Close replay" />
     </View>
   );
 }
@@ -93,14 +81,5 @@ const styles = StyleSheet.create({
     marginTop: 8,
     borderWidth: 1,
     borderRadius: 24,
-  },
-  close: {
-    position: 'absolute',
-    left: 10,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

@@ -5,9 +5,10 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { type DOMImperativeFactory, type DOMProps, useDOMImperativeHandle } from 'expo/dom';
 import { type Ref, useEffect, useRef } from 'react';
 
+import { canDraw3D } from './map-mountains';
 import type { View } from './replay-camera';
 import type { ReplayColors } from './replay-colors';
-import { canDraw3D, type Scene, startScene } from './replay-scene';
+import { type Scene, startScene } from './replay-scene';
 import type { Replay } from './timeline';
 
 export interface ReplayMap3DRef extends DOMImperativeFactory {

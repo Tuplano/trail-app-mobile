@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react';
 
 import { type PlayClock, progressAt } from './play-clock';
 import type { View } from './replay-camera';
-import { replayColors, replayPalette } from './replay-colors';
+import { replayColors } from './replay-colors';
 import ReplayMap3D, { type ReplayMap3DRef } from './replay-map-3d';
-import { isReplayPage } from './replay-page';
+import { mapPageProps } from './replay-page';
 import type { Replay } from './timeline';
 
 /**
@@ -40,20 +40,7 @@ export function ReplayMapMountains({
   return (
     <ReplayMap3D
       ref={page}
-      dom={{
-        // This web view, unlike Expo's own, can be told what it may open and
-        // says when its page crashed.
-        useExpoDOMWebView: false,
-        style: { flex: 1, backgroundColor: replayPalette.bg },
-        scrollEnabled: false,
-        overScrollMode: 'never',
-        setSupportMultipleWindows: false,
-        thirdPartyCookiesEnabled: false,
-        onShouldStartLoadWithRequest: ({ url }) => isReplayPage(url),
-        onError: () => void onFail('The page did not load'),
-        onRenderProcessGone: () => void onFail('The page crashed'),
-        onContentProcessDidTerminate: () => void onFail('The page crashed'),
-      }}
+      dom={mapPageProps((why) => void onFail(why))}
       replay={replay}
       colors={replayColors}
       view={view}

@@ -1,4 +1,4 @@
-import { isReplayPage } from '../replay-page';
+import { isReplayPage, mapPageProps } from '../replay-page';
 
 describe('isReplayPage', () => {
   it("lets the app's own page open", () => {
@@ -22,5 +22,16 @@ describe('isReplayPage', () => {
     ]) {
       expect(isReplayPage(url, true)).toBe(false);
     }
+  });
+});
+
+describe('mapPageProps', () => {
+  it('reports a page that crashed or did not load, on both systems', () => {
+    const onFail = jest.fn();
+    const props = mapPageProps(onFail);
+    props.onError?.({} as never);
+    props.onRenderProcessGone?.({} as never);
+    props.onContentProcessDidTerminate?.({} as never);
+    expect(onFail).toHaveBeenCalledTimes(3);
   });
 });

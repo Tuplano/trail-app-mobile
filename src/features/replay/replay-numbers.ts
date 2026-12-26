@@ -20,7 +20,10 @@ export type ReplayNumber = {
 };
 
 /** The numbers to show at a moment, in the hiker's units. Unknown ones are left out. */
-export function replayNumbers(moment: Moment, units: Units): ReplayNumber[] {
+export function replayNumbers(
+  moment: Pick<Moment, 'distanceM' | 'heightM' | 'climbM'>,
+  units: Units,
+): ReplayNumber[] {
   const names = unitNames(units);
   const numbers: ReplayNumber[] = [];
   if (moment.distanceM !== null) {

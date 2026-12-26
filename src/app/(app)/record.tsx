@@ -191,6 +191,7 @@ export default function RecordScreen() {
                 accuracyM={chipAccuracyM}
                 offline={online === false}
                 onShowStats={() => setLayout('stats')}
+                onShow3D={finished ? undefined : () => router.push('/record-3d')}
               />
             </View>
           ) : (

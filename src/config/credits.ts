@@ -18,8 +18,8 @@ export const DATA_CREDITS: readonly CreditGroup[] = [
     links: MAP_CREDITS,
   },
   {
-    title: '3D mountains in replays',
-    text: 'The heights behind the 3D replay.',
+    title: '3D mountains',
+    text: 'The heights behind the 3D replay and the 3D view on Record.',
     links: [TERRAIN_CREDIT],
   },
   {

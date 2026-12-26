@@ -9,7 +9,7 @@ import { fonts } from '@/theme/tokens';
 
 import type { PlayClock } from './play-clock';
 import { replayPalette as colors } from './replay-colors';
-import { replayNumbers } from './replay-numbers';
+import { type ReplayNumber, replayNumbers } from './replay-numbers';
 import { momentAt, type Replay } from './timeline';
 import { useProgress } from './use-play-clock';
 
@@ -64,30 +64,7 @@ export function ReplayControls({
         },
       ]}>
       <Credits credits={mountains ? [...MAP_CREDITS, TERRAIN_CREDIT] : MAP_CREDITS} />
-      {/* Read when touched. Not a live region: it changes ten times a second. */}
-      <View
-        accessible={numbers.length > 0}
-        accessibilityLabel={numbers.map((n) => n.spoken).join(', ')}
-        style={styles.numbers}>
-        {numbers.map((n) => (
-          <View key={n.key} style={styles.number}>
-            <Text
-              style={[styles.value, { color: colors.text }]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              maxFontSizeMultiplier={1.3}>
-              {n.value}
-            </Text>
-            <Text
-              variant="label"
-              style={{ color: colors.muted }}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.3}>
-              {n.label}
-            </Text>
-          </View>
-        ))}
-      </View>
+      <NumbersRow numbers={numbers} />
       <View style={styles.row}>
         <Pressable
           onPress={clock.playing ? onPause : onPlay}
@@ -122,8 +99,40 @@ export function ReplayControls({
   );
 }
 
+/**
+ * The hike's numbers side by side. Read when touched. Not a live region: in a
+ * replay it changes ten times a second.
+ */
+export function NumbersRow({ numbers }: { numbers: readonly ReplayNumber[] }) {
+  return (
+    <View
+      accessible={numbers.length > 0}
+      accessibilityLabel={numbers.map((n) => n.spoken).join(', ')}
+      style={styles.numbers}>
+      {numbers.map((n) => (
+        <View key={n.key} style={styles.number}>
+          <Text
+            style={[styles.value, { color: colors.text }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.3}>
+            {n.value}
+          </Text>
+          <Text
+            variant="label"
+            style={{ color: colors.muted }}
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}>
+            {n.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** Who the map comes from. Each opens in the phone's browser. */
-function Credits({ credits }: { credits: readonly Credit[] }) {
+export function Credits({ credits }: { credits: readonly Credit[] }) {
   return (
     <Text style={[styles.credits, { color: colors.muted }]} maxFontSizeMultiplier={1.2}>
       {credits.map((credit, i) => (

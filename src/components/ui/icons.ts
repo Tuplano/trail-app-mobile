@@ -17,6 +17,7 @@ export { Warning } from 'phosphor-react-native/src/icons/Warning';
 export { ChartBarIcon as ChartBar } from 'phosphor-react-native/src/icons/ChartBar';
 export { CrosshairIcon as Crosshair } from 'phosphor-react-native/src/icons/Crosshair';
 export { MapTrifoldIcon as MapTrifold } from 'phosphor-react-native/src/icons/MapTrifold';
+export { MountainsIcon as Mountains } from 'phosphor-react-native/src/icons/Mountains';
 export { PauseIcon as Pause } from 'phosphor-react-native/src/icons/Pause';
 export { PlayIcon as Play } from 'phosphor-react-native/src/icons/Play';
 export { StopIcon as Stop } from 'phosphor-react-native/src/icons/Stop';

@@ -1,4 +1,11 @@
-import { heightZoom, landRamp, smoothProfile, terrariumHeight, tileSpot } from '../terrain-heights';
+import {
+  heightZoom,
+  highestIn,
+  landRamp,
+  smoothProfile,
+  terrariumHeight,
+  tileSpot,
+} from '../terrain-heights';
 
 describe('land heights from tiles', () => {
   it('finds the tile and pixel of a place', () => {
@@ -25,6 +32,12 @@ describe('land heights from tiles', () => {
     const long = Array.from({ length: 400 }, (_, i) => ({ lng: 121 + i * 0.01, lat: 14 }));
     expect(heightZoom(short, 14)).toBe(14);
     expect(heightZoom(long, 14)).toBeLessThan(12);
+  });
+
+  it('finds the highest point of a tile, past parts without data', () => {
+    const pixels = [128, 10, 0, 255, 0, 0, 0, 255, 139, 106, 0, 255, 127, 0, 0, 255];
+    expect(highestIn(new Uint8ClampedArray(pixels))).toBe(2922);
+    expect(highestIn(new Uint8ClampedArray([0, 0, 0, 255]))).toBe(0);
   });
 
   it('smooths the steps but keeps both ends', () => {

@@ -153,6 +153,14 @@ function RootLayout() {
               {/* A hike played back on a 3D map, full screen. */}
               <Stack.Screen name="replay/[hikeId]" options={{ animation: 'slide_from_bottom' }} />
               {/*
+                The mountains around the hiker, full screen. Without the
+                iPhone's swipe back: here swiping moves the map.
+              */}
+              <Stack.Screen
+                name="record-3d"
+                options={{ animation: 'slide_from_bottom', gestureEnabled: false }}
+              />
+              {/*
                 People: someone's profile, follow lists and search. Not in the
                 design; they sit over the tabs so any tab can open them, with
                 only a back button (each screen shows its own title).
